@@ -48,6 +48,10 @@ class BreakdownApiTest extends TestCase
 
     private string $managerToken;
 
+    private User $lineChief;
+
+    private string $lineChiefToken;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -63,11 +67,22 @@ class BreakdownApiTest extends TestCase
 
         $this->manager = TenantFixture::user($this->delta, 'MAINTENANCE_MANAGER', 'manager@delta.test');
         $this->managerToken = app(IssueApiToken::class)->forUser($this->manager, $this->delta->id, 'x')['plain'];
+
+        $this->lineChief = TenantFixture::user($this->delta, 'LINE_CHIEF', 'linechief-verifier@delta.test');
+        $this->lineChiefToken = app(IssueApiToken::class)->forUser($this->lineChief, $this->delta->id, 'x')['plain'];
     }
 
     private function asManager(): self
     {
         $this->withHeader('Authorization', 'Bearer '.$this->managerToken);
+
+        return $this;
+    }
+
+    /** Verify/submit-for-approval are the Line Chief's own step, not the Manager's. */
+    private function asLineChief(): self
+    {
+        $this->withHeader('Authorization', 'Bearer '.$this->lineChiefToken);
 
         return $this;
     }
@@ -91,21 +106,28 @@ class BreakdownApiTest extends TestCase
         return $transition->startRepair($breakdown->fresh(), $this->manager->id);
     }
 
+    private function completeRepairViaApi(Breakdown $breakdown, array $overrides = []): \Illuminate\Testing\TestResponse
+    {
+        return $this->asManager()->postJson("/api/v1/breakdowns/{$breakdown->id}/complete-repair", array_merge([
+            'failure_code_id' => FailureCode::where('code', 'BEARING_FAILURE')->firstOrFail()->id,
+            'root_cause_id' => RootCause::where('code', 'INADEQUATE_LUBRICATION')->firstOrFail()->id,
+        ], $overrides));
+    }
+
     public function test_counts_mirror_the_web_kpi_tiles(): void
     {
         $this->reported(); // REPORTED: open + unacknowledged.
         $inRepair = $this->inRepair(); // IN_REPAIR: open + in_repair.
 
         $repaired = $this->inRepair();
-        $this->asManager()->postJson("/api/v1/breakdowns/{$repaired->id}/complete-repair")->assertOk();
+        $this->completeRepairViaApi($repaired);
         // REPAIRED: awaiting_closure, but not "open" — Breakdown::OPEN_STATUSES excludes it.
 
         $closed = $this->inRepair();
-        $this->asManager()->postJson("/api/v1/breakdowns/{$closed->id}/complete-repair")->assertOk();
-        $this->asManager()->postJson("/api/v1/breakdowns/{$closed->id}/close", [
-            'failure_code_id' => FailureCode::where('code', 'BEARING_FAILURE')->firstOrFail()->id,
-            'root_cause_id' => RootCause::where('code', 'INADEQUATE_LUBRICATION')->firstOrFail()->id,
-        ])->assertOk();
+        $this->completeRepairViaApi($closed);
+        $this->asLineChief()->postJson("/api/v1/breakdowns/{$closed->id}/verify")->assertOk();
+        $this->asLineChief()->postJson("/api/v1/breakdowns/{$closed->id}/submit-for-approval")->assertOk();
+        $this->asManager()->postJson("/api/v1/breakdowns/{$closed->id}/close")->assertOk();
         // CLOSED: not counted anywhere in this response.
 
         $response = $this->asManager()->getJson('/api/v1/breakdowns/counts')->assertOk();
@@ -145,35 +167,39 @@ class BreakdownApiTest extends TestCase
         $this->assertContains($reason->id, array_column($response->json('data.reason_codes'), 'id'));
     }
 
-    public function test_closing_requires_a_failure_code_and_root_cause(): void
+    public function test_completing_repair_requires_a_failure_code_and_root_cause(): void
     {
         $breakdown = $this->inRepair();
 
-        $this->asManager()->postJson("/api/v1/breakdowns/{$breakdown->id}/complete-repair")->assertOk();
-
-        $this->asManager()->postJson("/api/v1/breakdowns/{$breakdown->id}/close", [])
+        $this->asManager()->postJson("/api/v1/breakdowns/{$breakdown->id}/complete-repair", [])
             ->assertStatus(422)
             ->assertJsonValidationErrors(['failure_code_id', 'root_cause_id']);
 
-        $close = $this->asManager()->postJson("/api/v1/breakdowns/{$breakdown->id}/close", [
-            'failure_code_id' => FailureCode::where('code', 'BEARING_FAILURE')->firstOrFail()->id,
-            'root_cause_id' => RootCause::where('code', 'INADEQUATE_LUBRICATION')->firstOrFail()->id,
+        $complete = $this->completeRepairViaApi($breakdown, [
             'corrective_action' => 'Replaced bearing and relubricated',
         ])->assertOk();
 
+        $this->assertSame('REPAIRED', $complete->json('data.status'));
+        $this->assertSame('Replaced bearing and relubricated', $complete->json('data.corrective_action'));
+        $this->assertNotNull($complete->json('data.root_cause'));
+
+        $this->asLineChief()->postJson("/api/v1/breakdowns/{$breakdown->id}/verify")->assertOk();
+        $this->asLineChief()->postJson("/api/v1/breakdowns/{$breakdown->id}/submit-for-approval")->assertOk();
+        $close = $this->asManager()->postJson("/api/v1/breakdowns/{$breakdown->id}/close")->assertOk();
+
         $this->assertSame('CLOSED', $close->json('data.status'));
-        $this->assertSame('Replaced bearing and relubricated', $close->json('data.corrective_action'));
-        $this->assertNotNull($close->json('data.root_cause'));
     }
 
-    public function test_closing_without_a_repair_completed_timestamp_is_refused(): void
+    public function test_closing_a_breakdown_that_skipped_completion_is_still_refused(): void
     {
+        // Simulates an in-flight record from before this workflow shipped —
+        // one that reached PENDING_APPROVAL without ever recording a cause.
         $breakdown = $this->inRepair();
+        $breakdown->forceFill(['status' => 'PENDING_APPROVAL'])->save();
 
-        $this->asManager()->postJson("/api/v1/breakdowns/{$breakdown->id}/close", [
-            'failure_code_id' => FailureCode::where('code', 'BEARING_FAILURE')->firstOrFail()->id,
-            'root_cause_id' => RootCause::where('code', 'INADEQUATE_LUBRICATION')->firstOrFail()->id,
-        ])->assertStatus(422)->assertJsonValidationErrors('repair_completed_at');
+        $this->asManager()->postJson("/api/v1/breakdowns/{$breakdown->id}/close")
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['failure_code_id', 'root_cause_id', 'repair_completed_at']);
     }
 
     public function test_a_timestamp_is_corrected_without_changing_status(): void
@@ -206,7 +232,7 @@ class BreakdownApiTest extends TestCase
     public function test_downtime_is_read_after_the_breakdown_is_closed(): void
     {
         $breakdown = $this->inRepair();
-        $this->asManager()->postJson("/api/v1/breakdowns/{$breakdown->id}/complete-repair")->assertOk();
+        $this->completeRepairViaApi($breakdown);
         $this->asManager()->postJson("/api/v1/breakdowns/{$breakdown->id}/resume-production")->assertOk();
 
         $downtime = $this->asManager()->getJson("/api/v1/breakdowns/{$breakdown->id}/downtime")->assertOk();
@@ -218,14 +244,11 @@ class BreakdownApiTest extends TestCase
     public function test_root_cause_reflects_the_recorded_closure_analysis(): void
     {
         $breakdown = $this->inRepair();
-        $this->asManager()->postJson("/api/v1/breakdowns/{$breakdown->id}/complete-repair")->assertOk();
 
         $before = $this->asManager()->getJson("/api/v1/breakdowns/{$breakdown->id}/root-cause")->assertOk();
         $this->assertNull($before->json('data.root_cause'));
 
-        $this->asManager()->postJson("/api/v1/breakdowns/{$breakdown->id}/close", [
-            'failure_code_id' => FailureCode::where('code', 'BEARING_FAILURE')->firstOrFail()->id,
-            'root_cause_id' => RootCause::where('code', 'INADEQUATE_LUBRICATION')->firstOrFail()->id,
+        $this->completeRepairViaApi($breakdown, [
             'preventive_action' => 'Add lubrication to the weekly PM checklist',
         ])->assertOk();
 
@@ -283,11 +306,10 @@ class BreakdownApiTest extends TestCase
     public function test_a_work_order_cannot_be_raised_against_a_closed_breakdown(): void
     {
         $breakdown = $this->inRepair();
-        $this->asManager()->postJson("/api/v1/breakdowns/{$breakdown->id}/complete-repair")->assertOk();
-        $this->asManager()->postJson("/api/v1/breakdowns/{$breakdown->id}/close", [
-            'failure_code_id' => FailureCode::where('code', 'BEARING_FAILURE')->firstOrFail()->id,
-            'root_cause_id' => RootCause::where('code', 'INADEQUATE_LUBRICATION')->firstOrFail()->id,
-        ])->assertOk();
+        $this->completeRepairViaApi($breakdown);
+        $this->asLineChief()->postJson("/api/v1/breakdowns/{$breakdown->id}/verify")->assertOk();
+        $this->asLineChief()->postJson("/api/v1/breakdowns/{$breakdown->id}/submit-for-approval")->assertOk();
+        $this->asManager()->postJson("/api/v1/breakdowns/{$breakdown->id}/close")->assertOk();
 
         $this->asManager()->postJson("/api/v1/breakdowns/{$breakdown->id}/work-order")->assertStatus(409);
     }
@@ -323,8 +345,12 @@ class BreakdownApiTest extends TestCase
         $breakdown = $this->reported();
         $this->asManager()->postJson("/api/v1/breakdowns/{$breakdown->id}/acknowledge")->assertOk();
 
-        $raised = $this->asManager()->postJson("/api/v1/breakdowns/{$breakdown->id}/work-order")->assertCreated();
-        $workOrderId = $raised->json('data.id');
+        // Acknowledge now raises the work order itself (and rosters it) in
+        // the same click — read the id off the breakdown instead of raising
+        // a second one, which would 409 as "already open".
+        $afterAcknowledge = $this->asManager()->getJson("/api/v1/breakdowns/{$breakdown->id}")->assertOk();
+        $workOrderId = $afterAcknowledge->json('data.work_order.id');
+        $this->assertNotNull($workOrderId);
 
         $this->withHeader('Authorization', 'Bearer '.$rosterToken)
             ->postJson("/api/v1/work-orders/{$workOrderId}/start")
@@ -369,6 +395,29 @@ class BreakdownApiTest extends TestCase
                 'problem_description' => 'Machine stops mid-seam',
             ])
             ->assertCreated();
+    }
+
+    public function test_the_list_and_detail_both_name_the_production_line_and_the_reporter(): void
+    {
+        $department = Department::create([
+            'company_id' => $this->delta->id, 'factory_id' => $this->factory->id, 'name' => 'Sewing', 'code' => 'SEW3',
+        ]);
+        $line = ProductionLine::create([
+            'company_id' => $this->delta->id, 'department_id' => $department->id, 'name' => 'Line 5', 'code' => 'L5',
+        ]);
+
+        $breakdown = $this->reported();
+        $breakdown->forceFill(['production_line_id' => $line->id])->save();
+
+        $this->asManager()->getJson('/api/v1/breakdowns')
+            ->assertOk()
+            ->assertJsonFragment(['production_line' => ['id' => $line->id, 'name' => 'Line 5']])
+            ->assertJsonFragment(['reported_by' => ['id' => $this->manager->id, 'name' => $this->manager->name]]);
+
+        $this->asManager()->getJson('/api/v1/breakdowns/'.$breakdown->id)
+            ->assertOk()
+            ->assertJsonPath('data.production_line.name', 'Line 5')
+            ->assertJsonPath('data.reported_by.name', $this->manager->name);
     }
 
     public function test_a_breakdown_in_an_unreachable_factory_is_not_found(): void

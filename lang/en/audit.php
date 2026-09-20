@@ -37,6 +37,8 @@ return [
     'to' => 'To',
     'filter' => 'Filter',
     'clear' => 'Clear',
+    'search' => 'Search',
+    'search_placeholder' => 'Search by record or who…',
 
     'actions' => [
         'CREATED' => 'Created',

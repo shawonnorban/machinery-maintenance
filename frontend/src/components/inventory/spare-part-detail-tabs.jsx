@@ -45,7 +45,7 @@ function SparePartDetailTabs({ part, partId, stock, reverseAction }) {
             <div className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
               <Field label={t("unit")}>{part.unit}</Field>
               <Field label={t("brand")}>{part.brand ?? "—"}</Field>
-              <Field label={t("manufacturer")}>{part.manufacturer ?? "—"}</Field>
+              <Field label={t("manufacturer")}>{part.manufacturer?.name ?? "—"}</Field>
               <Field label={t("minimum_stock")}>{formatNumber(part.minimum_stock)}</Field>
               <Field label={t("reorder_level")}>{formatNumber(part.reorder_level)}</Field>
               <Field label={t("lead_time")}>{part.lead_time_days ? t("days_count", { count: part.lead_time_days }) : "—"}</Field>

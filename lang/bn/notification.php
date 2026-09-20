@@ -87,6 +87,8 @@ return [
     'event_maintenance_overdue' => 'মেইনটেনেন্স বকেয়া',
     'event_breakdown_reported' => 'ব্রেকডাউন রিপোর্ট করা হয়েছে',
     'event_breakdown_critical' => 'জরুরি ব্রেকডাউন',
+    'event_breakdown_awaiting_verification' => 'ব্রেকডাউন আপনার ভেরিফিকেশনের অপেক্ষায়',
+    'event_breakdown_awaiting_approval' => 'ব্রেকডাউন আপনার অনুমোদনের অপেক্ষায়',
     'event_work_order_assigned' => 'ওয়ার্ক অর্ডার আপনাকে দেওয়া হয়েছে',
     'event_work_order_completed' => 'ওয়ার্ক অর্ডার সম্পন্ন',
     'event_approval_requested' => 'অনুমোদন প্রয়োজন',
@@ -121,6 +123,15 @@ return [
         'BREAKDOWN_CRITICAL' => [
             'title' => 'জরুরি ব্রেকডাউন: :asset',
             'body' => 'জরুরি ব্রেকডাউন নম্বর :number রিপোর্ট করা হয়েছে। :problem',
+        ],
+
+        'BREAKDOWN_AWAITING_VERIFICATION' => [
+            'title' => 'ভেরিফিকেশনের জন্য প্রস্তুত: :asset',
+            'body' => ':number মেরামত হয়েছে এবং আপনার ভেরিফিকেশনের অপেক্ষায় আছে।',
+        ],
+        'BREAKDOWN_AWAITING_APPROVAL' => [
+            'title' => 'অনুমোদনের জন্য প্রস্তুত: :asset',
+            'body' => ':number ভেরিফাই হয়েছে এবং আপনার চূড়ান্ত অনুমোদনের অপেক্ষায় আছে।',
         ],
 
         'WORK_ORDER_ASSIGNED' => [

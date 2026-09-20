@@ -96,7 +96,15 @@ class BreakdownTransitionController extends Controller
     {
         $this->authorize('breakdown.breakdown.repair');
 
-        $this->transition->completeRepair($breakdown, $request->user()->id);
+        $validated = $request->validate([
+            'failure_code_id' => ['required', 'string', 'size:26'],
+            'root_cause_id' => ['required', 'string', 'size:26'],
+            'failure_category_id' => ['nullable', 'string', 'size:26'],
+            'corrective_action' => ['nullable', 'string', 'max:5000'],
+            'preventive_action' => ['nullable', 'string', 'max:5000'],
+        ]);
+
+        $this->transition->completeRepair($breakdown, $validated, $request->user()->id);
 
         return back()->with('status', __('breakdown.repair_completed_message'));
     }
@@ -114,19 +122,16 @@ class BreakdownTransitionController extends Controller
     {
         $this->authorize('breakdown.breakdown.close');
 
+        // The failure code/root cause/corrective/preventive action are
+        // captured earlier now, at `completeRepair()` — by whoever actually
+        // diagnosed it (ERD Section 10 rule 3, moved in SRS 15's extended
+        // sign-off chain). This step only re-checks they're still there
+        // (`close()`'s own `missingForClosure()` check).
         $validated = $request->validate([
-            // Required here as well as in the action. Closing without a cause is
-            // the single thing that would make the failure-analysis reports
-            // produce nothing (ERD Section 10 rule 3).
-            'failure_code_id' => ['required', 'string', 'size:26'],
-            'root_cause_id' => ['required', 'string', 'size:26'],
-            'failure_category_id' => ['nullable', 'string', 'size:26'],
-            'corrective_action' => ['nullable', 'string', 'max:5000'],
-            'preventive_action' => ['nullable', 'string', 'max:5000'],
             'closure_notes' => ['nullable', 'string', 'max:5000'],
         ]);
 
-        $this->transition->close($breakdown, $validated, $request->user()->id);
+        $this->transition->close($breakdown, $validated['closure_notes'] ?? null, $request->user()->id);
 
         return back()->with('status', __('breakdown.closed_message'));
     }

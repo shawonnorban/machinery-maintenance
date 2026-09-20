@@ -75,13 +75,15 @@ class FailureAnalysisTest extends TestCase
 
         $breakdown = $this->transition->acknowledge($breakdown, 'user-b', $at->addMinutes(5));
         $breakdown = $this->transition->startRepair($breakdown, 'user-c', $at->addMinutes(10));
-        $breakdown = $this->transition->completeRepair($breakdown, 'user-c', $at->addMinutes(40));
-        $breakdown = $this->transition->resumeProduction($breakdown, 'user-c', $at->addMinutes(45));
-
-        $breakdown = $this->transition->close($breakdown, [
+        $breakdown = $this->transition->completeRepair($breakdown, [
             'failure_code_id' => FailureCode::where('code', $failureCode)->firstOrFail()->id,
             'root_cause_id' => RootCause::where('code', 'NORMAL_WEAR')->firstOrFail()->id,
-        ], 'user-b');
+        ], 'user-c', $at->addMinutes(40));
+        $breakdown = $this->transition->resumeProduction($breakdown, 'user-c', $at->addMinutes(45));
+        $breakdown = $this->transition->verify($breakdown, 'user-b');
+        $breakdown = $this->transition->submitForApproval($breakdown, 'user-b');
+
+        $breakdown = $this->transition->close($breakdown, null, 'user-b');
 
         // Back to running, so the next failure is an independent one rather than
         // a linked recurrence.

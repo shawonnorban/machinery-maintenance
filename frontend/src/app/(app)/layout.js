@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { LayoutDashboard, Gauge, Cog, Boxes, AlertTriangle, ClipboardList, Users, UsersRound, Database, Factory as FactoryIcon, Truck, PackageSearch, ArrowLeftRight, CheckCircle2, ShieldAlert, CalendarDays, CalendarClock, ListChecks, ShieldCheck, SlidersHorizontal, Hash, ShieldPlus, FileText, GitBranch, BellRing, MapPin, HardHat, ArrowRightLeft, TriangleAlert, FileBarChart, Webhook, LifeBuoy, ListTodo, QrCode, ClipboardCheck, KeyRound, CreditCard } from "lucide-react";
+import { LayoutDashboard, Gauge, Cog, Boxes, AlertTriangle, ClipboardList, Users, UsersRound, Database, Factory as FactoryIcon, Truck, PackageSearch, ArrowLeftRight, CheckCircle2, ShieldAlert, CalendarDays, CalendarClock, ListChecks, ShieldCheck, SlidersHorizontal, Hash, ShieldPlus, FileText, GitBranch, BellRing, MapPin, HardHat, ArrowRightLeft, TriangleAlert, FileBarChart, Webhook, LifeBuoy, ListTodo, QrCode, ClipboardCheck, KeyRound, CreditCard, ListPlus } from "lucide-react";
 import { apiFetch } from "@/lib/api-server";
 import { ApiError } from "@/lib/api-error";
 import { getT } from "@/lib/i18n-server";
@@ -169,6 +169,7 @@ export default async function AppLayout({ children }) {
         { label: nav("users"), href: "/settings/users", icon: <Users />, permission: "admin.user.manage" },
         { label: nav("roles"), href: "/settings/roles", icon: <ShieldCheck />, permission: "admin.role.manage" },
         { label: nav("master_data"), href: "/settings/master-data", icon: <Database />, permission: "masterdata.manage" },
+        { label: nav("custom_fields"), href: "/settings/custom-fields", icon: <ListPlus />, permission: "custom_field.definition.manage" },
         { label: nav("factories"), href: "/settings/factories", icon: <FactoryIcon />, permission: "settings.factory.manage" },
         { label: nav("locations"), href: "/settings/locations", icon: <MapPin />, permission: "masterdata.manage" },
         { label: nav("calendar_shifts"), href: "/settings/calendar", icon: <CalendarDays />, permission: "settings.calendar.manage" },

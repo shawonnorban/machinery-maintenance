@@ -11,8 +11,8 @@ import { BreakdownActions } from "@/components/breakdowns/breakdown-actions";
 import { BreakdownDetailTabs } from "@/components/breakdowns/breakdown-detail-tabs";
 import { getT } from "@/lib/i18n-server";
 import {
-  acknowledge, arrive, startRepair, completeRepair, resumeProduction, resume, assign, hold, close, cancel,
-  raiseWorkOrder, startWorkOrder,
+  acknowledge, arrive, startRepair, completeRepair, resumeProduction, resume, verify, submitForApproval, assign,
+  hold, close, reject, rejectVerification, cancel, raiseWorkOrder, startWorkOrder,
 } from "./actions";
 
 const WORK_ORDER_TERMINAL_STATUSES = ["CLOSED", "CANCELLED"];
@@ -39,9 +39,15 @@ const PRIORITY_BORDER = { CRITICAL: "border-l-danger", HIGH: "border-l-warning",
 export default async function BreakdownDetailPage({ params }) {
   const { breakdownId } = await params;
 
-  const [breakdown, formOptions, t, tc] = await Promise.all([
+  const [breakdown, formOptions, permissions, t, tc] = await Promise.all([
     apiFetch(`/breakdowns/${breakdownId}`),
     apiFetch(`/breakdowns/${breakdownId}/form-options`),
+    // Which of this screen's action buttons the caller may actually use
+    // (API 3's `/auth/permissions`) — the same list a 403 would eventually
+    // enforce per endpoint, read once here so a Technician/Line Chief/
+    // Engineer never sees another role's button rather than finding out by
+    // clicking it and getting refused.
+    apiFetch("/auth/permissions"),
     getT("breakdown"),
     getT("common"),
   ]);
@@ -69,6 +75,7 @@ export default async function BreakdownDetailPage({ params }) {
               failureCodes={formOptions.failure_codes}
               rootCauses={formOptions.root_causes}
               holdReasons={formOptions.hold_reasons}
+              permissions={permissions.permissions}
               isOpen={breakdown.is_open}
               isTerminal={breakdown.is_terminal}
               arrivalRecorded={Boolean(breakdown.timestamps?.technician_arrival_at)}
@@ -76,8 +83,8 @@ export default async function BreakdownDetailPage({ params }) {
               workOrderId={workOrderId}
               workOrderStatus={breakdown.work_order?.status ?? null}
               actions={{
-                acknowledge, arrive, startRepair, completeRepair, resumeProduction, resume, assign, hold, close, cancel,
-                raiseWorkOrder, startWorkOrder,
+                acknowledge, arrive, startRepair, completeRepair, resumeProduction, resume, verify, submitForApproval,
+                assign, hold, close, reject, rejectVerification, cancel, raiseWorkOrder, startWorkOrder,
               }}
             />
             <Link href="/breakdowns" className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>

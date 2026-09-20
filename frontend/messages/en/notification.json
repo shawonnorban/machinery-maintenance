@@ -70,6 +70,8 @@
     "event_maintenance_overdue": "Maintenance overdue",
     "event_breakdown_reported": "Breakdown reported",
     "event_breakdown_critical": "Critical breakdown",
+    "event_breakdown_awaiting_verification": "Breakdown awaiting your verification",
+    "event_breakdown_awaiting_approval": "Breakdown awaiting your approval",
     "event_work_order_assigned": "Work order assigned to you",
     "event_work_order_completed": "Work order completed",
     "event_approval_requested": "Approval needed",
@@ -97,6 +99,14 @@
         "BREAKDOWN_CRITICAL": {
             "title": "Critical breakdown: :asset",
             "body": ":number reported on a critical machine. :problem"
+        },
+        "BREAKDOWN_AWAITING_VERIFICATION": {
+            "title": "Ready to verify: :asset",
+            "body": ":number has been repaired and is waiting on your verification."
+        },
+        "BREAKDOWN_AWAITING_APPROVAL": {
+            "title": "Ready for approval: :asset",
+            "body": ":number has been verified and is waiting on your final approval."
         },
         "WORK_ORDER_ASSIGNED": {
             "title": "Assigned to you: :number",

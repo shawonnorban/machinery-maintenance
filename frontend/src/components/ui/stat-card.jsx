@@ -73,8 +73,13 @@ function StatCard({ label, value, icon, tone = "brand", trend, supportingText, c
         ) : null}
       </div>
 
-      <div className="mt-3 flex items-baseline gap-2">
-        <span className="tabular text-3xl font-bold tracking-tight text-foreground">{value}</span>
+      <div className="mt-3 flex min-w-0 items-baseline gap-2">
+        {/* `min-w-0` here and `break-words` on the value itself: a flex
+            item's default min-width is its content's natural width, which a
+            long unbroken figure (a big BDT amount, say) can exceed the
+            card's own width — found live, on a narrow screen, spilling text
+            across into the next card in the grid rather than wrapping. */}
+        <span className="tabular min-w-0 text-2xl font-bold tracking-tight break-words text-foreground sm:text-3xl">{value}</span>
         <TrendBadge value={trend} />
       </div>
 

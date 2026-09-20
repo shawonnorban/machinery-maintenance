@@ -9,6 +9,7 @@ use App\Modules\Asset\Models\Asset;
 use App\Modules\Asset\Models\AssetCategory;
 use App\Modules\Asset\Models\AssetLocation;
 use App\Modules\Asset\Models\AssetType;
+use App\Modules\CustomField\Actions\SaveCustomFieldDefinition;
 use App\Modules\Identity\Models\User;
 use App\Modules\Maintenance\Models\MaintenanceType;
 use App\Modules\Tenancy\Models\Company;
@@ -162,6 +163,75 @@ class AssetApiTest extends TestCase
             'name' => 'Second edit',
             'version' => $asset->version,
         ]))->assertStatus(409);
+    }
+
+    public function test_a_custom_field_value_is_saved_and_read_back(): void
+    {
+        $definition = app(SaveCustomFieldDefinition::class)
+            ->create($this->delta->id, 'asset', [
+                'code' => 'warranty_notes',
+                'label' => 'Warranty notes',
+                'field_type' => 'TEXT',
+            ]);
+
+        $response = $this->asEngineer()->postJson('/api/v1/assets', $this->payload([
+            'custom_fields' => [$definition->code => 'Covers parts only, not labour.'],
+        ]))->assertCreated();
+
+        $this->assertSame(
+            'Covers parts only, not labour.',
+            $response->json('data.custom_fields.warranty_notes'),
+        );
+
+        $this->asEngineer()->getJson('/api/v1/assets/'.$response->json('data.id'))
+            ->assertOk()
+            ->assertJsonPath('data.custom_fields.warranty_notes', 'Covers parts only, not labour.');
+    }
+
+    public function test_an_invalid_custom_field_value_rolls_back_the_whole_save(): void
+    {
+        app(SaveCustomFieldDefinition::class)
+            ->create($this->delta->id, 'asset', [
+                'code' => 'inspection_interval',
+                'label' => 'Inspection interval (days)',
+                'field_type' => 'NUMBER',
+                'required' => true,
+            ]);
+
+        $before = Asset::count();
+
+        $this->asEngineer()->postJson('/api/v1/assets', $this->payload([
+            'custom_fields' => ['inspection_interval' => 'not-a-number'],
+        ]))->assertStatus(422)->assertJsonValidationErrors('custom_fields.inspection_interval');
+
+        // The asset itself must not have been left half-saved.
+        $this->assertSame($before, Asset::count());
+    }
+
+    public function test_omitting_custom_fields_entirely_on_update_does_not_clear_existing_values(): void
+    {
+        $definition = app(SaveCustomFieldDefinition::class)
+            ->create($this->delta->id, 'asset', [
+                'code' => 'notes',
+                'label' => 'Notes',
+                'field_type' => 'TEXT',
+            ]);
+
+        $asset = WorkOrderFixture::runningAsset($this->delta, $this->factory);
+
+        $this->asEngineer()->patchJson('/api/v1/assets/'.$asset->id, $this->payload([
+            'version' => $asset->version,
+            'custom_fields' => [$definition->code => 'Original note'],
+        ]))->assertOk();
+
+        // A caller that never sends `custom_fields` at all — an older
+        // client, a script — must not wipe it back out.
+        $updated = $this->asEngineer()->patchJson('/api/v1/assets/'.$asset->id, $this->payload([
+            'name' => 'Renamed, no custom_fields key at all',
+            'version' => $asset->fresh()->version,
+        ]))->assertOk();
+
+        $this->assertSame('Original note', $updated->json('data.custom_fields.notes'));
     }
 
     public function test_a_scrapped_asset_cannot_be_updated(): void

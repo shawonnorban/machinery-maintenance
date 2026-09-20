@@ -73,6 +73,7 @@ function BreakdownsTable({ breakdowns, meta, page, open, priority }) {
             ),
           },
           { key: "factory", header: t("factory"), render: (row) => row.factory?.name ?? "—" },
+          { key: "production_line", header: t("production_line"), render: (row) => row.production_line?.name ?? "—" },
           {
             key: "priority",
             header: t("priority"),
@@ -86,7 +87,12 @@ function BreakdownsTable({ breakdowns, meta, page, open, priority }) {
           {
             key: "reported_at",
             header: t("reported_at"),
-            render: (row) => <FormattedDateTime value={row.reported_at} />,
+            render: (row) => (
+              <div>
+                <FormattedDateTime value={row.reported_at} />
+                <div className="text-xs text-foreground-muted">{row.reported_by?.name ?? "—"}</div>
+              </div>
+            ),
           },
         ]}
         rows={breakdowns}

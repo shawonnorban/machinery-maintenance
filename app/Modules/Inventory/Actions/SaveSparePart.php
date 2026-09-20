@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Inventory\Actions;
 
+use App\Modules\Asset\Models\Manufacturer;
 use App\Modules\Inventory\Models\SparePart;
 use App\Modules\Inventory\Models\SparePartCategory;
 use App\Shared\Tenancy\TenantContext;
@@ -32,6 +33,7 @@ class SaveSparePart
     public function create(array $data): SparePart
     {
         $this->assertCategoryVisible($data['category_id'] ?? null);
+        $this->assertManufacturerVisible($data['manufacturer_id'] ?? null);
 
         return SparePart::create($this->values($data) + [
             // Defaults, applied only when creating. On an edit the stored
@@ -51,6 +53,7 @@ class SaveSparePart
     public function update(SparePart $part, array $data): SparePart
     {
         $this->assertCategoryVisible($data['category_id'] ?? null);
+        $this->assertManufacturerVisible($data['manufacturer_id'] ?? null);
 
         $part->update($this->values($data));
 
@@ -84,7 +87,7 @@ class SaveSparePart
     private function values(array $data): array
     {
         $writable = [
-            'part_number', 'name', 'brand', 'manufacturer', 'unit',
+            'part_number', 'name', 'brand', 'unit',
             'minimum_stock', 'reorder_level', 'lead_time_days', 'shelf_life_days',
             'unit_cost', 'currency', 'notes',
         ];
@@ -99,6 +102,10 @@ class SaveSparePart
 
         if (array_key_exists('category_id', $data)) {
             $values['category_id'] = filled($data['category_id']) ? $data['category_id'] : null;
+        }
+
+        if (array_key_exists('manufacturer_id', $data)) {
+            $values['manufacturer_id'] = filled($data['manufacturer_id']) ? $data['manufacturer_id'] : null;
         }
 
         foreach (['is_critical_spare', 'hazardous'] as $flag) {
@@ -127,6 +134,24 @@ class SaveSparePart
         if (! $exists) {
             throw ValidationException::withMessages([
                 'category_id' => __('inventory.unknown_category'),
+            ]);
+        }
+    }
+
+    /** Same reasoning as `assertCategoryVisible()`, for the same-shaped `manufacturers` catalogue Asset already uses. */
+    private function assertManufacturerVisible(?string $manufacturerId): void
+    {
+        if (! filled($manufacturerId)) {
+            return;
+        }
+
+        $exists = Manufacturer::availableTo($this->context->companyId())
+            ->whereKey($manufacturerId)
+            ->exists();
+
+        if (! $exists) {
+            throw ValidationException::withMessages([
+                'manufacturer_id' => __('inventory.unknown_manufacturer'),
             ]);
         }
     }

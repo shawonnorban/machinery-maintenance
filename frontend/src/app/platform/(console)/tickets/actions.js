@@ -15,7 +15,10 @@ async function replyToTicket(ticketId, previousState, formData) {
   try {
     await platformApiFetch(`/tickets/${ticketId}/reply`, {
       method: "POST",
-      body: JSON.stringify({ body: formData.get("body") }),
+      body: JSON.stringify({
+        body: formData.get("body"),
+        is_internal: formData.get("is_internal") === "true",
+      }),
     });
   } catch (error) {
     return fail(error);
@@ -52,4 +55,34 @@ async function assignTicket(ticketId, assignedTo) {
   return { status: "success" };
 }
 
-export { replyToTicket, setTicketStatus, assignTicket };
+async function reclassifyTicket(ticketId, priority, category) {
+  try {
+    await platformApiFetch(`/tickets/${ticketId}/classification`, {
+      method: "PATCH",
+      body: JSON.stringify({ priority, category }),
+    });
+  } catch (error) {
+    return fail(error);
+  }
+  revalidatePath(`/platform/tickets/${ticketId}`);
+  revalidatePath("/platform/tickets");
+  return { status: "success" };
+}
+
+async function uploadTicketAttachment(ticketId, formData) {
+  try {
+    const file = formData.get("file");
+    if (!(file instanceof File) || file.size === 0) {
+      return { status: "error", message: "Choose a file first." };
+    }
+    const body = new FormData();
+    body.set("file", file);
+    await platformApiFetch(`/tickets/${ticketId}/attachments`, { method: "POST", body });
+  } catch (error) {
+    return fail(error);
+  }
+  revalidatePath(`/platform/tickets/${ticketId}`);
+  return { status: "success" };
+}
+
+export { replyToTicket, setTicketStatus, assignTicket, reclassifyTicket, uploadTicketAttachment };

@@ -6,6 +6,7 @@ namespace App\Modules\Notification\Services;
 
 use App\Modules\Asset\Models\Asset;
 use App\Modules\Breakdown\Models\Breakdown;
+use App\Modules\Breakdown\Services\BreakdownScopeGuard;
 use App\Modules\Identity\Models\Role;
 use App\Modules\Identity\Models\User;
 use App\Modules\Identity\Models\UserRole;
@@ -132,6 +133,61 @@ class MaintenanceNotifier
     }
 
     /**
+     * The repair is done (or the line's running again) — the Line Chief who
+     * owns this floor is the one who confirms it actually holds, before it
+     * goes anywhere near an Engineer/Manager's final approval (SRS 15's
+     * extended sign-off chain).
+     */
+    public function breakdownAwaitingVerification(Breakdown $breakdown): void
+    {
+        $this->guard(function () use ($breakdown): void {
+            $asset = Asset::find($breakdown->asset_id);
+
+            $this->dispatcher->sendToMany(
+                recipients: $this->coveringLineChiefUsers($breakdown),
+                eventType: 'BREAKDOWN_AWAITING_VERIFICATION',
+                data: [
+                    'asset' => $asset?->asset_code ?? '',
+                    'number' => $breakdown->breakdown_number,
+                ],
+                severity: 'INFO',
+                factoryId: $breakdown->factory_id,
+                entityType: 'breakdown',
+                entityId: $breakdown->id,
+                actionUrl: config('tenancy.frontend_url').'/breakdowns/'.$breakdown->id,
+            );
+        });
+    }
+
+    /**
+     * The Line Chief has signed off — an Engineer/Manager's own signature is
+     * what actually closes it, the same "somebody's signature is needed"
+     * shape as `approvalRequested()`.
+     */
+    public function breakdownAwaitingApproval(Breakdown $breakdown): void
+    {
+        $this->guard(function () use ($breakdown): void {
+            $asset = Asset::find($breakdown->asset_id);
+
+            $this->dispatcher->sendToMany(
+                recipients: $this->holdersOf('MAINTENANCE_MANAGER', $breakdown->factory_id)
+                    ->merge($this->holdersOf('MAINTENANCE_ENGINEER', $breakdown->factory_id))
+                    ->unique('id'),
+                eventType: 'BREAKDOWN_AWAITING_APPROVAL',
+                data: [
+                    'asset' => $asset?->asset_code ?? '',
+                    'number' => $breakdown->breakdown_number,
+                ],
+                severity: 'WARNING',
+                factoryId: $breakdown->factory_id,
+                entityType: 'breakdown',
+                entityId: $breakdown->id,
+                actionUrl: config('tenancy.frontend_url').'/breakdowns/'.$breakdown->id,
+            );
+        });
+    }
+
+    /**
      * A part has fallen to its reorder level. Told to the store, not to
      * maintenance: the people who can do something about it are the ones who
      * order.
@@ -185,6 +241,25 @@ class MaintenanceNotifier
                 && ($t->department_id !== null || $t->production_line_id !== null));
 
         return User::whereIn('id', $technicians->pluck('user_id'))->where('status', 'ACTIVE')->get();
+    }
+
+    /**
+     * The Line Chief(s) whose own line/department covers this breakdown's
+     * machine — reuses `BreakdownScopeGuard`'s own coverage matching (the
+     * same check the write path enforces) rather than a third copy of it.
+     *
+     * @return Collection<int, User>
+     */
+    private function coveringLineChiefUsers(Breakdown $breakdown): Collection
+    {
+        $location = $breakdown->asset?->location;
+
+        return $this->holdersOf('LINE_CHIEF', $breakdown->factory_id)
+            ->filter(fn (User $user): bool => BreakdownScopeGuard::covers(
+                BreakdownScopeGuard::coverageFor($user),
+                $location?->department_id,
+                $location?->production_line_id,
+            ));
     }
 
     /**

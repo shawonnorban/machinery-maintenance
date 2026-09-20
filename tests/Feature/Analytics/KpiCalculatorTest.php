@@ -103,13 +103,15 @@ class KpiCalculatorTest extends TestCase
 
         $breakdown = $this->transition->acknowledge($breakdown, 'user-b', $at->addMinutes($ackMinutes));
         $breakdown = $this->transition->startRepair($breakdown, 'user-c', $at->addMinutes($ackMinutes));
-        $breakdown = $this->transition->completeRepair($breakdown, 'user-c', $at->addMinutes($ackMinutes + $repairMinutes));
-        $breakdown = $this->transition->resumeProduction($breakdown, 'user-c', $at->addMinutes($ackMinutes + $repairMinutes));
-
-        $this->transition->close($breakdown, [
+        $breakdown = $this->transition->completeRepair($breakdown, [
             'failure_code_id' => FailureCode::where('code', 'BEARING_FAILURE')->firstOrFail()->id,
             'root_cause_id' => RootCause::where('code', 'NORMAL_WEAR')->firstOrFail()->id,
-        ], 'user-b');
+        ], 'user-c', $at->addMinutes($ackMinutes + $repairMinutes));
+        $breakdown = $this->transition->resumeProduction($breakdown, 'user-c', $at->addMinutes($ackMinutes + $repairMinutes));
+        $breakdown = $this->transition->verify($breakdown, 'user-b');
+        $breakdown = $this->transition->submitForApproval($breakdown, 'user-b');
+
+        $this->transition->close($breakdown, null, 'user-b');
 
         // Back in service so the next failure is independent.
         $machine = Asset::find($this->asset->id);
@@ -199,7 +201,10 @@ class KpiCalculatorTest extends TestCase
         $breakdown = $this->transition->resume($breakdown, 'user-c');
         CarbonImmutable::setTestNow();
 
-        $breakdown = $this->transition->completeRepair($breakdown, 'user-c', $at->addMinutes(160));
+        $breakdown = $this->transition->completeRepair($breakdown, [
+            'failure_code_id' => FailureCode::where('code', 'BEARING_FAILURE')->firstOrFail()->id,
+            'root_cause_id' => RootCause::where('code', 'NORMAL_WEAR')->firstOrFail()->id,
+        ], 'user-c', $at->addMinutes(160));
         $this->transition->resumeProduction($breakdown, 'user-c', $at->addMinutes(160));
 
         $result = $this->kpi->forPeriod($from, $to, ['factory_id' => $this->dhaka->id]);
@@ -278,7 +283,10 @@ class KpiCalculatorTest extends TestCase
 
         $breakdown = $this->transition->acknowledge($breakdown, 'user-b', $at);
         $breakdown = $this->transition->startRepair($breakdown, 'user-c', $at);
-        $breakdown = $this->transition->completeRepair($breakdown, 'user-c', $at->addMinutes(240));
+        $breakdown = $this->transition->completeRepair($breakdown, [
+            'failure_code_id' => FailureCode::where('code', 'BEARING_FAILURE')->firstOrFail()->id,
+            'root_cause_id' => RootCause::where('code', 'NORMAL_WEAR')->firstOrFail()->id,
+        ], 'user-c', $at->addMinutes(240));
         $this->transition->resumeProduction($breakdown, 'user-c', $at->addMinutes(240));
 
         $result = $this->kpi->forPeriod($from, $to, ['factory_id' => $this->dhaka->id]);
@@ -312,7 +320,10 @@ class KpiCalculatorTest extends TestCase
 
         $breakdown = $this->transition->acknowledge($breakdown, 'user-b', $at);
         $breakdown = $this->transition->startRepair($breakdown, 'user-c', $at);
-        $breakdown = $this->transition->completeRepair($breakdown, 'user-c', $at->addMinutes(240));
+        $breakdown = $this->transition->completeRepair($breakdown, [
+            'failure_code_id' => FailureCode::where('code', 'BEARING_FAILURE')->firstOrFail()->id,
+            'root_cause_id' => RootCause::where('code', 'NORMAL_WEAR')->firstOrFail()->id,
+        ], 'user-c', $at->addMinutes(240));
         $this->transition->resumeProduction($breakdown, 'user-c', $at->addMinutes(240));
 
         // A report does not decide this for itself; the factory does.
@@ -356,7 +367,10 @@ class KpiCalculatorTest extends TestCase
 
         $breakdown = $this->transition->acknowledge($breakdown, 'user-b', $at);
         $breakdown = $this->transition->startRepair($breakdown, 'user-c', $at);
-        $breakdown = $this->transition->completeRepair($breakdown, 'user-c', $at->addHours(4));
+        $breakdown = $this->transition->completeRepair($breakdown, [
+            'failure_code_id' => FailureCode::where('code', 'BEARING_FAILURE')->firstOrFail()->id,
+            'root_cause_id' => RootCause::where('code', 'NORMAL_WEAR')->firstOrFail()->id,
+        ], 'user-c', $at->addHours(4));
         $this->transition->resumeProduction($breakdown, 'user-c', $at->addHours(4));
 
         $may = $this->kpi->downtimeMinutes(

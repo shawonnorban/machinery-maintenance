@@ -58,8 +58,10 @@ function BreakdownDetailTabs({ breakdown, breakdownId, workOrderId, workOrderIsT
           <TabsPanel value="overview">
             <div className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
               <Field label={t("severity")}>{breakdown.severity ? t(`severity_${breakdown.severity.toLowerCase()}`) : "—"}</Field>
+              <Field label={t("production_line")}>{breakdown.production_line?.name ?? "—"}</Field>
               <Field label={t("production_order_reference")}>{breakdown.production_order_reference ?? "—"}</Field>
               <Field label={t("reported_at")}><FormattedDateTime value={breakdown.reported_at} /></Field>
+              <Field label={t("reported_by")}>{breakdown.reported_by?.name ?? "—"}</Field>
               <Field label={t("failure_at")}><FormattedDateTime value={breakdown.failure_at} /></Field>
               <div className="sm:col-span-2">
                 <Field label={t("problem_description")}>{breakdown.problem_description}</Field>

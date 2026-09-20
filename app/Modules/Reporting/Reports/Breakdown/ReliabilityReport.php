@@ -42,7 +42,7 @@ class ReliabilityReport extends Report
 
     public function filters(): array
     {
-        return ['period', 'factory'];
+        return ['search', 'period', 'factory', 'asset'];
     }
 
     public function columns(): array
@@ -69,6 +69,11 @@ class ReliabilityReport extends Report
             // the fleet average.
             ->whereNotIn('status', ['RETIRED', 'SCRAPPED', 'LOST', 'DRAFT'])
             ->when($query->factoryId !== null, fn ($q) => $q->where('current_factory_id', $query->factoryId))
+            ->when($query->assetId !== null, fn ($q) => $q->where('id', $query->assetId))
+            ->when($query->get('search'), fn ($q, $search) => $q->where(
+                fn ($q) => $q->where('asset_code', 'ilike', "%{$search}%")
+                    ->orWhere('name', 'ilike', "%{$search}%"),
+            ))
             ->orderBy('asset_code')
             ->lazy();
 
@@ -96,6 +101,11 @@ class ReliabilityReport extends Report
     {
         return Asset::query()
             ->whereNotIn('status', ['RETIRED', 'SCRAPPED', 'LOST', 'DRAFT'])
-            ->when($query->factoryId !== null, fn ($q) => $q->where('current_factory_id', $query->factoryId));
+            ->when($query->factoryId !== null, fn ($q) => $q->where('current_factory_id', $query->factoryId))
+            ->when($query->assetId !== null, fn ($q) => $q->where('id', $query->assetId))
+            ->when($query->get('search'), fn ($q, $search) => $q->where(
+                fn ($q) => $q->where('asset_code', 'ilike', "%{$search}%")
+                    ->orWhere('name', 'ilike', "%{$search}%"),
+            ));
     }
 }

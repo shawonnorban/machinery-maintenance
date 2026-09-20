@@ -172,31 +172,13 @@ async function requestPart(workOrderId, previousState, formData) {
   }
 }
 
-/** Mirrors `WorkOrderPartApiController::issueDirect` — the store handing a part over unprompted, no prior request needed. */
-async function issuePart(workOrderId, previousState, formData) {
-  try {
-    await apiFetch(`/work-orders/${workOrderId}/parts/issue`, {
-      method: "POST",
-      body: JSON.stringify({
-        spare_part_id: formData.get("spare_part_id"),
-        bin_id: formData.get("bin_id"),
-        quantity: formData.get("quantity"),
-      }),
-    });
-    revalidatePath(`/work-orders/${workOrderId}`);
-    return ok();
-  } catch (error) {
-    return fail(error);
-  }
-}
-
 /**
  * Fulfils one specific pending request line (mirrors `WorkOrderPartApi
- * Controller::issue`, distinct from `issuePart` above which is a blind
- * hand-over with no request behind it) — closes the loop between "asked
- * for" and "handed over" instead of leaving the store to re-key the same
- * part/quantity into the standalone Issue form disconnected from the
- * request it was answering.
+ * Controller::issue`) — the only way stock now leaves the store for a work
+ * order. A standalone "issue with nothing requested first" path used to
+ * exist alongside this; it was removed as a source of confusion (two forms
+ * asking for the same part/quantity, only one of which most people could
+ * actually use), so every issue now closes the loop against a real request.
  */
 async function issueRequestedPart(workOrderId, lineId, binId, quantity) {
   try {
@@ -290,7 +272,7 @@ async function getHistory(workOrderId) {
 
 export {
   submitForApproval, start, resume, complete, verify, close, hold, cancel, reopen, assignTechnician, unassignTechnician,
-  recordChecklistAnswer, recordLabor, deleteLabor, requestPart, issuePart, issueRequestedPart, consumePart, returnPart,
+  recordChecklistAnswer, recordLabor, deleteLabor, requestPart, issueRequestedPart, consumePart, returnPart,
   uploadAttachment,
   getChecklist, getLabor, getPartsData, getAttachments, getHistory,
 };

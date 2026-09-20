@@ -12,6 +12,8 @@ use App\Modules\Asset\Models\AssetCategory;
 use App\Modules\Asset\Models\AssetLocation;
 use App\Modules\Asset\Models\AssetType;
 use App\Modules\Asset\Models\Manufacturer;
+use App\Modules\CustomField\Actions\SaveCustomFieldValues;
+use App\Modules\CustomField\Models\CustomFieldValue;
 use App\Modules\Tenancy\Models\Factory;
 use App\Modules\WorkOrder\Models\WorkOrder;
 use App\Shared\Http\Api\ApiController;
@@ -21,6 +23,7 @@ use App\Shared\Http\Api\ErrorCode;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -104,14 +107,30 @@ class AssetApiController extends ApiController
         return ApiResponse::ok($this->detail($asset));
     }
 
-    public function store(Request $request, CreateAsset $action): JsonResponse
+    public function store(Request $request, CreateAsset $action, SaveCustomFieldValues $customFields): JsonResponse
     {
         $this->allow('asset.asset.create');
 
         $data = $this->validated($request, forCreate: true);
 
         try {
-            $asset = $action->handle($data, $this->caller()->auditUserId());
+            // One transaction: an invalid custom field value must roll back
+            // the asset itself too, rather than leaving a real asset saved
+            // with none of its custom data.
+            $asset = DB::transaction(function () use ($action, $data, $request, $customFields) {
+                $asset = $action->handle($data, $this->caller()->auditUserId());
+
+                // Only when the key is actually present: an omitted
+                // `custom_fields` means "this caller has no opinion," not
+                // "clear every field" — a caller that never learned about
+                // custom fields at all (an older client, a script) must not
+                // wipe every value on every ordinary save.
+                if ($request->has('custom_fields')) {
+                    $customFields->handle('asset', $asset->id, $request->input('custom_fields', []));
+                }
+
+                return $asset;
+            });
         } catch (ValidationException $e) {
             throw ApiException::of(ErrorCode::VALIDATION_ERROR, implode(' ', $e->validator->errors()->all()), $e->errors());
         }
@@ -119,7 +138,7 @@ class AssetApiController extends ApiController
         return ApiResponse::created($this->detail($asset->fresh(['type', 'category', 'factory', 'location'])));
     }
 
-    public function update(Request $request, Asset $asset, UpdateAsset $action): JsonResponse
+    public function update(Request $request, Asset $asset, UpdateAsset $action, SaveCustomFieldValues $customFields): JsonResponse
     {
         $this->allow('asset.asset.update');
         $this->assertReachable($asset);
@@ -135,7 +154,15 @@ class AssetApiController extends ApiController
         $data = $this->validated($request, forCreate: false);
 
         try {
-            $updated = $action->handle($asset, $data, $this->caller()->auditUserId());
+            $updated = DB::transaction(function () use ($action, $asset, $data, $request, $customFields) {
+                $updated = $action->handle($asset, $data, $this->caller()->auditUserId());
+
+                if ($request->has('custom_fields')) {
+                    $customFields->handle('asset', $asset->id, $request->input('custom_fields', []));
+                }
+
+                return $updated;
+            });
         } catch (ValidationException $e) {
             $status = $e->status ?? 422;
             $code = $status === 409 ? ErrorCode::CONFLICT : ErrorCode::VALIDATION_ERROR;
@@ -356,6 +383,19 @@ class AssetApiController extends ApiController
             ],
             'created_at' => $asset->created_at?->toIso8601String(),
             'updated_at' => $asset->updated_at?->toIso8601String(),
+            // Values only — the schema (labels, types, which are active) is
+            // fetched once via `GET /custom-fields/values?fieldable_type=
+            // asset&fieldable_id=...`, the same call a create/edit form
+            // makes before this record even exists.
+            'custom_fields' => CustomFieldValue::whereHas(
+                'definition',
+                fn ($q) => $q->where('fieldable_type', 'asset')->where('active', true),
+            )
+                ->where('fieldable_id', $asset->id)
+                ->with('definition:id,code')
+                ->get()
+                ->mapWithKeys(fn (CustomFieldValue $v) => [$v->definition->code => $v->value_json])
+                ->all(),
         ];
     }
 

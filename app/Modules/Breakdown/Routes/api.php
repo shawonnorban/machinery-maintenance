@@ -35,8 +35,16 @@ Route::middleware(['api.auth', 'throttle:api'])->group(function (): void {
         ->name('breakdowns.complete-repair');
     Route::post('/breakdowns/{breakdown}/resume-production', [BreakdownApiController::class, 'resumeProduction'])
         ->name('breakdowns.resume-production');
+    Route::post('/breakdowns/{breakdown}/verify', [BreakdownApiController::class, 'verify'])
+        ->name('breakdowns.verify');
+    Route::post('/breakdowns/{breakdown}/submit-for-approval', [BreakdownApiController::class, 'submitForApproval'])
+        ->name('breakdowns.submit-for-approval');
+    Route::post('/breakdowns/{breakdown}/reject-verification', [BreakdownApiController::class, 'rejectVerification'])
+        ->name('breakdowns.reject-verification');
     Route::post('/breakdowns/{breakdown}/close', [BreakdownApiController::class, 'close'])
         ->name('breakdowns.close');
+    Route::post('/breakdowns/{breakdown}/reject', [BreakdownApiController::class, 'reject'])
+        ->name('breakdowns.reject');
     Route::post('/breakdowns/{breakdown}/cancel', [BreakdownApiController::class, 'cancel'])
         ->name('breakdowns.cancel');
     Route::post('/breakdowns/{breakdown}/work-order', [BreakdownApiController::class, 'raiseWorkOrder'])

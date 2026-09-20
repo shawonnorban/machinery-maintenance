@@ -110,17 +110,28 @@ class BreakdownApiTest extends TestCase
         $this->withToken($token)->postJson("/api/v1/breakdowns/{$breakdown->id}/resume")
             ->assertOk()->assertJsonPath('data.status', 'IN_REPAIR');
 
-        $this->withToken($token)->postJson("/api/v1/breakdowns/{$breakdown->id}/complete-repair")
-            ->assertOk()->assertJsonPath('data.status', 'REPAIRED');
+        $this->withToken($token)->postJson("/api/v1/breakdowns/{$breakdown->id}/complete-repair", [
+            'failure_code_id' => FailureCode::where('code', 'UNKNOWN')->firstOrFail()->id,
+            'root_cause_id' => RootCause::where('code', 'NORMAL_WEAR')->firstOrFail()->id,
+            'corrective_action' => 'Replaced the rotary hook',
+        ])->assertOk()->assertJsonPath('data.status', 'REPAIRED');
 
         $this->withToken($token)->postJson("/api/v1/breakdowns/{$breakdown->id}/resume-production")
             ->assertOk()->assertJsonPath('data.status', 'PRODUCTION_RESUMED');
 
-        $this->withToken($token)->postJson("/api/v1/breakdowns/{$breakdown->id}/close", [
-            'failure_code_id' => FailureCode::where('code', 'UNKNOWN')->firstOrFail()->id,
-            'root_cause_id' => RootCause::where('code', 'NORMAL_WEAR')->firstOrFail()->id,
-            'corrective_action' => 'Replaced the rotary hook',
-        ])->assertOk()
+        // Verify/submit-for-approval are the Line Chief's own step — not
+        // held by the Engineer who acknowledged/repaired it.
+        $lineChief = TenantFixture::user($this->delta, 'LINE_CHIEF', 'linechief@delta.test');
+        $lineChiefToken = $this->tokenFor($lineChief);
+
+        $this->withToken($lineChiefToken)->postJson("/api/v1/breakdowns/{$breakdown->id}/verify")
+            ->assertOk()->assertJsonPath('data.status', 'VERIFIED');
+
+        $this->withToken($lineChiefToken)->postJson("/api/v1/breakdowns/{$breakdown->id}/submit-for-approval")
+            ->assertOk()->assertJsonPath('data.status', 'PENDING_APPROVAL');
+
+        $this->withToken($token)->postJson("/api/v1/breakdowns/{$breakdown->id}/close")
+            ->assertOk()
             ->assertJsonPath('data.status', 'CLOSED')
             ->assertJsonPath('data.is_open', false);
     }
@@ -155,14 +166,17 @@ class BreakdownApiTest extends TestCase
             ->assertJsonPath('data.is_open', false);
     }
 
-    public function test_a_technician_cannot_assign_close_or_cancel(): void
+    public function test_a_technician_cannot_acknowledge_assign_close_or_cancel(): void
     {
         $breakdown = $this->reported();
         $token = $this->tokenFor($this->technicianUser);
 
-        // TECHNICIAN holds acknowledge/repair but not assign/close
-        // (RoleSeeder's matrix — those arrive only at $engineer).
-        $this->withToken($token)->postJson("/api/v1/breakdowns/{$breakdown->id}/acknowledge")->assertOk();
+        // TECHNICIAN lost acknowledge (Engineer/Manager only now) and never
+        // held assign/close/cancel (RoleSeeder's matrix — those stay at $engineer).
+        $this->withToken($token)->postJson("/api/v1/breakdowns/{$breakdown->id}/acknowledge")->assertForbidden();
+
+        $this->withToken($this->tokenFor($this->engineer))
+            ->postJson("/api/v1/breakdowns/{$breakdown->id}/acknowledge")->assertOk();
 
         $this->withToken($token)->postJson("/api/v1/breakdowns/{$breakdown->id}/assign", [
             'technician_id' => $this->technician->id,

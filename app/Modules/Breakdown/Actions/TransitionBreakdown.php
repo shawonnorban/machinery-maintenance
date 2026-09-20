@@ -11,6 +11,7 @@ use App\Modules\Breakdown\Models\BreakdownStatusHistory;
 use App\Modules\Breakdown\Services\BreakdownScopeGuard;
 use App\Modules\Breakdown\Services\DowntimeCalculator;
 use App\Modules\Identity\Models\User;
+use App\Modules\Notification\Services\MaintenanceNotifier;
 use App\Modules\WorkOrder\Actions\AssignTechnicians;
 use App\Modules\WorkOrder\Actions\TransitionWorkOrder;
 use App\Modules\WorkOrder\Models\Technician;
@@ -35,6 +36,7 @@ class TransitionBreakdown
         private readonly RaiseBreakdownWorkOrder $raiseWorkOrder,
         private readonly AssignTechnicians $assignTechnicians,
         private readonly TransitionWorkOrder $workOrderTransition,
+        private readonly MaintenanceNotifier $notifier,
     ) {}
 
     public function acknowledge(Breakdown $breakdown, string $userId, ?CarbonImmutable $at = null): Breakdown
@@ -43,10 +45,20 @@ class TransitionBreakdown
 
         $at ??= CarbonImmutable::now();
 
-        return $this->stamp($breakdown, 'ACKNOWLEDGED', $userId, [
+        $breakdown = $this->stamp($breakdown, 'ACKNOWLEDGED', $userId, [
             'acknowledged_at' => $at,
             'acknowledged_by' => $userId,
         ]);
+
+        // Raises the repair work and puts the line/department's whole
+        // roster on it in the same step, so acknowledging is the only click
+        // an Engineer/Manager needs before a technician can start — no
+        // separate manual "Assign"/"Start Work Order" step in the normal
+        // case (that still exists via `assign()`, kept for the 2am
+        // named-technician override).
+        $this->syncWorkOrder($breakdown->fresh(), null, $userId);
+
+        return $breakdown->fresh();
     }
 
     public function assign(Breakdown $breakdown, string $technicianId, string $userId): Breakdown
@@ -77,7 +89,7 @@ class TransitionBreakdown
         // automatically, rather than making them (or a manager) click a
         // separate "raise work order" button before labor, parts or a
         // checklist can be recorded against it.
-        $this->syncWorkOrderOnAssign($breakdown, $technician, $userId);
+        $this->syncWorkOrder($breakdown, $technician, $userId);
 
         return $breakdown->fresh();
     }
@@ -195,7 +207,15 @@ class TransitionBreakdown
         ]);
     }
 
-    public function completeRepair(Breakdown $breakdown, string $userId, ?CarbonImmutable $at = null): Breakdown
+    /**
+     * The technician who diagnosed and fixed it is the one who names why it
+     * broke — captured here rather than later at closure, since by the time
+     * a Line Chief verifies or an Engineer/Manager gives final approval,
+     * neither of them did the actual diagnosis.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function completeRepair(Breakdown $breakdown, array $data, string $userId, ?CarbonImmutable $at = null): Breakdown
     {
         $this->assertCoverage($breakdown, $userId);
 
@@ -207,7 +227,40 @@ class TransitionBreakdown
             ])->status(409);
         }
 
-        return $this->stamp($breakdown, 'REPAIRED', $userId, ['repair_completed_at' => $at]);
+        $breakdown->fill(array_filter([
+            'failure_code_id' => $data['failure_code_id'] ?? null,
+            'failure_category_id' => $data['failure_category_id'] ?? null,
+            'root_cause_id' => $data['root_cause_id'] ?? null,
+            'corrective_action' => $data['corrective_action'] ?? null,
+            'preventive_action' => $data['preventive_action'] ?? null,
+        ], fn ($value) => $value !== null));
+
+        $missing = array_diff($breakdown->missingForClosure(), ['repair_completed_at']);
+
+        if ($missing !== []) {
+            // Same reasoning as `close()`'s own check (ERD Section 10 rule
+            // 3) — a machine repaired with no recorded cause makes the whole
+            // failure-analysis half of the product produce nothing. Checked
+            // here now, not just at final approval, since this is the
+            // moment the person who actually knows the cause is looking at
+            // the screen.
+            throw ValidationException::withMessages(
+                array_combine(
+                    $missing,
+                    array_map(fn (string $field) => __("breakdown.closure_needs_{$field}"), $missing),
+                ),
+            )->status(422);
+        }
+
+        $breakdown = DB::transaction(function () use ($breakdown, $at, $userId): Breakdown {
+            $breakdown->save();
+
+            return $this->stamp($breakdown, 'REPAIRED', $userId, ['repair_completed_at' => $at]);
+        });
+
+        $this->notifier->breakdownAwaitingVerification($breakdown);
+
+        return $breakdown;
     }
 
     /**
@@ -235,30 +288,62 @@ class TransitionBreakdown
             );
         }
 
-        return $breakdown->fresh();
+        $breakdown = $breakdown->fresh();
+
+        $this->notifier->breakdownAwaitingVerification($breakdown);
+
+        return $breakdown;
     }
 
     /**
-     * Closing needs a cause, not just a repair (ERD Section 10 rule 3).
-     *
-     * @param  array<string, mixed>  $data
+     * The Line Chief's own sign-off — a second pair of eyes confirming the
+     * technician's repair actually holds and the machine runs normally,
+     * before it goes anywhere near an Engineer/Manager's final approval.
      */
-    public function close(Breakdown $breakdown, array $data, string $userId): Breakdown
+    public function verify(Breakdown $breakdown, string $userId, ?string $notes = null): Breakdown
     {
-        $breakdown->fill(array_filter([
-            'failure_code_id' => $data['failure_code_id'] ?? null,
-            'failure_category_id' => $data['failure_category_id'] ?? null,
-            'root_cause_id' => $data['root_cause_id'] ?? null,
-            'corrective_action' => $data['corrective_action'] ?? null,
-            'preventive_action' => $data['preventive_action'] ?? null,
-        ], fn ($value) => $value !== null));
+        $this->assertCoverage($breakdown, $userId);
 
+        $now = CarbonImmutable::now();
+
+        return $this->stamp($breakdown, 'VERIFIED', $userId, [
+            'verified_by' => $userId,
+            'verified_at' => $now,
+        ], $notes);
+    }
+
+    /**
+     * The Line Chief's second, separate step from `verify()` — submits the
+     * verified repair for the Engineer/Manager's own final approval. Kept
+     * apart from `verify()` itself (rather than one combined action) so the
+     * audit trail shows the moment somebody actually decided this was ready
+     * to close, not just that it was looked at.
+     */
+    public function submitForApproval(Breakdown $breakdown, string $userId): Breakdown
+    {
+        $this->assertCoverage($breakdown, $userId);
+
+        $breakdown = $this->stamp($breakdown, 'PENDING_APPROVAL', $userId, []);
+
+        $this->notifier->breakdownAwaitingApproval($breakdown);
+
+        return $breakdown;
+    }
+
+    /**
+     * The Engineer/Manager's final approval — what actually closes it. The
+     * failure code/root cause/corrective/preventive action were already
+     * captured back at `completeRepair()`, by whoever actually diagnosed
+     * it; this step only re-checks they're still there (ERD Section 10 rule
+     * 3), which matters for a breakdown that reached `PENDING_APPROVAL`
+     * from before this check existed at completion time — see `reject()`
+     * for what happens if one is missing.
+     */
+    public function close(Breakdown $breakdown, ?string $closureNotes, string $userId): Breakdown
+    {
         $missing = $breakdown->missingForClosure();
 
         if ($missing !== []) {
-            // A breakdown closed with no recorded cause is a machine that broke
-            // for no reason, and it makes the whole failure-analysis half of the
-            // product produce nothing.
             throw ValidationException::withMessages(
                 array_combine(
                     $missing,
@@ -267,21 +352,82 @@ class TransitionBreakdown
             )->status(422);
         }
 
-        return DB::transaction(function () use ($breakdown, $data, $userId): Breakdown {
-            $breakdown->save();
-
-            $breakdown = $this->move($breakdown, 'CLOSED', $userId, $data['closure_notes'] ?? null);
+        return DB::transaction(function () use ($breakdown, $closureNotes, $userId): Breakdown {
+            $breakdown = $this->move($breakdown, 'CLOSED', $userId, $closureNotes);
 
             $breakdown->forceFill([
                 'closed_by' => $userId,
                 'closed_at' => CarbonImmutable::now(),
-                'closure_notes' => $data['closure_notes'] ?? null,
+                'closure_notes' => $closureNotes,
             ])->save();
 
             $this->downtime->forBreakdown($breakdown->fresh());
 
             return $breakdown->fresh();
         });
+    }
+
+    /**
+     * The Engineer/Manager's final approval, refused — sent back to repair
+     * rather than left sitting in `PENDING_APPROVAL`. This is also the
+     * migration-safety valve for a breakdown that reached this step from
+     * before `completeRepair()` required a cause: `close()`'s own
+     * `missingForClosure()` check refuses it, and this is the only path
+     * back to fix that.
+     */
+    public function reject(Breakdown $breakdown, string $reason, string $userId): Breakdown
+    {
+        return $this->sendBackToRepair($breakdown, $reason, $userId);
+    }
+
+    /**
+     * The Line Chief's own refusal, at their own `verify()` gate rather than
+     * the Engineer/Manager's later one — the second pair of eyes exists so a
+     * repair that does not actually hold can be caught before it ever
+     * reaches final approval, not just after. Same reasoning and same
+     * effect as `reject()`, from the earlier point in the chain a Line
+     * Chief can actually act from (`REPAIRED`/`PRODUCTION_RESUMED`, before
+     * `VERIFIED` — `Breakdown::TRANSITIONS` already allowed the move back to
+     * `IN_REPAIR` from any of the three, this was only ever missing an
+     * action + a button).
+     */
+    public function rejectVerification(Breakdown $breakdown, string $reason, string $userId): Breakdown
+    {
+        $this->assertCoverage($breakdown, $userId);
+
+        return $this->sendBackToRepair($breakdown, $reason, $userId);
+    }
+
+    /**
+     * Shared by both rejection points. Beyond moving the status back, this
+     * clears the timing fields the rejected attempt set —
+     * `repair_completed_at`/`production_resumed_at`/`verified_by`/
+     * `verified_at` — so a breakdown sitting back in `IN_REPAIR` never shows
+     * a completion or verification timestamp it no longer has (found while
+     * auditing the downtime report: a record rejected via the old `reject()`
+     * kept showing its stale `repair_completed_at`/`production_resumed_at`
+     * until the next `completeRepair()`/`resumeProduction()` happened to
+     * overwrite them, and `move()` — unlike `stamp()` — never re-ran the
+     * downtime calculation, so `GET .../downtime` could read a rejected
+     * attempt's numbers while the record sat back in repair). Routed through
+     * `stamp()` rather than `move()` for exactly that: it forces both the
+     * chain-order check and the downtime recalculation `verify()`/
+     * `completeRepair()` already get.
+     */
+    private function sendBackToRepair(Breakdown $breakdown, string $reason, string $userId): Breakdown
+    {
+        if (blank($reason)) {
+            throw ValidationException::withMessages([
+                'rejection_reason' => __('breakdown.reject_needs_reason'),
+            ]);
+        }
+
+        return $this->stamp($breakdown, 'IN_REPAIR', $userId, [
+            'repair_completed_at' => null,
+            'production_resumed_at' => null,
+            'verified_by' => null,
+            'verified_at' => null,
+        ], $reason);
     }
 
     public function cancel(Breakdown $breakdown, string $reason, string $userId): Breakdown
@@ -424,27 +570,44 @@ class TransitionBreakdown
     }
 
     /**
-     * Raises the repair work this assignment calls for and puts the assigned
-     * technician on it, so a screen showing this breakdown can also show its
-     * labor/parts/checklist without anyone manually raising a work order
-     * first (SRS 13.4 already treats a breakdown's attachments as first-class
-     * in their own right; this extends the same idea to the rest of the job).
+     * Raises the repair work a breakdown calls for and, if a specific
+     * technician is named, puts them on it — so a screen showing this
+     * breakdown can also show its labor/parts/checklist without anyone
+     * manually raising a work order first (SRS 13.4 already treats a
+     * breakdown's attachments as first-class in their own right; this
+     * extends the same idea to the rest of the job). Called with a null
+     * technician from `acknowledge()` (raise + roster only, nobody named
+     * yet — `RaiseBreakdownWorkOrder::handle()` already puts the line's
+     * whole roster on it), and with one from `assign()`'s own manual
+     * override (the 2am "send whoever is awake" case).
      *
      * Guarded like `MaintenanceNotifier`'s dispatches: a failure here (no
      * maintenance type configured, an approval workflow rejecting the draft,
-     * whatever) must not undo an assignment that already succeeded. The
-     * existing manual "raise work order" action remains as the fallback.
+     * whatever) must not undo the acknowledgement/assignment that already
+     * succeeded. The existing manual "raise work order" action remains as
+     * the fallback.
      */
-    private function syncWorkOrderOnAssign(Breakdown $breakdown, Technician $technician, string $userId): void
+    private function syncWorkOrder(Breakdown $breakdown, ?Technician $technician, string $userId): void
     {
         try {
             $workOrder = $breakdown->activeWorkOrder() ?? $this->raiseWorkOrder->handle($breakdown, $userId);
 
-            if ($workOrder->status === 'DRAFT') {
-                $workOrder = $this->workOrderTransition->schedule($workOrder, $userId);
-            }
+            // Scheduling only belongs here when a *specific* technician is
+            // about to be put on it (`assign()`'s own manual override) — a
+            // null technician means this came from `acknowledge()`, and
+            // `RaiseBreakdownWorkOrder::assignRoster()` already decided
+            // DRAFT-vs-SCHEDULED for that case on its own (SCHEDULED only
+            // if the line's roster wasn't empty). Found live: this used to
+            // schedule unconditionally, which left a work order SCHEDULED
+            // with nobody on it whenever a line had no technician of its
+            // own to roster — the manual "Assign" override remained the
+            // only way to reach a scheduled state, silently, rather than
+            // this auto-sync respecting the same empty-roster decision.
+            if ($technician !== null && $workOrder->activeAssignments()->where('technician_id', $technician->id)->doesntExist()) {
+                if ($workOrder->status === 'DRAFT') {
+                    $workOrder = $this->workOrderTransition->schedule($workOrder, $userId);
+                }
 
-            if ($workOrder->activeAssignments()->where('technician_id', $technician->id)->doesntExist()) {
                 $this->assignTechnicians->handle($workOrder, [$technician->id], $userId);
             }
         } catch (\Throwable $e) {

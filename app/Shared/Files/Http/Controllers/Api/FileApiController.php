@@ -138,6 +138,14 @@ class FileApiController extends ApiController
      */
     private function authorizeView(FileAttachment $file): void
     {
+        // A ticket carries no permission of its own (Platform API §7 — not
+        // an administrative act) — whoever can already reach the ticket
+        // (tenant scope, or platform.auth) may see its files, same as they
+        // may already read the ticket itself.
+        if ($file->attachable_type === 'support_ticket') {
+            return;
+        }
+
         $this->allow(match ($file->attachable_type) {
             'asset' => 'asset.asset.view',
             'breakdown' => 'breakdown.breakdown.view',
@@ -147,6 +155,25 @@ class FileApiController extends ApiController
 
     private function authorizeManage(FileAttachment $file): void
     {
+        if ($file->attachable_type === 'support_ticket') {
+            // `request()->user()` rather than `$this->caller()`: this
+            // branch is reached from both the tenant and the platform side,
+            // and `ApiCaller` only ever knows how to resolve a tenant
+            // token — a platform request's Sanctum token authenticates
+            // through a wholly different guard (`AuthenticatePlatformToken`),
+            // which `request()->user()` reads correctly either way since
+            // both middlewares set the same user resolver.
+            $user = request()->user();
+            $isUploader = $user !== null && $file->uploaded_by === $user->id;
+            $isPlatformStaff = $user !== null && $user->is_platform_admin;
+
+            if (! $isUploader && ! $isPlatformStaff) {
+                throw ApiException::of(ErrorCode::FORBIDDEN);
+            }
+
+            return;
+        }
+
         $this->allow(match ($file->attachable_type) {
             'asset' => 'asset.document.manage',
             'breakdown' => 'breakdown.breakdown.repair',

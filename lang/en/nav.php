@@ -46,6 +46,7 @@ return [
     'factories' => 'Factories',
     'calendar_shifts' => 'Calendar & Shifts',
     'master_data' => 'Master Data',
+    'custom_fields' => 'Custom Fields',
     'users' => 'Users',
     'roles' => 'Roles',
     'audit_log' => 'Audit Log',

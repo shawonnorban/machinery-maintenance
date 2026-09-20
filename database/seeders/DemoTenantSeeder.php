@@ -242,13 +242,24 @@ class DemoTenantSeeder extends Seeder
         $maintenanceManager = $this->user($delta, 'MAINTENANCE_MANAGER', 'maintenance@delta.test', 'Kamrul Hasan');
         $engineer = $this->user($delta, 'MAINTENANCE_ENGINEER', 'engineer@delta.test', 'Sabbir Ahmed');
         $technicianUser = $this->user($delta, 'TECHNICIAN', 'technician@delta.test', 'Karim Mia');
-        $this->user($delta, 'LINE_CHIEF', 'linechief@delta.test', 'Moniruzzaman Khan');
+        $lineChiefUser = $this->user($delta, 'LINE_CHIEF', 'linechief@delta.test', 'Moniruzzaman Khan');
         $this->user($delta, 'STORE_MANAGER', 'store@delta.test', 'Farhana Islam');
         $storekeeper = $this->user($delta, 'STOREKEEPER', 'storekeeper@delta.test', 'Jashim Uddin');
         $this->user($delta, 'AUDITOR', 'auditor@delta.test', 'Tanvir Rahman');
         $this->user($delta, 'VIEWER', 'viewer@delta.test', 'Shirin Sultana');
 
         $this->technicians($delta, $dhaka, $technicianUser);
+
+        // Line Chief and one technician scoped to a real line (Sewing
+        // Production's own Line 1) rather than left unrestricted — the demo's
+        // whole point is showing `BreakdownScopeGuard`'s hard line/department
+        // restriction actually restrict something. The Juki DDL-9000C (the
+        // first SEW machine `assets()` seeds) lands on this exact line
+        // (`assetLocation()`'s own `$index % $lineCount + 1`, index 0 → Line
+        // 1), so Line 1's Line Chief/technician/machine are the one place in
+        // the demo where the whole sign-off chain can be exercised as a
+        // genuinely restricted scenario, not just an unrestricted one.
+        $this->scopeToLineOne($delta, $dhaka, $lineChiefUser, $technicianUser);
 
         // Machines and work in every interesting state, so the screens can be
         // judged against real data rather than against empty tables.
@@ -556,6 +567,45 @@ class DemoTenantSeeder extends Seeder
                 ],
             );
         }
+    }
+
+    /**
+     * Restricts the demo's Line Chief and lead sewing technician (Karim Mia,
+     * EMP-1001) to Sewing / Production's own Line 1 — the same line the
+     * first SEW machine (`assets()`'s Juki DDL-9000C) is placed on. Without
+     * this, both carry `BreakdownScopeGuard::coverageFor()`'s "no personal
+     * coverage area" null (unrestricted), which makes the demo unable to show
+     * its own hard line/department restriction actually restrict anything.
+     */
+    private function scopeToLineOne(Company $company, Factory $factory, User $lineChiefUser, User $technicianUser): void
+    {
+        $department = Department::where('company_id', $company->id)
+            ->where('factory_id', $factory->id)
+            ->where('code', 'SEW')
+            ->first();
+
+        $line = $department === null ? null : ProductionLine::where('company_id', $company->id)
+            ->where('department_id', $department->id)
+            ->where('code', 'Line1')
+            ->first();
+
+        if ($department === null || $line === null) {
+            $this->command?->warn('Demo: skipped Line 1 scoping — SEW department or Line 1 not found');
+
+            return;
+        }
+
+        $lineChiefUser->forceFill([
+            'department_id' => $department->id,
+            'production_line_id' => $line->id,
+        ])->save();
+
+        Technician::where('company_id', $company->id)
+            ->where('user_id', $technicianUser->id)
+            ->update([
+                'department_id' => $department->id,
+                'production_line_id' => $line->id,
+            ]);
     }
 
     private function user(
@@ -1172,15 +1222,17 @@ class DemoTenantSeeder extends Seeder
 
             $breakdown = $transition->acknowledge($breakdown, $reporter->id, $at->addMinutes(12));
             $breakdown = $transition->startRepair($breakdown, $reporter->id, $at->addMinutes(25));
-            $breakdown = $transition->completeRepair($breakdown, $reporter->id, $at->addMinutes(95));
-            $breakdown = $transition->resumeProduction($breakdown, $reporter->id, $at->addMinutes(105));
-
-            $transition->close($breakdown, [
+            $breakdown = $transition->completeRepair($breakdown, [
                 'failure_code_id' => $bearing?->id,
                 'root_cause_id' => $wear?->id,
                 'corrective_action' => 'Head bearing replaced, shaft realigned',
                 'preventive_action' => 'Add weekly lubrication check to the PM checklist',
-            ], $reporter->id);
+            ], $reporter->id, $at->addMinutes(95));
+            $breakdown = $transition->resumeProduction($breakdown, $reporter->id, $at->addMinutes(105));
+            $breakdown = $transition->verify($breakdown, $reporter->id);
+            $breakdown = $transition->submitForApproval($breakdown, $reporter->id);
+
+            $transition->close($breakdown, null, $reporter->id);
 
             // Back in service, so the next failure counts as its own event
             // rather than being linked as a recurrence.
@@ -1455,9 +1507,42 @@ class DemoTenantSeeder extends Seeder
             'phone' => '+8801711000000',
             'email' => 'service@juki-bd.test',
             'address' => 'Tejgaon Industrial Area, Dhaka',
+            'country_of_origin' => 'Japan',
             'status' => 'ACTIVE',
             'created_by' => $manager->id,
         ]);
+
+        // One machinery-brand vendor per production floor a garment factory
+        // actually runs — knitting through packaging — so the vendor list
+        // and its own filters/reports have more than a single sewing-machine
+        // agent to show. `Thies Bangladesh Ltd` matches the `Thies iMaster
+        // H2O` dyeing machine model this seeder already names elsewhere,
+        // rather than inventing an unrelated brand for the same floor.
+        // `country_of_origin` is the brand's own home country, not this
+        // local distributor's own Bangladesh address (`address`, above) —
+        // the two answer different questions for a buyer.
+        foreach ([
+            ['Pailung Bangladesh Ltd', 'PAILUNG-BD', 'Kamrul Hasan', '+8801712000001', 'sales@pailung-bd.test', 'BSCIC Industrial Area, Konabari, Gazipur', 'Taiwan'],
+            ['Thies Bangladesh Ltd', 'THIES-BD', 'Md. Shahidullah', '+8801712000002', 'service@thies-bd.test', 'Fatullah Industrial Area, Narayanganj', 'Germany'],
+            ['Bullmer Bangladesh Ltd', 'BULLMER-BD', 'Aminul Haque', '+8801712000003', 'support@bullmer-bd.test', 'Ashulia Industrial Zone, Savar, Dhaka', 'Germany'],
+            ['Jack Sewing Machine (BD) Ltd', 'JACK-BD', 'Nurul Amin', '+8801712000004', 'service@jack-bd.test', 'Tejgaon Industrial Area, Dhaka', 'China'],
+            ['Veit Bangladesh Ltd', 'VEIT-BD', 'Shirin Akter', '+8801712000005', 'service@veit-bd.test', 'Konabari, Gazipur', 'Germany'],
+            ['Apex Packaging Machinery Ltd', 'APEX-PACK', 'Delwar Hossain', '+8801712000006', 'sales@apex-pack.test', 'Tongi Industrial Area, Gazipur', 'Bangladesh'],
+        ] as [$name, $code, $contactName, $phone, $email, $address, $countryOfOrigin]) {
+            Vendor::create([
+                'company_id' => $company->id,
+                'name' => $name,
+                'code' => $code,
+                'vendor_type' => 'BOTH',
+                'contact_name' => $contactName,
+                'phone' => $phone,
+                'email' => $email,
+                'address' => $address,
+                'country_of_origin' => $countryOfOrigin,
+                'status' => 'ACTIVE',
+                'created_by' => $manager->id,
+            ]);
+        }
 
         $first = reset($assets);
 

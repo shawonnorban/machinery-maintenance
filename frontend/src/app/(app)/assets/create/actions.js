@@ -9,9 +9,18 @@ async function createAsset(previousState, formData) {
   let asset;
 
   try {
+    const payload = Object.fromEntries(formData.entries());
+    // `custom_fields` travels as one JSON-encoded FormData field (see
+    // `AssetForm`) rather than bracket-notation keys — this is a JSON body,
+    // not a real multipart submit, so `custom_fields[code]` keys would never
+    // get parsed back into a nested object the way an actual form post does.
+    if (typeof payload.custom_fields === "string") {
+      payload.custom_fields = JSON.parse(payload.custom_fields);
+    }
+
     asset = await apiFetch("/assets", {
       method: "POST",
-      body: JSON.stringify(Object.fromEntries(formData.entries())),
+      body: JSON.stringify(payload),
     });
   } catch (error) {
     if (error instanceof ApiError) {

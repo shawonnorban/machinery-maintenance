@@ -72,6 +72,21 @@ class BreakdownLifecycleTest extends TestCase
         ], $overrides), 'user-a');
     }
 
+    /**
+     * The failure code/root cause `completeRepair()` now requires (moved
+     * earlier from the old single Close step, ERD Section 10 rule 3) — one
+     * place to look them up rather than every test repeating it.
+     *
+     * @return array<string, mixed>
+     */
+    private function completionData(array $overrides = []): array
+    {
+        return array_merge([
+            'failure_code_id' => FailureCode::where('code', 'BEARING_FAILURE')->firstOrFail()->id,
+            'root_cause_id' => RootCause::where('code', 'INADEQUATE_LUBRICATION')->firstOrFail()->id,
+        ], $overrides);
+    }
+
     public function test_reporting_needs_only_a_machine_and_a_description(): void
     {
         $breakdown = $this->reported();
@@ -149,7 +164,7 @@ class BreakdownLifecycleTest extends TestCase
         $breakdown = $this->transition->startRepair($breakdown, 'user-c');
 
         CarbonImmutable::setTestNow('2026-08-18 10:35:00');
-        $breakdown = $this->transition->completeRepair($breakdown, 'user-c');
+        $breakdown = $this->transition->completeRepair($breakdown, $this->completionData(), 'user-c');
 
         CarbonImmutable::setTestNow('2026-08-18 10:50:00');
         $breakdown = $this->transition->resumeProduction($breakdown, 'user-c');
@@ -185,7 +200,7 @@ class BreakdownLifecycleTest extends TestCase
         $breakdown = $this->transition->resume($breakdown, 'user-c');
 
         CarbonImmutable::setTestNow('2026-08-18 11:30:00');
-        $breakdown = $this->transition->completeRepair($breakdown, 'user-c');
+        $breakdown = $this->transition->completeRepair($breakdown, $this->completionData(), 'user-c');
 
         // 140 minutes elapsed on the repair, 120 of them waiting for a part.
         // Repair time is 20: counting the wait would hide a supply problem
@@ -237,32 +252,148 @@ class BreakdownLifecycleTest extends TestCase
         CarbonImmutable::setTestNow();
     }
 
-    public function test_closing_without_a_cause_is_refused(): void
+    public function test_completing_repair_without_a_cause_is_refused(): void
     {
         $breakdown = $this->reported();
         $breakdown = $this->transition->acknowledge($breakdown, 'user-b');
         $breakdown = $this->transition->startRepair($breakdown, 'user-c');
-        $breakdown = $this->transition->completeRepair($breakdown, 'user-c');
 
         try {
-            // A breakdown closed with no recorded cause is a machine that broke
-            // for no reason, and the failure reports are built from these fields.
-            $this->transition->close($breakdown, [], 'user-b');
-            $this->fail('Closing without a cause must be refused.');
+            // A repair completed with no recorded cause is a machine that broke
+            // for no reason, and the failure reports are built from these
+            // fields — the technician who diagnosed it names it here now, not
+            // later at closure (ERD Section 10 rule 3).
+            $this->transition->completeRepair($breakdown, [], 'user-c');
+            $this->fail('Completing repair without a cause must be refused.');
         } catch (ValidationException $e) {
             $this->assertSame(422, $e->status);
             $this->assertArrayHasKey('failure_code_id', $e->errors());
             $this->assertArrayHasKey('root_cause_id', $e->errors());
         }
 
-        $closed = $this->transition->close($breakdown->fresh(), [
-            'failure_code_id' => FailureCode::where('code', 'BEARING_FAILURE')->firstOrFail()->id,
-            'root_cause_id' => RootCause::where('code', 'INADEQUATE_LUBRICATION')->firstOrFail()->id,
-            'corrective_action' => 'Bearing replaced and shaft realigned',
-        ], 'user-b');
+        $repaired = $this->transition->completeRepair(
+            $breakdown->fresh(),
+            $this->completionData(['corrective_action' => 'Bearing replaced and shaft realigned']),
+            'user-c',
+        );
+
+        $this->assertSame('REPAIRED', $repaired->status);
+        $this->assertSame('Bearing replaced and shaft realigned', $repaired->corrective_action);
+    }
+
+    /**
+     * The migration-safety valve: a breakdown that reached `PENDING_APPROVAL`
+     * from before `completeRepair()` required a cause (an in-flight record at
+     * deploy time, simulated here by force-filling status directly rather
+     * than walking the normal chain) must still be refused at final approval
+     * — `close()` keeps its own `missingForClosure()` check exactly for this.
+     */
+    public function test_closing_a_record_that_skipped_the_cause_check_is_still_refused(): void
+    {
+        $breakdown = $this->reported();
+        $breakdown->forceFill(['status' => 'PENDING_APPROVAL'])->save();
+
+        try {
+            $this->transition->close($breakdown->fresh(), null, 'user-b');
+            $this->fail('Closing without a cause must be refused, even from PENDING_APPROVAL.');
+        } catch (ValidationException $e) {
+            $this->assertSame(422, $e->status);
+            $this->assertArrayHasKey('failure_code_id', $e->errors());
+        }
+    }
+
+    public function test_the_full_sign_off_chain_reaches_closed(): void
+    {
+        $breakdown = $this->reported();
+        $breakdown = $this->transition->acknowledge($breakdown, 'user-b');
+        $breakdown = $this->transition->startRepair($breakdown, 'user-c');
+        $breakdown = $this->transition->completeRepair($breakdown, $this->completionData(), 'user-c');
+        $breakdown = $this->transition->resumeProduction($breakdown, 'user-c');
+
+        // The Line Chief's own sign-off, as two separate steps.
+        $breakdown = $this->transition->verify($breakdown, 'user-d', 'Checked, running fine.');
+        $this->assertSame('VERIFIED', $breakdown->status);
+        $this->assertSame('user-d', trim($breakdown->verified_by));
+        $this->assertNotNull($breakdown->verified_at);
+
+        $breakdown = $this->transition->submitForApproval($breakdown, 'user-d');
+        $this->assertSame('PENDING_APPROVAL', $breakdown->status);
+
+        // The Engineer/Manager's own final approval — what actually closes it.
+        $closed = $this->transition->close($breakdown, 'Confirmed with the line.', 'user-b');
 
         $this->assertSame('CLOSED', $closed->status);
         $this->assertNotNull($closed->closed_at);
+        $this->assertSame('Confirmed with the line.', $closed->closure_notes);
+    }
+
+    public function test_a_rejected_approval_sends_it_back_to_repair(): void
+    {
+        $breakdown = $this->reported();
+        $breakdown = $this->transition->acknowledge($breakdown, 'user-b');
+        $breakdown = $this->transition->startRepair($breakdown, 'user-c');
+        $breakdown = $this->transition->completeRepair($breakdown, $this->completionData(), 'user-c');
+        $breakdown = $this->transition->verify($breakdown, 'user-d');
+        $breakdown = $this->transition->submitForApproval($breakdown, 'user-d');
+
+        try {
+            $this->transition->reject($breakdown, '  ', 'user-b');
+            $this->fail('An empty rejection reason must be refused.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('rejection_reason', $e->errors());
+        }
+
+        $rejected = $this->transition->reject($breakdown->fresh(), 'Motor still overheating.', 'user-b');
+
+        $this->assertSame('IN_REPAIR', $rejected->status);
+
+        $reason = $rejected->statusHistories()->firstWhere('to_status', 'IN_REPAIR')->reason;
+        $this->assertSame('Motor still overheating.', $reason);
+
+        // A rejected attempt's own completion/verification timestamps no
+        // longer describe the record's current state — a breakdown sitting
+        // back in IN_REPAIR must not still look completed or verified, and
+        // must not have that stale data read into the next downtime figure.
+        $this->assertNull($rejected->repair_completed_at);
+        $this->assertNull($rejected->verified_by);
+        $this->assertNull($rejected->verified_at);
+    }
+
+    /**
+     * The Line Chief's own refusal, at their own `verify()` gate — a repair
+     * that does not actually hold must be sendable back to `IN_REPAIR`
+     * before it ever reaches an Engineer/Manager's final approval, not just
+     * after. Mirrors `test_a_rejected_approval_sends_it_back_to_repair`
+     * above, one step earlier in the chain.
+     */
+    public function test_a_line_chiefs_own_rejection_at_verify_sends_it_back_to_repair(): void
+    {
+        $breakdown = $this->reported();
+        $breakdown = $this->transition->acknowledge($breakdown, 'user-b');
+        $breakdown = $this->transition->startRepair($breakdown, 'user-c');
+        $breakdown = $this->transition->completeRepair($breakdown, $this->completionData(), 'user-c');
+
+        try {
+            $this->transition->rejectVerification($breakdown, '  ', 'user-d');
+            $this->fail('An empty rejection reason must be refused.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('rejection_reason', $e->errors());
+        }
+
+        $rejected = $this->transition->rejectVerification($breakdown->fresh(), 'Needle still skipping stitches.', 'user-d');
+
+        $this->assertSame('IN_REPAIR', $rejected->status);
+        $this->assertNull($rejected->repair_completed_at);
+
+        $reason = $rejected->statusHistories()->firstWhere('to_status', 'IN_REPAIR')->reason;
+        $this->assertSame('Needle still skipping stitches.', $reason);
+
+        // The technician can redo the repair and reach VERIFIED again —
+        // the reject does not leave the chain unable to move forward.
+        $redone = $this->transition->completeRepair($rejected->fresh(), $this->completionData(), 'user-c');
+        $verified = $this->transition->verify($redone, 'user-d');
+        $this->assertSame('VERIFIED', $verified->status);
+        $this->assertNotNull($verified->verified_at);
     }
 
     public function test_completing_a_repair_that_never_started_is_refused(): void
@@ -271,7 +402,7 @@ class BreakdownLifecycleTest extends TestCase
         $breakdown = $this->transition->acknowledge($breakdown, 'user-b');
 
         $this->expectException(ValidationException::class);
-        $this->transition->completeRepair($breakdown, 'user-c');
+        $this->transition->completeRepair($breakdown, $this->completionData(), 'user-c');
     }
 
     public function test_a_transition_not_in_the_table_is_refused(): void
@@ -280,7 +411,7 @@ class BreakdownLifecycleTest extends TestCase
 
         try {
             // Straight from REPORTED to repaired would mean nobody looked at it.
-            $this->transition->completeRepair($breakdown, 'user-c');
+            $this->transition->completeRepair($breakdown, $this->completionData(), 'user-c');
             $this->fail('An unlisted transition must be refused.');
         } catch (ValidationException $e) {
             $this->assertContains($e->status, [409, 422]);

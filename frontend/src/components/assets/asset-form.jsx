@@ -10,6 +10,7 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
 import { useToastManager } from "@/components/ui/toast";
+import { CustomFieldsSection } from "@/components/custom-fields/custom-fields-section";
 import { useT } from "@/lib/i18n";
 
 /**
@@ -28,10 +29,12 @@ import { useT } from "@/lib/i18n";
  * @param {{
  *   asset?: object | null,
  *   options: { types: object[], categories: object[], manufacturers: object[], factories: object[], locations: object[], criticalities: string[] },
+ *   customFieldSchema?: object[],
+ *   customFieldValues?: Record<string, unknown>,
  *   action: (prevState: any, formData: FormData) => Promise<any>,
  * }} props
  */
-function AssetForm({ asset = null, options, action }) {
+function AssetForm({ asset = null, options, customFieldSchema = [], customFieldValues = {}, action }) {
   const t = useT("asset");
   const tc = useT("common");
   const isEdit = asset !== null;
@@ -58,6 +61,7 @@ function AssetForm({ asset = null, options, action }) {
   const [currency, setCurrency] = useState("BDT");
   const [warrantyStart, setWarrantyStart] = useState(asset?.warranty?.start ?? null);
   const [warrantyEnd, setWarrantyEnd] = useState(asset?.warranty?.end ?? null);
+  const [customFieldState, setCustomFieldState] = useState(customFieldValues);
 
   const categoryOptions = useMemo(
     () => options.categories.filter((category) => !typeId || category.asset_type_id === typeId),
@@ -102,6 +106,7 @@ function AssetForm({ asset = null, options, action }) {
     if (warrantyStart) formData.set("warranty_start", warrantyStart);
     if (warrantyEnd) formData.set("warranty_end", warrantyEnd);
     if (isEdit) formData.set("version", asset.version);
+    if (customFieldSchema.length > 0) formData.set("custom_fields", JSON.stringify(customFieldState));
 
     startTransition(() => dispatch(formData));
   }
@@ -242,6 +247,15 @@ function AssetForm({ asset = null, options, action }) {
           {() => <DatePicker value={warrantyEnd} onChange={setWarrantyEnd} />}
         </FormField>
       </div>
+
+      {customFieldSchema.length > 0 ? (
+        <CustomFieldsSection
+          schema={customFieldSchema}
+          values={customFieldState}
+          onChange={(code, value) => setCustomFieldState((current) => ({ ...current, [code]: value }))}
+          errors={state?.errors}
+        />
+      ) : null}
 
       <div className="flex justify-end gap-2">
         <Button type="button" variant="outline" onClick={() => router.back()}>

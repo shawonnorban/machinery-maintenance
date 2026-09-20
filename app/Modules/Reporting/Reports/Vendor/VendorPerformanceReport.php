@@ -43,7 +43,7 @@ class VendorPerformanceReport extends Report
 
     public function filters(): array
     {
-        return ['period'];
+        return ['search', 'period'];
     }
 
     public function columns(): array
@@ -66,7 +66,7 @@ class VendorPerformanceReport extends Report
 
     public function rows(ReportQuery $query): iterable
     {
-        foreach ($this->base()->lazy() as $vendor) {
+        foreach ($this->base($query)->lazy() as $vendor) {
             $claims = WarrantyClaim::query()
                 ->whereBetween('claim_date', [$query->from, $query->to])
                 ->whereHas('warranty', fn ($q) => $q->where('vendor_id', $vendor->id))
@@ -117,11 +117,16 @@ class VendorPerformanceReport extends Report
 
     protected function countable(ReportQuery $query): Builder
     {
-        return $this->base();
+        return $this->base($query);
     }
 
-    private function base(): Builder
+    private function base(ReportQuery $query): Builder
     {
-        return Vendor::query()->orderBy('name');
+        return Vendor::query()
+            ->when($query->get('search'), fn ($q, $search) => $q->where(
+                fn ($q) => $q->where('name', 'ilike', "%{$search}%")
+                    ->orWhere('code', 'ilike', "%{$search}%"),
+            ))
+            ->orderBy('name');
     }
 }

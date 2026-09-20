@@ -42,7 +42,7 @@ class BreakdownAnalysisReport extends Report
 
     public function filters(): array
     {
-        return ['period', 'factory', 'asset'];
+        return ['search', 'period', 'factory', 'asset'];
     }
 
     public function columns(): array
@@ -97,6 +97,10 @@ class BreakdownAnalysisReport extends Report
             ->whereBetween('failure_at', [$query->from, $query->to])
             ->when($query->factoryId !== null, fn ($q) => $q->where('factory_id', $query->factoryId))
             ->when($query->assetId !== null, fn ($q) => $q->where('asset_id', $query->assetId))
+            ->when($query->get('search'), fn ($q, $search) => $q->where(
+                fn ($q) => $q->where('breakdown_number', 'ilike', "%{$search}%")
+                    ->orWhereHas('asset', fn ($a) => $a->where('asset_code', 'ilike', "%{$search}%")),
+            ))
             ->orderBy('failure_at');
     }
 }

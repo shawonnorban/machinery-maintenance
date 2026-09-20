@@ -12,6 +12,7 @@ use App\Shared\Support\Sql;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
@@ -45,11 +46,12 @@ class SupportTicketController extends Controller
         $data = $request->validate([
             'subject' => ['required', 'string', 'max:255'],
             'body' => ['required', 'string', 'max:5000'],
+            'priority' => ['sometimes', 'nullable', Rule::in(SupportTicket::PRIORITIES)],
         ]);
 
         $company = Company::findOrFail($this->context->companyId());
 
-        $ticket = $support->open($company, $request->user(), $data['subject'], $data['body']);
+        $ticket = $support->open($company, $request->user(), $data['subject'], $data['body'], $data['priority'] ?? null);
 
         return redirect()->route('app.support.tickets.show', $ticket)
             ->with('status', __('platform.ticket_opened'));
@@ -63,8 +65,13 @@ class SupportTicketController extends Controller
      */
     public function show(SupportTicket $ticket): View
     {
+        // Internal notes are filtered at the query level, not just left out
+        // of the view — a template mistake must never be the only thing
+        // standing between a platform-only note and a customer.
         return view('platform::app.tickets.show', [
-            'ticket' => $ticket->load('messages.author:id,name'),
+            'ticket' => $ticket->load([
+                'messages' => fn ($query) => $query->where('is_internal', false)->with('author:id,name'),
+            ]),
         ]);
     }
 

@@ -42,7 +42,7 @@ class TechnicianPerformanceReport extends Report
 
     public function filters(): array
     {
-        return ['period', 'factory'];
+        return ['search', 'period', 'factory'];
     }
 
     public function columns(): array
@@ -51,7 +51,7 @@ class TechnicianPerformanceReport extends Report
             'employee_id' => ['label' => 'report.columns.employee_id'],
             'name' => ['label' => 'report.columns.technician'],
             'factory' => ['label' => 'report.columns.factory'],
-            'grade' => ['label' => 'report.columns.grade'],
+            'specialization' => ['label' => 'report.columns.specialization'],
             'assigned' => ['label' => 'report.columns.jobs_assigned', 'numeric' => true],
             'completed' => ['label' => 'report.columns.jobs_completed', 'numeric' => true],
             'labor_hours' => ['label' => 'report.columns.labor_hours', 'numeric' => true],
@@ -74,14 +74,14 @@ class TechnicianPerformanceReport extends Report
             $labor = WorkOrderLaborEntry::query()
                 ->where('technician_id', $technician->id)
                 ->whereBetween('started_at', [$query->from, $query->to])
-                ->selectRaw('coalesce(sum(minutes), 0) as minutes, coalesce(sum(base_amount), 0) as amount')
+                ->selectRaw('coalesce(sum(minutes), 0) as minutes')
                 ->first();
 
             yield [
                 'employee_id' => $technician->employee_id,
                 'name' => $technician->name,
                 'factory' => $technician->factory?->name,
-                'grade' => $technician->grade?->name,
+                'specialization' => $technician->specialization,
                 'assigned' => $assignedIds->count(),
                 'completed' => $completed,
                 'labor_hours' => round(((int) $labor->minutes) / 60, 1),
@@ -97,8 +97,12 @@ class TechnicianPerformanceReport extends Report
     private function base(ReportQuery $query): Builder
     {
         return Technician::query()
-            ->with(['factory', 'grade'])
+            ->with('factory')
             ->when($query->factoryId !== null, fn ($q) => $q->where('factory_id', $query->factoryId))
+            ->when($query->get('search'), fn ($q, $search) => $q->where(
+                fn ($q) => $q->where('employee_id', 'ilike', "%{$search}%")
+                    ->orWhere('name', 'ilike', "%{$search}%"),
+            ))
             ->orderBy('name');
     }
 }

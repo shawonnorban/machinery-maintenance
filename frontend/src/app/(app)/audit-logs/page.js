@@ -9,6 +9,7 @@ export default async function AuditLogsPage({ searchParams }) {
   const params = await searchParams;
   const page = Number(params.page ?? 1);
   const filters = {
+    search: params.search ?? "",
     action: params.action ?? "",
     entity_type: params.entity_type ?? "",
     user_id: params.user_id ?? "",

@@ -20,7 +20,7 @@ const UNIT_OPTIONS = ["PCS", "SET", "MTR", "LTR", "KG", "BOX", "ROLL", "PAIR"].m
  * No opening quantity here on purpose: stock enters through the ledger, so
  * every unit has a movement behind it.
  */
-function SparePartForm({ part = null, categories, action }) {
+function SparePartForm({ part = null, categories, manufacturers, action }) {
   const t = useT("inventory");
   const tc = useT("common");
   const isEdit = part !== null;
@@ -32,7 +32,7 @@ function SparePartForm({ part = null, categories, action }) {
   const [name, setName] = useState(part?.name ?? "");
   const [categoryId, setCategoryId] = useState(part?.category?.id ?? "");
   const [brand, setBrand] = useState(part?.brand ?? "");
-  const [manufacturer, setManufacturer] = useState(part?.manufacturer ?? "");
+  const [manufacturerId, setManufacturerId] = useState(part?.manufacturer?.id ?? "");
   const [notes, setNotes] = useState(part?.notes ?? "");
   const [minimumStock, setMinimumStock] = useState(part?.minimum_stock ?? "0");
   const [reorderLevel, setReorderLevel] = useState(part?.reorder_level ?? "0");
@@ -49,7 +49,7 @@ function SparePartForm({ part = null, categories, action }) {
     formData.set("name", name);
     if (categoryId) formData.set("category_id", categoryId);
     if (brand) formData.set("brand", brand);
-    if (manufacturer) formData.set("manufacturer", manufacturer);
+    if (manufacturerId) formData.set("manufacturer_id", manufacturerId);
     if (notes) formData.set("notes", notes);
     formData.set("minimum_stock", minimumStock || "0");
     formData.set("reorder_level", reorderLevel || "0");
@@ -103,8 +103,15 @@ function SparePartForm({ part = null, categories, action }) {
               </FormField>
             </div>
 
-            <FormField label={t("manufacturer")} error={state?.errors?.manufacturer?.[0]}>
-              {(fieldProps) => <Input {...fieldProps} value={manufacturer} onChange={(e) => setManufacturer(e.target.value)} maxLength={255} />}
+            <FormField label={t("manufacturer")} error={state?.errors?.manufacturer_id?.[0]}>
+              {(fieldProps) => (
+                <Select
+                  {...fieldProps}
+                  value={manufacturerId}
+                  onValueChange={setManufacturerId}
+                  options={[{ value: "", label: "—" }, ...manufacturers.map((m) => ({ value: m.id, label: m.name }))]}
+                />
+              )}
             </FormField>
 
             <FormField label={t("notes")} error={state?.errors?.notes?.[0]}>

@@ -4,10 +4,9 @@ import { apiFetch } from "@/lib/api-server";
 import { PageHeader } from "@/components/layout/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { StatusBadge } from "@/components/ui/status-badge";
-import { FormattedDateTime } from "@/components/ui/formatted-date-time";
-import { EmptyState } from "@/components/ui/empty-state";
+import { TicketsTable } from "@/components/support/tickets-table";
 import { getT } from "@/lib/i18n-server";
+import { deleteTicket } from "./actions";
 
 /** Mirrors `SupportTicketController::index` — no permission gate beyond being signed in to the company. */
 export default async function SupportTicketsPage({ searchParams }) {
@@ -18,6 +17,7 @@ export default async function SupportTicketsPage({ searchParams }) {
     apiFetch(`/support/tickets?page=${page}`, { includeMeta: true }),
     getT("support"),
   ]);
+  const { current_page: currentPage, last_page: lastPage, total, per_page: perPage } = tickets.meta;
 
   return (
     <>
@@ -32,40 +32,29 @@ export default async function SupportTicketsPage({ searchParams }) {
         }
       />
 
-      {tickets.data.length === 0 ? (
-        <EmptyState title={t("no_tickets")} description={t("no_tickets_hint")} />
-      ) : (
-        <div className="overflow-hidden rounded-sm border border-border">
-          <table className="w-full text-sm">
-            <thead className="bg-surface-muted text-xs font-medium text-foreground-muted">
-              <tr>
-                <th className="px-4 py-3 text-left">{t("subject")}</th>
-                <th className="px-4 py-3 text-left">{t("opened_by")}</th>
-                <th className="px-4 py-3 text-left">{t("last_activity")}</th>
-                <th className="px-4 py-3 text-left">{t("status")}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {tickets.data.map((ticket) => (
-                <tr key={ticket.id} className="hover:bg-surface-muted/60">
-                  <td className="px-4 py-3">
-                    <Link href={`/support/tickets/${ticket.id}`} className="font-medium text-brand hover:underline">
-                      {ticket.subject}
-                    </Link>
-                  </td>
-                  <td className="px-4 py-3 text-foreground-muted">{ticket.opener?.name ?? "—"}</td>
-                  <td className="px-4 py-3 text-foreground-muted">
-                    <FormattedDateTime value={ticket.last_message_at} mode="datetime" fallback="—" />
-                  </td>
-                  <td className="px-4 py-3">
-                    <StatusBadge status={ticket.status} label={t(`status_${ticket.status?.toLowerCase()}`)} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      <TicketsTable tickets={tickets.data} deleteTicket={deleteTicket} />
+
+      {total > perPage ? (
+        <div className="mt-3 flex items-center justify-between gap-2 text-xs text-foreground-muted">
+          <span>{t("page_summary", { current: currentPage, last: lastPage, total })}</span>
+          <div className="flex gap-2">
+            <Link
+              href={`/support/tickets?page=${currentPage - 1}`}
+              aria-disabled={currentPage <= 1}
+              className={cn(buttonVariants({ variant: "outline", size: "sm" }), currentPage <= 1 && "pointer-events-none opacity-50")}
+            >
+              {t("previous")}
+            </Link>
+            <Link
+              href={`/support/tickets?page=${currentPage + 1}`}
+              aria-disabled={currentPage >= lastPage}
+              className={cn(buttonVariants({ variant: "outline", size: "sm" }), currentPage >= lastPage && "pointer-events-none opacity-50")}
+            >
+              {t("next")}
+            </Link>
+          </div>
         </div>
-      )}
+      ) : null}
     </>
   );
 }

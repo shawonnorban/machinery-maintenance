@@ -10,6 +10,8 @@ use App\Modules\Analytics\Services\KpiSnapshotter;
 use App\Modules\Asset\Models\Asset;
 use App\Modules\Breakdown\Actions\ReportBreakdown;
 use App\Modules\Breakdown\Actions\TransitionBreakdown;
+use App\Modules\Breakdown\Models\FailureCode;
+use App\Modules\Breakdown\Models\RootCause;
 use App\Modules\Calendar\Models\FactoryCalendar;
 use App\Modules\Tenancy\Models\Company;
 use App\Modules\Tenancy\Models\Factory;
@@ -89,13 +91,21 @@ class KpiSnapshotTest extends TestCase
         $transition = app(TransitionBreakdown::class);
         $breakdown = $transition->acknowledge($breakdown, 'user-b', $at->addMinutes(10));
         $breakdown = $transition->startRepair($breakdown, 'user-c', $at->addMinutes(10));
-        $breakdown = $transition->completeRepair($breakdown, 'user-c', $at->addMinutes(10 + $repairMinutes));
+        $breakdown = $transition->completeRepair($breakdown, $this->completionData(), 'user-c', $at->addMinutes(10 + $repairMinutes));
         $transition->resumeProduction($breakdown, 'user-c', $at->addMinutes(10 + $repairMinutes));
     }
 
     private function scope(): array
     {
         return ['factory_id' => $this->dhaka->id];
+    }
+
+    private function completionData(): array
+    {
+        return [
+            'failure_code_id' => FailureCode::where('code', 'BEARING_FAILURE')->firstOrFail()->id,
+            'root_cause_id' => RootCause::where('code', 'INADEQUATE_LUBRICATION')->firstOrFail()->id,
+        ];
     }
 
     public function test_a_snapshot_stores_the_components_not_the_conclusions(): void
@@ -178,7 +188,7 @@ class KpiSnapshotTest extends TestCase
         $transition = app(TransitionBreakdown::class);
         $breakdown = $transition->acknowledge($breakdown, 'user-b', $at);
         $breakdown = $transition->startRepair($breakdown, 'user-c', $at);
-        $breakdown = $transition->completeRepair($breakdown, 'user-c', $at->addHours(2));
+        $breakdown = $transition->completeRepair($breakdown, $this->completionData(), 'user-c', $at->addHours(2));
         $transition->resumeProduction($breakdown, 'user-c', $at->addHours(2));
 
         for ($day = 18; $day <= 19; $day++) {
@@ -226,7 +236,7 @@ class KpiSnapshotTest extends TestCase
         $transition = app(TransitionBreakdown::class);
         $breakdown = $transition->acknowledge($breakdown, 'user-b', $at);
         $breakdown = $transition->startRepair($breakdown, 'user-c', $at);
-        $breakdown = $transition->completeRepair($breakdown, 'user-c', $at->addMinutes(30));
+        $breakdown = $transition->completeRepair($breakdown, $this->completionData(), 'user-c', $at->addMinutes(30));
         $transition->resumeProduction($breakdown, 'user-c', $at->addMinutes(30));
 
         $after = $this->snapshotter->writeDay($yesterday, $this->scope());
@@ -278,7 +288,7 @@ class KpiSnapshotTest extends TestCase
         $transition = app(TransitionBreakdown::class);
         $breakdown = $transition->acknowledge($breakdown, 'user-b', $late);
         $breakdown = $transition->startRepair($breakdown, 'user-c', $late);
-        $breakdown = $transition->completeRepair($breakdown, 'user-c', $late->addMinutes(20));
+        $breakdown = $transition->completeRepair($breakdown, $this->completionData(), 'user-c', $late->addMinutes(20));
         $transition->resumeProduction($breakdown, 'user-c', $late->addMinutes(20));
 
         $tenth = $this->snapshotter->writeDay(CarbonImmutable::parse('2026-06-10'), $this->scope());

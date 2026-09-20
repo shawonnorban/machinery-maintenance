@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\Reporting\Http\Controllers\Api;
 
+use App\Modules\Asset\Models\Asset;
+use App\Modules\Asset\Models\AssetLocation;
+use App\Modules\Asset\Models\Manufacturer;
 use App\Modules\Reporting\Reports\Report;
 use App\Modules\Reporting\Reports\ReportQuery;
 use App\Modules\Reporting\Reports\ReportRegistry;
@@ -110,6 +113,21 @@ class ReportApiController extends ApiController
                 ? Factory::whereIn('id', $this->context->accessibleFactoryIds())
                     ->orderBy('name')->get(['id', 'name'])->all()
                 : [],
+            // Same reasoning as `factories` above: only fetched when the
+            // report actually declares the filter, and only the fields the
+            // picker needs. The asset list mirrors `create-form-options`'
+            // own pattern elsewhere (Breakdown, Work Order) — sent whole and
+            // filtered client-side by `Select`'s own search box, not a
+            // separate typeahead endpoint.
+            'assets' => in_array('asset', $report->filters(), true)
+                ? Asset::query()->orderBy('asset_code')->get(['id', 'asset_code', 'name'])->all()
+                : [],
+            'locations' => in_array('location', $report->filters(), true)
+                ? AssetLocation::query()->orderBy('full_path')->get(['id', 'full_path'])->all()
+                : [],
+            'manufacturers' => in_array('manufacturer', $report->filters(), true)
+                ? Manufacturer::availableTo($this->context->companyId())->orderBy('name')->get(['id', 'name'])->all()
+                : [],
         ]);
     }
 
@@ -160,6 +178,12 @@ class ReportApiController extends ApiController
             assetId: $request->input('asset_id') ?: null,
             extra: array_filter([
                 'status' => $request->input('status'),
+                // The free-text search bar every report's run screen now
+                // offers — what it searches is entirely up to each report's
+                // own `rows()`/`base()`, the same way `status` always was.
+                'search' => $request->input('search'),
+                'location_id' => $request->input('location_id'),
+                'manufacturer_id' => $request->input('manufacturer_id'),
             ], fn ($value) => $value !== null && $value !== ''),
         );
     }

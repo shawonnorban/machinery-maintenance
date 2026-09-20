@@ -61,7 +61,7 @@ class BreakdownApiController extends ApiController
         $this->allow('breakdown.breakdown.view_any');
 
         $query = Breakdown::query()
-            ->with(['asset:id,asset_code,name', 'factory:id,name'])
+            ->with(['asset:id,asset_code,name', 'factory:id,name', 'productionLine:id,name', 'reportedBy:id,name'])
             ->whereIn('factory_id', $this->context->accessibleFactoryIds());
 
         if ($request->query('open') === 'true') {
@@ -98,7 +98,7 @@ class BreakdownApiController extends ApiController
             'open' => $base()->whereIn('status', Breakdown::OPEN_STATUSES)->count(),
             'unacknowledged' => $base()->where('status', 'REPORTED')->count(),
             'in_repair' => $base()->where('status', 'IN_REPAIR')->count(),
-            'awaiting_closure' => $base()->whereIn('status', ['REPAIRED', 'PRODUCTION_RESUMED'])->count(),
+            'awaiting_closure' => $base()->whereIn('status', ['REPAIRED', 'PRODUCTION_RESUMED', 'VERIFIED', 'PENDING_APPROVAL'])->count(),
         ]);
     }
 
@@ -108,7 +108,7 @@ class BreakdownApiController extends ApiController
         $this->assertReachable($breakdown);
 
         $breakdown->load([
-            'asset:id,asset_code,name', 'factory:id,name',
+            'asset:id,asset_code,name', 'factory:id,name', 'productionLine:id,name', 'reportedBy:id,name',
             'failureCategory:id,name', 'failureCode:id,name', 'rootCause:id,name',
             'downtimeReasonCode:id,name', 'assignedTechnician:id,name',
         ]);
@@ -355,12 +355,26 @@ class BreakdownApiController extends ApiController
         );
     }
 
-    public function completeRepair(Breakdown $breakdown, TransitionBreakdown $action): JsonResponse
+    /**
+     * The technician who diagnosed and fixed it names why it broke here —
+     * moved earlier from the old single Close step (ERD Section 10 rule 3),
+     * since by the time a Line Chief verifies or an Engineer/Manager gives
+     * final approval, neither of them did the actual diagnosis.
+     */
+    public function completeRepair(Request $request, Breakdown $breakdown, TransitionBreakdown $action): JsonResponse
     {
+        $data = $request->validate([
+            'failure_code_id' => ['required', 'string', 'size:26'],
+            'root_cause_id' => ['required', 'string', 'size:26'],
+            'failure_category_id' => ['nullable', 'string', 'size:26'],
+            'corrective_action' => ['nullable', 'string', 'max:5000'],
+            'preventive_action' => ['nullable', 'string', 'max:5000'],
+        ]);
+
         return $this->step(
             $breakdown,
             'breakdown.breakdown.repair',
-            fn (string $userId) => $action->completeRepair($breakdown, $userId),
+            fn (string $userId) => $action->completeRepair($breakdown, $data, $userId),
         );
     }
 
@@ -412,9 +426,63 @@ class BreakdownApiController extends ApiController
     }
 
     /**
-     * Closing needs a cause, not just a repair (ERD Section 10 rule 3;
-     * mirrors the web `BreakdownTransitionController::close`, which this
-     * delegates to unchanged per ADR-003).
+     * The Line Chief's own sign-off — a second pair of eyes confirming the
+     * repair actually holds, before it goes anywhere near an
+     * Engineer/Manager's final approval. Gated on `breakdown.breakdown.
+     * verify`, held only by Line Chief.
+     */
+    public function verify(Request $request, Breakdown $breakdown, TransitionBreakdown $action): JsonResponse
+    {
+        $data = $request->validate([
+            'notes' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        return $this->step(
+            $breakdown,
+            'breakdown.breakdown.verify',
+            fn (string $userId) => $action->verify($breakdown, $userId, $data['notes'] ?? null),
+        );
+    }
+
+    /**
+     * The Line Chief's own refusal — the repair doesn't actually hold, sent
+     * back to `IN_REPAIR` before it ever reaches an Engineer/Manager's final
+     * approval. Gated the same as `verify()`: this is that same gate's
+     * "no" answer, not a different permission.
+     */
+    public function rejectVerification(Request $request, Breakdown $breakdown, TransitionBreakdown $action): JsonResponse
+    {
+        $data = $request->validate([
+            'rejection_reason' => ['required', 'string', 'max:255'],
+        ]);
+
+        return $this->step(
+            $breakdown,
+            'breakdown.breakdown.verify',
+            fn (string $userId) => $action->rejectVerification($breakdown, $data['rejection_reason'], $userId),
+        );
+    }
+
+    /**
+     * The Line Chief's second, separate step from `verify()` — submits the
+     * verified repair for the Engineer/Manager's own final approval.
+     */
+    public function submitForApproval(Breakdown $breakdown, TransitionBreakdown $action): JsonResponse
+    {
+        return $this->step(
+            $breakdown,
+            'breakdown.breakdown.verify',
+            fn (string $userId) => $action->submitForApproval($breakdown, $userId),
+        );
+    }
+
+    /**
+     * Closing needs a cause, not just a repair (ERD Section 10 rule 3) — now
+     * re-checked here rather than filled in here, since the failure code/
+     * root cause/corrective/preventive action were already captured back at
+     * `completeRepair()` by whoever actually diagnosed it. This is the
+     * Engineer/Manager's final approval, what actually sets the breakdown
+     * `CLOSED`.
      */
     public function close(Request $request, Breakdown $breakdown, TransitionBreakdown $action): JsonResponse
     {
@@ -422,11 +490,6 @@ class BreakdownApiController extends ApiController
         $this->assertReachable($breakdown);
 
         $data = $request->validate([
-            'failure_code_id' => ['required', 'string', 'size:26'],
-            'root_cause_id' => ['required', 'string', 'size:26'],
-            'failure_category_id' => ['nullable', 'string', 'size:26'],
-            'corrective_action' => ['nullable', 'string', 'max:5000'],
-            'preventive_action' => ['nullable', 'string', 'max:5000'],
             'closure_notes' => ['nullable', 'string', 'max:5000'],
         ]);
 
@@ -437,12 +500,41 @@ class BreakdownApiController extends ApiController
         }
 
         try {
-            $closed = $action->close($breakdown, $data, $userId);
+            $closed = $action->close($breakdown, $data['closure_notes'] ?? null, $userId);
         } catch (ValidationException $e) {
             throw ApiException::of(ErrorCode::VALIDATION_ERROR, implode(' ', $e->validator->errors()->all()), $e->errors());
         }
 
         return ApiResponse::ok($this->detail($closed));
+    }
+
+    /**
+     * The Engineer/Manager's final approval, refused — sent back to repair
+     * rather than left sitting in `PENDING_APPROVAL`. Gated the same as
+     * `close()`: rejecting is the other way a breakdown leaves that step.
+     */
+    public function reject(Request $request, Breakdown $breakdown, TransitionBreakdown $action): JsonResponse
+    {
+        $this->allow('breakdown.breakdown.close');
+        $this->assertReachable($breakdown);
+
+        $data = $request->validate([
+            'rejection_reason' => ['required', 'string', 'max:255'],
+        ]);
+
+        $userId = $this->caller()->auditUserId();
+
+        if ($userId === null) {
+            throw ApiException::of(ErrorCode::FORBIDDEN, __('api.step_needs_a_person'));
+        }
+
+        try {
+            $rejected = $action->reject($breakdown, $data['rejection_reason'], $userId);
+        } catch (ValidationException $e) {
+            throw ApiException::of(ErrorCode::VALIDATION_ERROR, implode(' ', $e->validator->errors()->all()), $e->errors());
+        }
+
+        return ApiResponse::ok($this->detail($rejected));
     }
 
     /**
@@ -637,12 +729,20 @@ class BreakdownApiController extends ApiController
                 'name' => $breakdown->asset?->name,
             ],
             'factory' => ['id' => $breakdown->factory_id, 'name' => $breakdown->factory?->name],
+            'production_line' => $breakdown->production_line_id === null ? null : [
+                'id' => $breakdown->production_line_id,
+                'name' => $breakdown->productionLine?->name,
+            ],
             // Echoed on every response, the same reason Asset and Work
             // Order do: a client's next PATCH/correction needs it without a
             // separate round trip.
             'version' => $breakdown->version,
             'reported_at' => $breakdown->reported_at?->toIso8601String(),
             'failure_at' => $breakdown->failure_at?->toIso8601String(),
+            'reported_by' => $breakdown->reported_by === null ? null : [
+                'id' => $breakdown->reported_by,
+                'name' => $breakdown->reportedBy?->name,
+            ],
         ];
     }
 
@@ -663,6 +763,7 @@ class BreakdownApiController extends ApiController
             'preventive_action' => $breakdown->preventive_action,
             'assigned_technician' => $breakdown->assignedTechnician?->name,
             'production_order_reference' => $breakdown->production_order_reference,
+            'verified_at' => $breakdown->verified_at?->toIso8601String(),
             // A second report against a machine already down is the same event,
             // and the client is told which one it was folded into rather than
             // being left to wonder why its number looks familiar.

@@ -82,7 +82,13 @@ function UsersTable({ users, meta, page, search, status }) {
             header: t("roles"),
             render: (user) => (
               <div className="flex flex-wrap gap-1">
-                {user.roles.length > 0 ? user.roles.map((role) => <Badge key={role} variant="neutral">{role}</Badge>) : "—"}
+                {user.roles.length > 0
+                  ? user.roles.map((role, index) => (
+                      <Badge key={`${role}-${index}`} variant="neutral">
+                        {role}
+                      </Badge>
+                    ))
+                  : "—"}
               </div>
             ),
           },

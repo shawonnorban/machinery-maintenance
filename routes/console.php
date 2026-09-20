@@ -6,6 +6,7 @@ use App\Modules\Analytics\Console\SnapshotKpis;
 use App\Modules\Billing\Console\AdvanceSubscriptions;
 use App\Modules\Maintenance\Console\GenerateMaintenanceSchedules;
 use App\Modules\Notification\Console\EscalateNotifications;
+use App\Modules\Platform\Console\CheckTicketSla;
 use App\Modules\Reporting\Console\PruneReportFiles;
 use App\Modules\Vendor\Console\AlertExpiringCoverage;
 use App\Modules\Webhook\Console\PruneWebhookPayloads;
@@ -36,6 +37,17 @@ Schedule::command(GenerateMaintenanceSchedules::class)
  */
 Schedule::command(EscalateNotifications::class)
     ->everyFiveMinutes()
+    ->withoutOverlapping()
+    ->runInBackground();
+
+/*
+ * Support ticket SLA breaches. Fifteen minutes: the shortest deadline
+ * (URGENT's one-hour first response) still gets flagged within a small
+ * fraction of itself, without polling every ticket every minute for a
+ * clock that mostly hasn't moved.
+ */
+Schedule::command(CheckTicketSla::class)
+    ->everyFifteenMinutes()
     ->withoutOverlapping()
     ->runInBackground();
 

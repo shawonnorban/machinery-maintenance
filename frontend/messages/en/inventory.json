@@ -67,6 +67,7 @@
     "deactivate": "Retire part",
     "deactivate_hint": "A retired part disappears from every picker but keeps its stock ledger, so what was fitted to a machine two years ago still reads correctly. Parts are never deleted.",
     "unknown_category": "That category is not available to your company.",
+    "unknown_manufacturer": "That manufacturer is not available to your company.",
     "no_opening_quantity_hint": "No opening quantity here — stock enters through the ledger, so every unit has a movement behind it.",
     "save_changes": "Save changes",
     "create_part": "Create part",

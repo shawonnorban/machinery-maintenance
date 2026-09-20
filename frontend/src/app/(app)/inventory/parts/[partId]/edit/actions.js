@@ -15,7 +15,7 @@ async function updateSparePart(partId, previousState, formData) {
         name: formData.get("name"),
         category_id: formData.get("category_id") || null,
         brand: formData.get("brand") || null,
-        manufacturer: formData.get("manufacturer") || null,
+        manufacturer_id: formData.get("manufacturer_id") || null,
         unit: formData.get("unit"),
         minimum_stock: formData.get("minimum_stock") || "0",
         reorder_level: formData.get("reorder_level") || "0",

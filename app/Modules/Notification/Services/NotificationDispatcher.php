@@ -250,6 +250,7 @@ class NotificationDispatcher
         'BREAKDOWN_CRITICAL',
         'MAINTENANCE_OVERDUE',
         'APPROVAL_REQUESTED',
+        'BREAKDOWN_AWAITING_APPROVAL',
     ];
 
     /**

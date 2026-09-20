@@ -88,8 +88,6 @@ Route::middleware(['api.auth', 'throttle:api', 'idempotent'])->group(function ()
         ->name('work-orders.parts.index');
     Route::post('/work-orders/{workOrder}/parts', [WorkOrderPartApiController::class, 'store'])
         ->name('work-orders.parts.store');
-    Route::post('/work-orders/{workOrder}/parts/issue', [WorkOrderPartApiController::class, 'issueDirect'])
-        ->name('work-orders.parts.issue-direct');
     Route::patch('/work-orders/{workOrder}/parts/{line}', [WorkOrderPartApiController::class, 'update'])
         ->name('work-orders.parts.update');
     Route::post('/work-orders/{workOrder}/parts/{line}/issue', [WorkOrderPartApiController::class, 'issue'])

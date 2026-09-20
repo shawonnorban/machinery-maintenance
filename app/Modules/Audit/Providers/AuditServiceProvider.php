@@ -21,6 +21,7 @@ use App\Modules\Breakdown\Models\FailureCode;
 use App\Modules\Breakdown\Models\RootCause;
 use App\Modules\Costing\Models\CostCategory;
 use App\Modules\Costing\Models\CostEntry;
+use App\Modules\CustomField\Models\CustomFieldDefinition;
 use App\Modules\Identity\Models\LoginAttempt;
 use App\Modules\Identity\Models\Role;
 use App\Modules\Identity\Models\User;
@@ -105,6 +106,12 @@ class AuditServiceProvider extends ServiceProvider
         MeterType::class,
         SparePartCategory::class,
         CostCategory::class,
+
+        // A company's own custom fields are exactly this same kind of
+        // vocabulary — deactivating or retyping one changes what every
+        // existing value on it means, without a single record it's
+        // attached to being touched.
+        CustomFieldDefinition::class,
     ];
 
     public function boot(): void

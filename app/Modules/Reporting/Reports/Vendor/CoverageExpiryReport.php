@@ -39,7 +39,7 @@ class CoverageExpiryReport extends Report
 
     public function filters(): array
     {
-        return ['period'];
+        return ['search', 'period'];
     }
 
     public function columns(): array
@@ -118,9 +118,31 @@ class CoverageExpiryReport extends Report
 
         usort($rows, fn (array $a, array $b) => $a['sort'] <=> $b['sort']);
 
+        $search = $query->get('search');
+
         foreach ($rows as $row) {
+            if ($search !== null && ! $this->matchesSearch($row['row'], $search)) {
+                continue;
+            }
+
             yield $row['row'];
         }
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     */
+    private function matchesSearch(array $row, string $search): bool
+    {
+        $needle = mb_strtolower($search);
+
+        foreach (['reference', 'asset_code', 'vendor'] as $field) {
+            if ($row[$field] !== null && str_contains(mb_strtolower((string) $row[$field]), $needle)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function estimatedRows(ReportQuery $query): int

@@ -25,7 +25,12 @@ export default async function EditSparePartPage({ params }) {
         title={t("edit_part_title", { number: part.part_number })}
       />
 
-      <SparePartForm part={part} categories={formOptions.categories} action={updateSparePart.bind(null, partId)} />
+      <SparePartForm
+        part={part}
+        categories={formOptions.categories}
+        manufacturers={formOptions.manufacturers}
+        action={updateSparePart.bind(null, partId)}
+      />
     </>
   );
 }

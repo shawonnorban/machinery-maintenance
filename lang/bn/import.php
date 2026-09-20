@@ -136,7 +136,6 @@ return [
         'category_code' => 'ক্যাটাগরি কোড',
         'unit' => 'একক',
         'brand' => 'ব্র্যান্ড',
-        'manufacturer' => 'প্রস্তুতকারক',
         'minimum_stock' => 'ন্যূনতম মজুদ',
         'reorder_level' => 'পুনঃঅর্ডার স্তর',
         'unit_cost' => 'একক মূল্য',

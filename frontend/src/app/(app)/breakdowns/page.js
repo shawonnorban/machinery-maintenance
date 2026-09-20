@@ -23,15 +23,21 @@ export default async function BreakdownsPage({ searchParams }) {
   const query = new URLSearchParams({ page: String(page), open });
   if (priority) query.set("priority", priority);
 
-  const [breakdowns, counts, me, t] = await Promise.all([
+  const [breakdowns, counts, me, permissions, t] = await Promise.all([
     apiFetch(`/breakdowns?${query.toString()}`, { includeMeta: true }),
     // Mirrors `BreakdownController::index()`'s own KPI tile row — dropped
     // when this list was first ported, restored via its own endpoint since
     // it isn't scoped to the current filter/page.
     apiFetch("/breakdowns/counts"),
     apiFetch("/auth/me"),
+    // Reporting is Line Chief/Engineer/Manager's job now, not a Technician's
+    // (`breakdown.breakdown.create` — RoleSeeder's matrix) — checked here so
+    // a Technician never sees a "Report breakdown" button the API would 403.
+    apiFetch("/auth/permissions"),
     getT("breakdown"),
   ]);
+
+  const canReport = permissions.permissions.includes("breakdown.breakdown.create");
 
   return (
     <>
@@ -42,9 +48,11 @@ export default async function BreakdownsPage({ searchParams }) {
         title={t("breakdowns")}
         description={t("page_description")}
         actions={
-          <Link href="/breakdowns/create" className={cn(buttonVariants({ size: "sm", variant: "danger" }))}>
-            <Plus /> {t("report_breakdown")}
-          </Link>
+          canReport ? (
+            <Link href="/breakdowns/create" className={cn(buttonVariants({ size: "sm", variant: "danger" }))}>
+              <Plus /> {t("report_breakdown")}
+            </Link>
+          ) : null
         }
       />
 

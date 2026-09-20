@@ -18,7 +18,7 @@ export default async function CreateSparePartPage() {
         title={t("new_part")}
       />
 
-      <SparePartForm categories={formOptions.categories} action={createSparePart} />
+      <SparePartForm categories={formOptions.categories} manufacturers={formOptions.manufacturers} action={createSparePart} />
     </>
   );
 }

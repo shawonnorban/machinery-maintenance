@@ -97,6 +97,7 @@ function VendorsTable({ vendors, meta, page, search, status, archiveVendor }) {
             ),
           },
           { key: "vendor_type", header: t("type"), render: (v) => t(`type_${v.vendor_type?.toLowerCase()}`) },
+          { key: "country_of_origin", header: t("country_of_origin"), render: (v) => v.country_of_origin ?? "—" },
           { key: "contact_name", header: t("contact"), render: (v) => v.contact_name ?? "—" },
           { key: "warranties_count", header: t("warranties"), align: "right", render: (v) => v.warranties_count ?? 0 },
           { key: "contracts_count", header: t("contracts"), align: "right", render: (v) => v.contracts_count ?? 0 },

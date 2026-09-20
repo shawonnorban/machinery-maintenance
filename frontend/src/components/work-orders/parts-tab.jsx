@@ -22,11 +22,11 @@ import { useT } from "@/lib/i18n";
 function PartsTab({ lines, spareParts, bins, isTerminal, showCosts, currency, actions }) {
   const t = useT("work_order");
   // Base UI's Select re-derives its own internal state off `items` identity —
-  // building this array inline in each render (as the two forms below used
-  // to) hands it a new reference every time either form re-renders (e.g. on
-  // every keystroke or pending-state flip), which was enough to send it into
-  // "Maximum update depth exceeded". Computed once here and kept stable for
-  // as long as the underlying list doesn't change.
+  // building this array inline in each render hands it a new reference every
+  // time the form re-renders (e.g. on every keystroke or pending-state
+  // flip), which was enough to send it into "Maximum update depth exceeded".
+  // Computed once here and kept stable for as long as the underlying list
+  // doesn't change.
   const sparePartOptions = useMemo(
     () => spareParts.map((p) => ({ value: p.id, label: `${p.part_number} — ${p.name}` })),
     [spareParts],
@@ -74,9 +74,8 @@ function PartsTab({ lines, spareParts, bins, isTerminal, showCosts, currency, ac
       </div>
 
       {!isTerminal ? (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="max-w-md">
           <RequestPartForm sparePartOptions={sparePartOptions} action={actions.requestPart} />
-          <IssuePartForm sparePartOptions={sparePartOptions} binOptions={binOptions} action={actions.issuePart} />
         </div>
       ) : null}
     </div>
@@ -237,40 +236,5 @@ function RequestPartForm({ sparePartOptions, action }) {
   );
 }
 
-function IssuePartForm({ sparePartOptions, binOptions, action }) {
-  const t = useT("work_order");
-  const [state, dispatch, pending] = useActionState(action, null);
-  const toastManager = useToastManager();
-
-  useEffect(() => {
-    if (state?.status === "success") toastManager.add({ title: t("issued"), type: "success" });
-    // toastManager is not a stable reference across renders — including it
-    // re-fires this effect every render once state first becomes
-    // "success", stacking duplicate toasts.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state]);
-
-  return (
-    <form action={dispatch} className="flex flex-col gap-3 rounded-sm border border-border p-4">
-      <p className="text-sm font-semibold text-foreground">{t("issue_a_part")}</p>
-      <p className="text-xs text-foreground-muted">{t("issue_a_part_hint")}</p>
-      <FormField label={t("part")} required error={state?.errors?.spare_part_id?.[0]}>
-        {(fieldProps) => <Select {...fieldProps} name="spare_part_id" options={sparePartOptions} placeholder={t("select_a_part")} />}
-      </FormField>
-      <FormField label={t("bin")} required error={state?.errors?.bin_id?.[0]}>
-        {(fieldProps) => <Select {...fieldProps} name="bin_id" options={binOptions} placeholder={t("select_a_bin")} />}
-      </FormField>
-      <FormField label={t("quantity")} required error={state?.errors?.quantity?.[0]}>
-        {(fieldProps) => <Input {...fieldProps} name="quantity" type="number" step="0.0001" min="0.0001" required />}
-      </FormField>
-      {state?.status === "error" && !state.errors ? <p className="text-sm text-danger">{state.message}</p> : null}
-      <div>
-        <Button type="submit" loading={pending}>
-          {t("issue")}
-        </Button>
-      </div>
-    </form>
-  );
-}
 
 export { PartsTab };

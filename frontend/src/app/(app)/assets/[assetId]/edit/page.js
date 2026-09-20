@@ -8,9 +8,10 @@ import { updateAsset } from "./actions";
 export default async function EditAssetPage({ params }) {
   const { assetId } = await params;
 
-  const [asset, options, t, tc] = await Promise.all([
+  const [asset, options, customFields, t, tc] = await Promise.all([
     apiFetch(`/assets/${assetId}`),
     apiFetch("/assets/form-options"),
+    apiFetch(`/custom-fields/values?fieldable_type=asset&fieldable_id=${assetId}`),
     getT("asset"),
     getT("common"),
   ]);
@@ -24,7 +25,13 @@ export default async function EditAssetPage({ params }) {
 
       <Card>
         <CardBody>
-          <AssetForm asset={asset} options={options} action={updateAsset.bind(null, assetId)} />
+          <AssetForm
+            asset={asset}
+            options={options}
+            customFieldSchema={customFields.schema}
+            customFieldValues={customFields.values}
+            action={updateAsset.bind(null, assetId)}
+          />
         </CardBody>
       </Card>
     </>

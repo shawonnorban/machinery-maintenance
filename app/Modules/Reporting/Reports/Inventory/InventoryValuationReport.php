@@ -39,7 +39,7 @@ class InventoryValuationReport extends Report
 
     public function filters(): array
     {
-        return [];
+        return ['search'];
     }
 
     public function columns(): array
@@ -93,6 +93,10 @@ class InventoryValuationReport extends Report
         return InventoryBalance::query()
             ->with(['sparePart', 'bin'])
             ->join('spare_parts', 'inventory_balances.spare_part_id', '=', 'spare_parts.id')
+            ->when($query->get('search'), fn ($q, $search) => $q->where(
+                fn ($q) => $q->where('spare_parts.part_number', 'ilike', "%{$search}%")
+                    ->orWhere('spare_parts.name', 'ilike', "%{$search}%"),
+            ))
             ->orderBy('spare_parts.part_number')
             ->select('inventory_balances.*');
     }

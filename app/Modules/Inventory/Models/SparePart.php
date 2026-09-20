@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Inventory\Models;
 
+use App\Modules\Asset\Models\Manufacturer;
 use App\Shared\Casts\MoneyCast;
 use App\Shared\Concerns\BelongsToTenant;
 use App\Shared\Models\BaseModel;
@@ -27,7 +28,7 @@ class SparePart extends BaseModel
     protected $table = 'spare_parts';
 
     protected $fillable = [
-        'company_id', 'category_id', 'part_number', 'name', 'brand', 'manufacturer',
+        'company_id', 'category_id', 'part_number', 'name', 'brand', 'manufacturer_id',
         'unit', 'minimum_stock', 'reorder_level', 'unit_cost', 'currency',
         'lead_time_days', 'default_vendor_id', 'is_critical_spare',
         'shelf_life_days', 'hazardous', 'notes', 'active',
@@ -50,6 +51,11 @@ class SparePart extends BaseModel
     public function category(): BelongsTo
     {
         return $this->belongsTo(SparePartCategory::class, 'category_id');
+    }
+
+    public function manufacturer(): BelongsTo
+    {
+        return $this->belongsTo(Manufacturer::class);
     }
 
     public function balances(): HasMany

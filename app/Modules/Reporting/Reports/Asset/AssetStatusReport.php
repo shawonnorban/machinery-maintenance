@@ -39,7 +39,7 @@ class AssetStatusReport extends Report
 
     public function filters(): array
     {
-        return ['period', 'factory', 'asset'];
+        return ['search', 'period', 'factory', 'asset'];
     }
 
     public function columns(): array
@@ -89,6 +89,11 @@ class AssetStatusReport extends Report
                 $query->factoryId !== null,
                 fn ($q) => $q->whereHas('asset', fn ($a) => $a->where('current_factory_id', $query->factoryId)),
             )
+            ->when($query->get('search'), fn ($q, $search) => $q->where(
+                fn ($q) => $q->where('reason', 'ilike', "%{$search}%")
+                    ->orWhereHas('asset', fn ($a) => $a->where('asset_code', 'ilike', "%{$search}%")
+                        ->orWhere('name', 'ilike', "%{$search}%")),
+            ))
             ->orderBy('changed_at')
             ->orderBy('id');
     }

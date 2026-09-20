@@ -47,6 +47,26 @@ class PlatformTicketApiController extends ApiController
             $query->where('status', strtoupper($request->string('status')->toString()));
         }
 
+        if ($request->filled('priority')) {
+            $query->where('priority', strtoupper($request->string('priority')->toString()));
+        }
+
+        // Mirrors `SupportTicket::isSlaBreached()`'s own logic in SQL, so it
+        // can run before pagination rather than after — filtering an
+        // already-paginated page would make its own `total`/`last_page`
+        // lie about how many breached tickets actually exist.
+        if ($request->boolean('sla_breached')) {
+            $now = now();
+
+            $query->whereIn('status', SupportTicket::OPEN_STATUSES)
+                ->where(fn ($q) => $q
+                    ->where(fn ($q) => $q->whereNull('first_responded_at')
+                        ->whereNotNull('first_response_due_at')
+                        ->where('first_response_due_at', '<', $now))
+                    ->orWhere(fn ($q) => $q->whereNotNull('resolution_due_at')
+                        ->where('resolution_due_at', '<', $now)));
+        }
+
         $tickets = $query
             ->orderByRaw(Sql::sortMatchLast('status', 'CLOSED'))
             ->orderByDesc('last_message_at')
@@ -83,10 +103,19 @@ class PlatformTicketApiController extends ApiController
 
     public function reply(Request $request, string $ticket): JsonResponse
     {
-        $data = $request->validate(['body' => ['required', 'string', 'max:5000']]);
+        $data = $request->validate([
+            'body' => ['required', 'string', 'max:5000'],
+            'is_internal' => ['sometimes', 'boolean'],
+        ]);
 
         try {
-            $this->support->reply($this->ticket($ticket), $request->user(), $data['body'], isPlatform: true);
+            $this->support->reply(
+                $this->ticket($ticket),
+                $request->user(),
+                $data['body'],
+                isPlatform: true,
+                isInternal: $data['is_internal'] ?? false,
+            );
         } catch (ValidationException $e) {
             throw ApiException::of(ErrorCode::CONFLICT, implode(' ', $e->validator->errors()->all()));
         }
@@ -125,6 +154,22 @@ class PlatformTicketApiController extends ApiController
         return ApiResponse::ok($this->summary($this->ticket($ticket)));
     }
 
+    public function reclassify(Request $request, string $ticket): JsonResponse
+    {
+        $data = $request->validate([
+            'priority' => ['required', 'in:'.implode(',', SupportTicket::PRIORITIES)],
+            'category' => ['required', 'in:'.implode(',', SupportTicket::CATEGORIES)],
+        ]);
+
+        try {
+            $this->support->reclassify($this->ticket($ticket), $request->user(), $data['priority'], $data['category']);
+        } catch (ValidationException $e) {
+            throw ApiException::of(ErrorCode::VALIDATION_ERROR, implode(' ', $e->validator->errors()->all()));
+        }
+
+        return ApiResponse::ok($this->summary($this->ticket($ticket)));
+    }
+
     private function ticket(string $id): SupportTicket
     {
         return SupportTicket::withoutGlobalScope(TenantScope::class)->findOrFail($id);
@@ -153,9 +198,17 @@ class PlatformTicketApiController extends ApiController
             'subject' => $ticket->subject,
             'status' => $ticket->status,
             'is_open' => $ticket->isOpen(),
+            'priority' => $ticket->priority,
+            'category' => $ticket->category,
             'last_message_at' => $ticket->last_message_at?->toIso8601String(),
             'resolved_at' => $ticket->resolved_at?->toIso8601String(),
             'closed_at' => $ticket->closed_at?->toIso8601String(),
+            'sla' => [
+                'first_response_due_at' => $ticket->first_response_due_at?->toIso8601String(),
+                'resolution_due_at' => $ticket->resolution_due_at?->toIso8601String(),
+                'first_responded_at' => $ticket->first_responded_at?->toIso8601String(),
+                'breached' => $ticket->isSlaBreached(),
+            ],
         ];
     }
 
@@ -165,12 +218,15 @@ class PlatformTicketApiController extends ApiController
     private function detail(SupportTicket $ticket): array
     {
         return $this->summary($ticket) + [
+            // Platform staff see everything, internal notes included — the
+            // tenant-facing controller is the one that filters these out.
             'messages' => $ticket->messages->map(fn ($m): array => [
                 'id' => $m->id,
                 'author' => $m->relationLoaded('author') && $m->author !== null
                     ? ['id' => $m->author->id, 'name' => $m->author->name]
                     : ['id' => $m->author_id],
                 'author_is_platform' => $m->author_is_platform,
+                'is_internal' => $m->is_internal,
                 'body' => $m->body,
                 'created_at' => $m->created_at?->toIso8601String(),
             ])->all(),

@@ -35,7 +35,7 @@ class Vendor extends BaseModel
 
     protected $fillable = [
         'company_id', 'name', 'code', 'vendor_type', 'contact_name', 'phone',
-        'email', 'address', 'tax_reference', 'status', 'notes', 'created_by',
+        'email', 'address', 'country_of_origin', 'tax_reference', 'status', 'notes', 'created_by',
     ];
 
     public function warranties(): HasMany

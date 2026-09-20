@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { format, parse, isValid } from "date-fns";
 import { Tabs, TabsList, TabsTab, TabsIndicator, TabsPanel } from "@/components/ui/tabs";
 import { Card, CardBody } from "@/components/ui/card";
 import { DataTable } from "@/components/ui/data-table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/error-state";
+import { EmptyState } from "@/components/ui/empty-state";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { TransferActionsMenu } from "@/components/assets/transfer-actions-menu";
 import { CostsTab } from "@/components/assets/costs-tab";
@@ -16,10 +18,10 @@ import { FormattedDateTime } from "@/components/ui/formatted-date-time";
 import { useLazyTabData } from "@/lib/use-lazy-tab-data";
 import { useT } from "@/lib/i18n";
 import {
-  getStatusHistory, getMaintenanceHistory, getTransferHistory, getMeters, getCostsData, getDocumentsData,
+  getStatusHistory, getMaintenanceHistory, getTransferHistory, getMeters, getCostsData, getDocumentsData, getCustomFields,
 } from "@/app/(app)/assets/[assetId]/actions";
 
-const TAB_VALUES = ["overview", "status-history", "maintenance-history", "transfers", "metering", "costs", "documents"];
+const TAB_VALUES = ["overview", "status-history", "maintenance-history", "transfers", "metering", "costs", "documents", "custom-fields"];
 
 /**
  * All tabs live in one Client Component (rather than the detail page
@@ -67,6 +69,7 @@ function AssetDetailTabs({ asset, transferActions, meteringActions, costActions,
             <TabsTab value="metering">{t("metering")}</TabsTab>
             <TabsTab value="costs">{t("costs")}</TabsTab>
             <TabsTab value="documents">{t("documents")}</TabsTab>
+            <TabsTab value="custom-fields">{t("custom_fields")}</TabsTab>
             <TabsIndicator />
           </TabsList>
 
@@ -96,6 +99,10 @@ function AssetDetailTabs({ asset, transferActions, meteringActions, costActions,
 
           <TabsPanel value="documents">
             <DocumentsPanel assetId={asset.id} documentActions={documentActions} />
+          </TabsPanel>
+
+          <TabsPanel value="custom-fields">
+            <CustomFieldsPanel assetId={asset.id} />
           </TabsPanel>
         </Tabs>
       </CardBody>
@@ -275,6 +282,44 @@ function CostsPanel({ assetId, costActions }) {
       onMutated={refetch}
     />
   );
+}
+
+function CustomFieldsPanel({ assetId }) {
+  const t = useT("asset");
+  const tc = useT("common");
+  const { data, loading, error, refetch } = useLazyTabData(() => getCustomFields(assetId));
+
+  if (loading || error) {
+    return <TabLoadState loading={loading} error={error} onRetry={refetch} rows={3} />;
+  }
+
+  if (data.schema.length === 0) {
+    return <EmptyState title={t("no_custom_fields")} description={t("no_custom_fields_hint")} />;
+  }
+
+  return (
+    <div className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
+      {data.schema.map((definition) => (
+        <Field key={definition.code} label={definition.label}>
+          {formatCustomFieldValue(definition, data.values[definition.code], tc)}
+        </Field>
+      ))}
+    </div>
+  );
+}
+
+function formatCustomFieldValue(definition, value, tc) {
+  if (value === null || value === undefined || value === "") {
+    return "—";
+  }
+  if (definition.field_type === "BOOLEAN") {
+    return value ? tc("yes") : tc("no");
+  }
+  if (definition.field_type === "DATE") {
+    const parsed = parse(String(value), "yyyy-MM-dd", new Date());
+    return isValid(parsed) ? format(parsed, "dd/MM/yyyy") : String(value);
+  }
+  return String(value);
 }
 
 function DocumentsPanel({ assetId, documentActions }) {

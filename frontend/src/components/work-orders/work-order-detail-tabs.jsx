@@ -15,7 +15,7 @@ import { useLazyTabData, withRefetch } from "@/lib/use-lazy-tab-data";
 import { useT } from "@/lib/i18n";
 import {
   assignTechnician, unassignTechnician,
-  recordChecklistAnswer, recordLabor, deleteLabor, requestPart, issuePart, issueRequestedPart, consumePart, returnPart,
+  recordChecklistAnswer, recordLabor, deleteLabor, requestPart, issueRequestedPart, consumePart, returnPart,
   uploadAttachment,
   getChecklist, getLabor, getPartsData, getAttachments, getHistory,
 } from "@/app/(app)/work-orders/[workOrderId]/actions";
@@ -187,7 +187,6 @@ function PartsPanel({ workOrderId, isTerminal, costs }) {
       currency={costs?.currency}
       actions={{
         requestPart: withRefetch(requestPart.bind(null, workOrderId), refetch),
-        issuePart: withRefetch(issuePart.bind(null, workOrderId), refetch),
         issueRequestedPart: withRefetch(issueRequestedPart.bind(null, workOrderId), refetch),
         consumePart: withRefetch(consumePart.bind(null, workOrderId), refetch),
         returnPart: withRefetch(returnPart.bind(null, workOrderId), refetch),

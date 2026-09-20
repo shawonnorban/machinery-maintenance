@@ -36,6 +36,10 @@ class Notification extends BaseModel
         'MAINTENANCE_OVERDUE',
         'BREAKDOWN_REPORTED',
         'BREAKDOWN_CRITICAL',
+        // The Line Chief's/Engineer's turn in the extended sign-off chain
+        // (SRS 15: repair -> verify -> submit -> approve).
+        'BREAKDOWN_AWAITING_VERIFICATION',
+        'BREAKDOWN_AWAITING_APPROVAL',
         'WORK_ORDER_ASSIGNED',
         'WORK_ORDER_COMPLETED',
         'APPROVAL_REQUESTED',
@@ -64,6 +68,7 @@ class Notification extends BaseModel
         'PLATFORM_TENANT_ERASED',
         'PLATFORM_TICKET_OPENED',
         'PLATFORM_TICKET_REPLIED',
+        'PLATFORM_TICKET_SLA_BREACHED',
     ];
 
     /** Those of the above that are addressed to the platform, not to a tenant. */
@@ -75,6 +80,7 @@ class Notification extends BaseModel
         'PLATFORM_TENANT_ERASED',
         'PLATFORM_TICKET_OPENED',
         'PLATFORM_TICKET_REPLIED',
+        'PLATFORM_TICKET_SLA_BREACHED',
     ];
 
     protected $table = 'notifications';

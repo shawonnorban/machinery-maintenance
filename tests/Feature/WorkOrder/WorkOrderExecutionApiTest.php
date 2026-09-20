@@ -7,9 +7,6 @@ namespace Tests\Feature\WorkOrder;
 use App\Modules\Api\Actions\IssueApiToken;
 use App\Modules\Asset\Models\Asset;
 use App\Modules\Identity\Models\User;
-use App\Modules\Inventory\Models\Bin;
-use App\Modules\Inventory\Models\SparePart;
-use App\Modules\Inventory\Services\InventoryLedger;
 use App\Modules\Maintenance\Models\MaintenanceType;
 use App\Modules\Tenancy\Models\Company;
 use App\Modules\Tenancy\Models\Factory;
@@ -20,16 +17,12 @@ use App\Modules\WorkOrder\Models\Technician;
 use App\Modules\WorkOrder\Models\WorkOrder;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Tests\Support\InventoryFixture;
 use Tests\Support\TenantFixture;
 use Tests\Support\WorkOrderFixture;
 use Tests\TestCase;
 
 /**
- * The execution surfaces added this pass: a direct issue with no prior
- * request (`issueDirect`, no web-web-API gap existed for the requested-then-
- * issued path, only for this one), and the assignable-technicians lookup
- * reused for the labor form.
+ * The assignable-technicians lookup reused for the labor form.
  */
 class WorkOrderExecutionApiTest extends TestCase
 {
@@ -41,13 +34,7 @@ class WorkOrderExecutionApiTest extends TestCase
 
     private Asset $asset;
 
-    private Bin $bin;
-
-    private SparePart $part;
-
     private Technician $technician;
-
-    private User $storeManager;
 
     private User $technicianUser;
 
@@ -62,13 +49,8 @@ class WorkOrderExecutionApiTest extends TestCase
         TenantFixture::actingAsTenant($this->delta);
 
         $this->asset = WorkOrderFixture::runningAsset($this->delta, $this->dhaka);
-        $this->bin = InventoryFixture::bin($this->delta, $this->dhaka);
-        $this->part = InventoryFixture::part($this->delta);
         $this->technician = WorkOrderFixture::technician($this->delta, $this->dhaka);
 
-        app(InventoryLedger::class)->post($this->part, $this->bin, 'RECEIPT', '20', '250');
-
-        $this->storeManager = TenantFixture::user($this->delta, 'STORE_MANAGER', 'sm@delta.test');
         $this->technicianUser = TenantFixture::user($this->delta, 'TECHNICIAN', 'tech@delta.test');
     }
 
@@ -84,34 +66,6 @@ class WorkOrderExecutionApiTest extends TestCase
         app(AssignTechnicians::class)->handle($workOrder, [$this->technician->id], 'user-a');
 
         return app(TransitionWorkOrder::class)->start($workOrder->fresh(), 'user-a');
-    }
-
-    /**
-     * Mirrors the web `WorkOrderPartsController::issue` — the store handing
-     * a part over unprompted, no request line to attach to yet. The API's
-     * `WorkOrderPartApiController` only ever had `store()` (request) and
-     * `issue(workOrder, line)` (issue against an existing line) before this;
-     * `IssuePartsToWorkOrder::issue()` already accepted a null `$line`, so
-     * the gap was purely the missing route/controller method.
-     */
-    public function test_a_part_can_be_issued_directly_with_no_prior_request(): void
-    {
-        $workOrder = $this->inProgress();
-
-        $this->withToken($this->tokenFor($this->storeManager))
-            ->postJson("/api/v1/work-orders/{$workOrder->id}/parts/issue", [
-                'spare_part_id' => $this->part->id,
-                'bin_id' => $this->bin->id,
-                'quantity' => 4,
-            ])
-            ->assertCreated()
-            ->assertJsonPath('data.status', 'ISSUED')
-            ->assertJsonPath('data.quantity_issued', '4.0000');
-
-        $this->withToken($this->tokenFor($this->storeManager))
-            ->getJson("/api/v1/work-orders/{$workOrder->id}/parts")
-            ->assertOk()
-            ->assertJsonCount(1, 'data');
     }
 
     /**

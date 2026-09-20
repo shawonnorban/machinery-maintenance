@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Inventory\Http\Controllers\Api;
 
 use App\Modules\Asset\Models\AssetModel;
+use App\Modules\Asset\Models\Manufacturer;
 use App\Modules\Inventory\Actions\DeleteSparePart;
 use App\Modules\Inventory\Actions\ReceiveStock;
 use App\Modules\Inventory\Actions\ReserveStock;
@@ -165,6 +166,8 @@ class SparePartApiController extends ApiController
         return ApiResponse::ok([
             'categories' => SparePartCategory::availableTo($companyId)->where('active', true)
                 ->orderBy('name')->get(['id', 'name'])->all(),
+            'manufacturers' => Manufacturer::availableTo($companyId)->where('active', true)
+                ->orderBy('name')->get(['id', 'name'])->all(),
             'asset_models' => AssetModel::availableTo($companyId)->where('active', true)
                 ->with('manufacturer:id,name')
                 ->orderBy('model')
@@ -252,7 +255,7 @@ class SparePartApiController extends ApiController
     {
         $this->allow('inventory.part.view_any');
 
-        return ApiResponse::ok($this->detail($part->load('category:id,name')));
+        return ApiResponse::ok($this->detail($part->load('category:id,name', 'manufacturer:id,name')));
     }
 
     /**
@@ -677,7 +680,7 @@ class SparePartApiController extends ApiController
     {
         return $this->summary($part) + [
             'brand' => $part->brand,
-            'manufacturer' => $part->manufacturer,
+            'manufacturer' => $part->manufacturer === null ? null : ['id' => $part->manufacturer_id, 'name' => $part->manufacturer->name],
             'lead_time_days' => $part->lead_time_days,
             'shelf_life_days' => $part->shelf_life_days,
             'unit_cost' => $part->unit_cost,
@@ -703,7 +706,7 @@ class SparePartApiController extends ApiController
             'name' => ['required', 'string', 'max:255'],
             'category_id' => ['nullable', 'string', 'size:26'],
             'brand' => ['nullable', 'string', 'max:255'],
-            'manufacturer' => ['nullable', 'string', 'max:255'],
+            'manufacturer_id' => ['nullable', 'string', 'size:26'],
             'unit' => ['required', Rule::in(SparePart::UNITS)],
             'minimum_stock' => ['nullable', 'numeric', 'min:0'],
             'reorder_level' => ['nullable', 'numeric', 'min:0'],

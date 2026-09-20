@@ -3,6 +3,9 @@
 declare(strict_types=1);
 
 return [
+    'custom_fields' => 'কাস্টম ফিল্ড',
+    'no_custom_fields' => 'মেশিনের জন্য এখনো কোনো কাস্টম ফিল্ড তৈরি হয়নি।',
+    'no_custom_fields_hint' => 'ফ্যাক্টরি অ্যাডমিন সেটিংস → কাস্টম ফিল্ড থেকে যোগ করতে পারবেন।',
     'documents' => 'নথিপত্র',
     'no_documents' => 'এখনো কোনো ম্যানুয়াল, ডায়াগ্রাম বা সনদ যুক্ত নেই।',
     'add_document' => 'নথি সংযুক্ত করুন',
@@ -138,6 +141,7 @@ return [
     'source_manual' => 'ম্যানুয়াল',
     'source_labor' => 'শ্রম',
     'source_parts' => 'পার্টস',
+    'source_reversal' => 'বাতিলকরণ',
     'overview' => 'সারসংক্ষেপ',
     'history' => 'অবস্থার ইতিহাস',
     'maintenance_history' => 'মেরামত ইতিহাস',

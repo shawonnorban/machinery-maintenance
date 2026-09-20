@@ -202,8 +202,15 @@ class UserApiController extends ApiController
             'phone' => $user->phone,
             'locale' => $user->locale,
             'status' => $membership?->status,
+            // One row per factory the role applies to, so the same role
+            // name repeats here for anyone assigned it at more than one
+            // factory (`role_assignments`, on `detail()`, is where each of
+            // those individual assignments is actually shown) — deduplicated
+            // for this badge list, which is naming what the user holds, not
+            // enumerating every scope it's held in.
             'roles' => $user->roleAssignments->map(fn (UserRole $a): ?string => $a->role?->description)
                 ->filter()
+                ->unique()
                 ->values()
                 ->all(),
         ];

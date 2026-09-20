@@ -3,6 +3,9 @@
 declare(strict_types=1);
 
 return [
+    'custom_fields' => 'Custom fields',
+    'no_custom_fields' => 'No custom fields defined for assets yet.',
+    'no_custom_fields_hint' => 'A factory admin can add some from Settings → Custom Fields.',
     'documents' => 'Documents',
     'no_documents' => 'No manual, diagram or certificate attached yet.',
     'add_document' => 'Attach a document',
@@ -138,6 +141,7 @@ return [
     'source_manual' => 'Manual',
     'source_labor' => 'Labour',
     'source_parts' => 'Parts',
+    'source_reversal' => 'Reversal',
     'overview' => 'Overview',
     'history' => 'Status history',
     'maintenance_history' => 'Maintenance history',

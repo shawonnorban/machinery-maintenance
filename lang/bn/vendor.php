@@ -56,6 +56,7 @@ return [
     'phone' => 'ফোন',
     'email' => 'ইমেইল',
     'address' => 'ঠিকানা',
+    'country_of_origin' => 'উৎপত্তির দেশ',
     'tax_reference' => 'কর নিবন্ধন',
     'status' => 'অবস্থা',
     'notes' => 'নোট',

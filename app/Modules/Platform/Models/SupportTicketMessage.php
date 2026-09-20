@@ -21,12 +21,15 @@ class SupportTicketMessage extends BaseModel
 
     protected $table = 'support_ticket_messages';
 
-    protected $fillable = ['ticket_id', 'company_id', 'author_id', 'author_is_platform', 'body', 'created_at'];
+    protected $fillable = [
+        'ticket_id', 'company_id', 'author_id', 'author_is_platform', 'is_internal', 'body', 'created_at',
+    ];
 
     protected function casts(): array
     {
         return [
             'author_is_platform' => 'boolean',
+            'is_internal' => 'boolean',
             'created_at' => 'datetime',
         ];
     }

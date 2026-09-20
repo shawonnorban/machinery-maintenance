@@ -140,42 +140,6 @@ class WorkOrderPartApiController extends ApiController
         return ApiResponse::ok($this->summary($record->fresh(['sparePart:id,part_number,name,unit'])));
     }
 
-    /**
-     * The store handing a part over unprompted — no prior request line
-     * exists yet (mirrors the web `WorkOrderPartsController::issue`,
-     * which this delegates to unchanged per ADR-003; reservations are not
-     * offered here, matching this pass's own scope). `IssuePartsToWorkOrder
-     * ::issue()` already accepts a null `$line` and creates one internally,
-     * so this is a thin wrapper rather than new business logic.
-     */
-    public function issueDirect(Request $request, WorkOrder $workOrder): JsonResponse
-    {
-        $this->allow('inventory.stock.issue');
-        $this->assertReachable($workOrder);
-
-        $data = $request->validate([
-            'spare_part_id' => ['required', 'string', 'size:26'],
-            'bin_id' => ['required', 'string', 'size:26'],
-            'quantity' => ['required', 'numeric', 'gt:0'],
-        ]);
-
-        try {
-            $line = $this->parts->issue(
-                $workOrder,
-                SparePart::findOrFail($data['spare_part_id']),
-                Bin::findOrFail($data['bin_id']),
-                (string) $data['quantity'],
-                $this->caller()->auditUserId(),
-            );
-        } catch (ValidationException $e) {
-            throw $this->translate($e);
-        }
-
-        $this->costs->recalculate($workOrder->fresh());
-
-        return ApiResponse::created($this->summary($line->load('sparePart:id,part_number,name,unit')));
-    }
-
     public function issue(Request $request, WorkOrder $workOrder, string $line): JsonResponse
     {
         $this->allow('inventory.stock.issue');

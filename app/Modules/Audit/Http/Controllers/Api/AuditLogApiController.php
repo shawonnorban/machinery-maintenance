@@ -41,6 +41,13 @@ class AuditLogApiController extends ApiController
             ->when($request->filled('user_id'), fn ($q) => $q->where('user_id', $request->string('user_id')))
             ->when($request->filled('entity_id'), fn ($q) => $q->where('entity_id', $request->string('entity_id')))
             ->when($request->filled('request_id'), fn ($q) => $q->where('request_id', $request->string('request_id')))
+            ->when($request->filled('search'), function ($q) use ($request): void {
+                $search = $request->string('search');
+                $q->where(
+                    fn ($q) => $q->where('entity_label', 'ilike', "%{$search}%")
+                        ->orWhereHas('user', fn ($u) => $u->where('name', 'ilike', "%{$search}%")),
+                );
+            })
             ->when(
                 $request->filled('from'),
                 fn ($q) => $q->where('created_at', '>=', $this->timezone->toUtc($request->string('from').' 00:00:00')),

@@ -43,7 +43,7 @@ class PmComplianceReport extends Report
 
     public function filters(): array
     {
-        return ['period', 'factory'];
+        return ['search', 'period', 'factory', 'asset'];
     }
 
     public function columns(): array
@@ -72,6 +72,11 @@ class PmComplianceReport extends Report
             ->with('factory')
             ->whereIn('id', $assetIds)
             ->when($query->factoryId !== null, fn ($q) => $q->where('current_factory_id', $query->factoryId))
+            ->when($query->assetId !== null, fn ($q) => $q->where('id', $query->assetId))
+            ->when($query->get('search'), fn ($q, $search) => $q->where(
+                fn ($q) => $q->where('asset_code', 'ilike', "%{$search}%")
+                    ->orWhere('name', 'ilike', "%{$search}%"),
+            ))
             ->orderBy('asset_code')
             ->get();
 

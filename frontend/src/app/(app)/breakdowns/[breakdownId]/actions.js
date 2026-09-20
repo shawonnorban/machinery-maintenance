@@ -23,15 +23,86 @@ function transitionAction(step) {
 const acknowledge = transitionAction("acknowledge");
 const arrive = transitionAction("arrive");
 const startRepair = transitionAction("start-repair");
-const completeRepair = transitionAction("complete-repair");
 const resumeProduction = transitionAction("resume-production");
 const resume = transitionAction("resume");
+const submitForApproval = transitionAction("submit-for-approval");
 
 function fail(error) {
   if (error instanceof ApiError) {
     return { status: "error", message: error.message, errors: error.errors };
   }
   throw error;
+}
+
+/**
+ * Mirrors `BreakdownApiController::completeRepair` — the technician who
+ * diagnosed and fixed it names why it broke here, not later at closure
+ * (ERD Section 10 rule 3, moved earlier in SRS 15's extended sign-off
+ * chain — see `TransitionBreakdown::completeRepair`'s own docblock).
+ */
+async function completeRepair(breakdownId, previousState, formData) {
+  try {
+    await apiFetch(`/breakdowns/${breakdownId}/complete-repair`, {
+      method: "POST",
+      body: JSON.stringify({
+        failure_code_id: formData.get("failure_code_id"),
+        root_cause_id: formData.get("root_cause_id"),
+        corrective_action: formData.get("corrective_action") || null,
+        preventive_action: formData.get("preventive_action") || null,
+      }),
+    });
+    revalidatePath(`/breakdowns/${breakdownId}`);
+    return { status: "success" };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+/** Mirrors `BreakdownApiController::verify` — the Line Chief's own sign-off before it goes anywhere near an Engineer/Manager's final approval. */
+async function verify(breakdownId, previousState, formData) {
+  try {
+    await apiFetch(`/breakdowns/${breakdownId}/verify`, {
+      method: "POST",
+      body: JSON.stringify({ notes: formData.get("notes") || null }),
+    });
+    revalidatePath(`/breakdowns/${breakdownId}`);
+    return { status: "success" };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+/** Mirrors `BreakdownApiController::reject` — the Engineer/Manager's final approval, refused, sent back to repair. */
+async function reject(breakdownId, previousState, formData) {
+  try {
+    await apiFetch(`/breakdowns/${breakdownId}/reject`, {
+      method: "POST",
+      body: JSON.stringify({ rejection_reason: formData.get("rejection_reason") }),
+    });
+    revalidatePath(`/breakdowns/${breakdownId}`);
+    return { status: "success" };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+/**
+ * Mirrors `BreakdownApiController::rejectVerification` — the Line Chief's
+ * own refusal, at their own `verify()` gate rather than the Engineer/
+ * Manager's later one, so a repair that doesn't actually hold can be sent
+ * back before it ever reaches final approval.
+ */
+async function rejectVerification(breakdownId, previousState, formData) {
+  try {
+    await apiFetch(`/breakdowns/${breakdownId}/reject-verification`, {
+      method: "POST",
+      body: JSON.stringify({ rejection_reason: formData.get("rejection_reason") }),
+    });
+    revalidatePath(`/breakdowns/${breakdownId}`);
+    return { status: "success" };
+  } catch (error) {
+    return fail(error);
+  }
 }
 
 /** Mirrors `BreakdownTransitionController::assign`. */
@@ -65,18 +136,12 @@ async function hold(breakdownId, previousState, formData) {
   }
 }
 
-/** Mirrors `BreakdownTransitionController::close` — a failure code and root cause are required, not just a repair (ERD Section 10 rule 3). */
+/** Mirrors `BreakdownApiController::close` — the Engineer/Manager's final approval, what actually closes it. The failure code/root cause were already captured back at `completeRepair()`. */
 async function close(breakdownId, previousState, formData) {
   try {
     await apiFetch(`/breakdowns/${breakdownId}/close`, {
       method: "POST",
-      body: JSON.stringify({
-        failure_code_id: formData.get("failure_code_id"),
-        root_cause_id: formData.get("root_cause_id"),
-        corrective_action: formData.get("corrective_action") || null,
-        preventive_action: formData.get("preventive_action") || null,
-        closure_notes: formData.get("closure_notes") || null,
-      }),
+      body: JSON.stringify({ closure_notes: formData.get("closure_notes") || null }),
     });
     revalidatePath(`/breakdowns/${breakdownId}`);
     return { status: "success" };
@@ -344,7 +409,8 @@ async function getPartsData(workOrderId) {
 }
 
 export {
-  acknowledge, arrive, startRepair, completeRepair, resumeProduction, resume, assign, hold, close, cancel,
+  acknowledge, arrive, startRepair, completeRepair, resumeProduction, resume, verify, submitForApproval, assign, hold,
+  close, reject, rejectVerification, cancel,
   raiseWorkOrder, startWorkOrder, correctTimestamp,
   recordChecklistAnswer, recordLabor, deleteLabor, requestPart, issuePart, issueRequestedPart, consumePart, returnPart,
   uploadAttachment,

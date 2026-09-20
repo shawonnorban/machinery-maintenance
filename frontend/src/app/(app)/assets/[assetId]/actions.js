@@ -278,6 +278,11 @@ async function getCostsData(assetId) {
   return { lifecycle, entries, categories };
 }
 
+/** Mirrors `CustomFieldValueApiController::show` — schema and values in one call, gated on the asset's own view permission. */
+async function getCustomFields(assetId) {
+  return apiFetch(`/custom-fields/values?fieldable_type=asset&fieldable_id=${assetId}`);
+}
+
 /** `canManage` travels with the documents themselves now, rather than the page fetching `/auth/permissions` up front for this alone. */
 async function getDocumentsData(assetId) {
   const [items, permissions] = await Promise.all([
@@ -291,5 +296,5 @@ async function getDocumentsData(assetId) {
 export {
   changeStatus, requestTransfer, approveTransfer, receiveTransfer, rejectTransfer, postCost, reverseCost, regenerateQr,
   uploadDocument, deleteDocument, recordReading,
-  getStatusHistory, getMaintenanceHistory, getTransferHistory, getMeters, getCostsData, getDocumentsData,
+  getStatusHistory, getMaintenanceHistory, getTransferHistory, getMeters, getCostsData, getDocumentsData, getCustomFields,
 };

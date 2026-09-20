@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Reporting\Imports\Types;
 
+use App\Modules\Asset\Models\Manufacturer;
 use App\Modules\Inventory\Actions\SaveSparePart;
 use App\Modules\Inventory\Models\SparePart;
 use App\Modules\Inventory\Models\SparePartCategory;
@@ -53,7 +54,7 @@ class SparePartImporter extends Importer
             'category_code' => new ImportColumn('import.columns.category_code', true, 'SEWING_PARTS'),
             'unit' => new ImportColumn('import.columns.unit', true, 'PCS'),
             'brand' => new ImportColumn('import.columns.brand', false, 'Juki'),
-            'manufacturer' => new ImportColumn('import.columns.manufacturer', false, 'Juki'),
+            'manufacturer_code' => new ImportColumn('import.columns.manufacturer_code', false, 'JUKI'),
             'minimum_stock' => new ImportColumn('import.columns.minimum_stock', false, '2'),
             'reorder_level' => new ImportColumn('import.columns.reorder_level', false, '4'),
             'unit_cost' => new ImportColumn('import.columns.unit_cost', false, '2450'),
@@ -118,13 +119,20 @@ class SparePartImporter extends Importer
             return PreparedRow::invalid($context->rowNumber, $errors, $row);
         }
 
+        // Same as `AssetImporter`'s own resolution of the same column: an
+        // unrecognised code is left unset rather than failing the row —
+        // manufacturer is informational here, not something the rest of
+        // the row depends on.
+        $manufacturer = $row['manufacturer_code'] === null ? null : Manufacturer::availableTo($this->tenant->companyId())
+            ->where('code', $row['manufacturer_code'])->first();
+
         return PreparedRow::valid($context->rowNumber, [
             'part_number' => $row['part_number'],
             'name' => $row['name'],
             'category_id' => $category->id,
             'unit' => $row['unit'],
             'brand' => $row['brand'],
-            'manufacturer' => $row['manufacturer'],
+            'manufacturer_id' => $manufacturer?->id,
             'minimum_stock' => $this->number($row['minimum_stock']) ?? '0',
             'reorder_level' => $this->number($row['reorder_level']) ?? '0',
             'unit_cost' => $this->number($row['unit_cost']) ?? '0',
@@ -168,7 +176,7 @@ class SparePartImporter extends Importer
 
     public function exportRows(): iterable
     {
-        $parts = SparePart::query()->with('category')->orderBy('part_number')->lazy();
+        $parts = SparePart::query()->with(['category', 'manufacturer'])->orderBy('part_number')->lazy();
 
         foreach ($parts as $part) {
             yield [
@@ -177,7 +185,7 @@ class SparePartImporter extends Importer
                 'category_code' => $part->category?->code,
                 'unit' => $part->unit,
                 'brand' => $part->brand,
-                'manufacturer' => $part->manufacturer,
+                'manufacturer_code' => $part->manufacturer?->code,
                 'minimum_stock' => $part->minimum_stock,
                 'reorder_level' => $part->reorder_level,
                 'unit_cost' => $part->unit_cost,

@@ -12,7 +12,10 @@ use App\Modules\Platform\Http\Controllers\Api\PlatformSupportGrantApiController;
 use App\Modules\Platform\Http\Controllers\Api\PlatformTenantAccountApiController;
 use App\Modules\Platform\Http\Controllers\Api\PlatformTenantApiController;
 use App\Modules\Platform\Http\Controllers\Api\PlatformTicketApiController;
+use App\Modules\Platform\Http\Controllers\Api\PlatformTicketAttachmentApiController;
 use App\Modules\Platform\Http\Controllers\Api\SupportTicketApiController;
+use App\Modules\Platform\Http\Controllers\Api\SupportTicketAttachmentApiController;
+use App\Shared\Files\Http\Controllers\Api\FileApiController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -30,8 +33,14 @@ Route::middleware(['api.auth', 'throttle:api'])->group(function (): void {
     Route::get('/support/tickets', [SupportTicketApiController::class, 'index'])->name('support.tickets.index');
     Route::post('/support/tickets', [SupportTicketApiController::class, 'store'])->name('support.tickets.store');
     Route::get('/support/tickets/{ticket}', [SupportTicketApiController::class, 'show'])->name('support.tickets.show');
+    Route::patch('/support/tickets/{ticket}', [SupportTicketApiController::class, 'update'])->name('support.tickets.update');
+    Route::delete('/support/tickets/{ticket}', [SupportTicketApiController::class, 'destroy'])->name('support.tickets.destroy');
     Route::post('/support/tickets/{ticket}/reply', [SupportTicketApiController::class, 'reply'])
         ->name('support.tickets.reply');
+    Route::get('/support/tickets/{ticket}/attachments', [SupportTicketAttachmentApiController::class, 'index'])
+        ->name('support.tickets.attachments.index');
+    Route::post('/support/tickets/{ticket}/attachments', [SupportTicketAttachmentApiController::class, 'store'])
+        ->name('support.tickets.attachments.store');
 });
 
 Route::middleware('throttle:api-auth')->group(function (): void {
@@ -112,6 +121,21 @@ Route::middleware(['platform.auth', 'throttle:api'])->prefix('platform')->name('
     Route::patch('/tickets/{ticket}/status', [PlatformTicketApiController::class, 'setStatus'])
         ->name('tickets.status');
     Route::patch('/tickets/{ticket}/assign', [PlatformTicketApiController::class, 'assign'])->name('tickets.assign');
+    Route::patch('/tickets/{ticket}/classification', [PlatformTicketApiController::class, 'reclassify'])
+        ->name('tickets.classification');
+    Route::get('/tickets/{ticket}/attachments', [PlatformTicketAttachmentApiController::class, 'index'])
+        ->name('tickets.attachments.index');
+    Route::post('/tickets/{ticket}/attachments', [PlatformTicketAttachmentApiController::class, 'store'])
+        ->name('tickets.attachments.store');
+
+    // Platform staff had no way to view or delete any attachment at all
+    // before ticket attachments existed — `FileApiController`'s own routes
+    // previously lived only under the tenant's `api.auth` group. Reused
+    // here rather than duplicated: the same controller already branches
+    // its own permission logic per `attachable_type`.
+    Route::get('/files/{file}', [FileApiController::class, 'show'])->name('files.show');
+    Route::get('/files/{file}/download', [FileApiController::class, 'download'])->name('files.download');
+    Route::delete('/files/{file}', [FileApiController::class, 'destroy'])->name('files.destroy');
 
     Route::get('/finance/summary', [PlatformFinanceApiController::class, 'summary'])->name('finance.summary');
     Route::get('/finance/payments', [PlatformFinanceApiController::class, 'payments'])->name('finance.payments');

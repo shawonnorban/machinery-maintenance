@@ -10,6 +10,8 @@ use App\Modules\Breakdown\Actions\TransitionBreakdown;
 use App\Modules\Breakdown\Models\Breakdown;
 use App\Modules\Breakdown\Models\DowntimeReasonCode;
 use App\Modules\Breakdown\Models\DowntimeRecord;
+use App\Modules\Breakdown\Models\FailureCode;
+use App\Modules\Breakdown\Models\RootCause;
 use App\Modules\Breakdown\Services\DowntimeCalculator;
 use App\Modules\Calendar\Models\FactoryCalendar;
 use App\Modules\Calendar\Models\Shift;
@@ -122,7 +124,13 @@ class DowntimeCalculationTest extends TestCase
         );
 
         $breakdown = $this->transition->completeRepair(
-            $breakdown, 'user-c', $this->dhaka('2026-08-19 06:05:00'),
+            $breakdown,
+            [
+                'failure_code_id' => FailureCode::where('code', 'BEARING_FAILURE')->firstOrFail()->id,
+                'root_cause_id' => RootCause::where('code', 'INADEQUATE_LUBRICATION')->firstOrFail()->id,
+            ],
+            'user-c',
+            $this->dhaka('2026-08-19 06:05:00'),
         );
 
         $breakdown = $this->transition->resumeProduction(
@@ -305,5 +313,137 @@ class DowntimeCalculationTest extends TestCase
         // the average down (SRS 31.2 rule 2).
         $this->assertNull($breakdown->currentDowntime()->response_minutes);
         $this->assertNull($breakdown->currentDowntime()->repair_minutes);
+    }
+
+    /**
+     * SRS 15's extended sign-off chain (Verify -> Submit for Approval ->
+     * Final Approval) sits entirely *after* production resumes — none of
+     * those three steps should move a single downtime figure, since the
+     * outage itself already ended. A regression here would show up as a
+     * breakdown's reported downtime silently growing while it sits in
+     * administrative review, which is exactly the kind of drift a factory
+     * manager would never think to double-check.
+     */
+    public function test_downtime_figures_are_unaffected_by_the_verify_submit_close_steps(): void
+    {
+        CarbonImmutable::setTestNow('2026-08-20 09:00:00');
+
+        $breakdown = $this->report->handle([
+            'asset_id' => $this->asset->id,
+            'problem_description' => 'Bearing seized',
+        ], 'user-a');
+
+        CarbonImmutable::setTestNow('2026-08-20 09:05:00');
+        $breakdown = $this->transition->acknowledge($breakdown, 'user-b');
+
+        CarbonImmutable::setTestNow('2026-08-20 09:10:00');
+        $breakdown = $this->transition->startRepair($breakdown, 'user-c');
+
+        CarbonImmutable::setTestNow('2026-08-20 09:40:00');
+        $breakdown = $this->transition->completeRepair($breakdown, [
+            'failure_code_id' => FailureCode::where('code', 'BEARING_FAILURE')->firstOrFail()->id,
+            'root_cause_id' => RootCause::where('code', 'INADEQUATE_LUBRICATION')->firstOrFail()->id,
+        ], 'user-c');
+
+        CarbonImmutable::setTestNow('2026-08-20 09:45:00');
+        $breakdown = $this->transition->resumeProduction($breakdown, 'user-c');
+
+        $afterResume = $breakdown->fresh()->currentDowntime();
+
+        $this->assertSame(45, $afterResume->total_downtime_minutes);
+        // technician_arrival_at is implicitly stamped by startRepair() (09:10)
+        // since arrive() was never called separately, and that takes priority
+        // over acknowledged_at (09:05) as the response end-point.
+        $this->assertSame(10, $afterResume->response_minutes);
+        $this->assertSame(30, $afterResume->repair_minutes);
+        $this->assertSame(0, $afterResume->hold_minutes);
+        $this->assertTrue($afterResume->counts_against_availability);
+
+        // An hour and a half of Line Chief review + Engineer approval later —
+        // none of it should read as downtime.
+        CarbonImmutable::setTestNow('2026-08-20 10:30:00');
+        $breakdown = $this->transition->verify($breakdown->fresh(), 'user-d');
+
+        CarbonImmutable::setTestNow('2026-08-20 11:00:00');
+        $breakdown = $this->transition->submitForApproval($breakdown, 'user-d');
+
+        CarbonImmutable::setTestNow('2026-08-20 11:15:00');
+        $this->transition->close($breakdown, null, 'user-b');
+
+        $afterClose = $breakdown->fresh()->currentDowntime();
+
+        $this->assertSame($afterResume->total_downtime_minutes, $afterClose->total_downtime_minutes);
+        $this->assertSame($afterResume->response_minutes, $afterClose->response_minutes);
+        $this->assertSame($afterResume->repair_minutes, $afterClose->repair_minutes);
+        $this->assertSame($afterResume->hold_minutes, $afterClose->hold_minutes);
+
+        CarbonImmutable::setTestNow();
+    }
+
+    /**
+     * The Line Chief's own reject-at-verify (SRS 15) must make total downtime
+     * start counting again — the machine was never actually fixed, so a
+     * frozen "already resolved" figure while it sits back in `IN_REPAIR`
+     * would understate the real cost of the failed first attempt.
+     */
+    public function test_a_line_chiefs_reject_makes_downtime_resume_counting_until_the_redo_finishes(): void
+    {
+        CarbonImmutable::setTestNow('2026-08-21 09:00:00');
+
+        $breakdown = $this->report->handle([
+            'asset_id' => $this->asset->id,
+            'problem_description' => 'Motor overheating',
+        ], 'user-a');
+
+        CarbonImmutable::setTestNow('2026-08-21 09:05:00');
+        $breakdown = $this->transition->acknowledge($breakdown, 'user-b');
+
+        CarbonImmutable::setTestNow('2026-08-21 09:10:00');
+        $breakdown = $this->transition->startRepair($breakdown, 'user-c');
+
+        CarbonImmutable::setTestNow('2026-08-21 09:30:00');
+        $breakdown = $this->transition->completeRepair($breakdown, [
+            'failure_code_id' => FailureCode::where('code', 'BEARING_FAILURE')->firstOrFail()->id,
+            'root_cause_id' => RootCause::where('code', 'INADEQUATE_LUBRICATION')->firstOrFail()->id,
+        ], 'user-c');
+
+        $afterFirstComplete = $breakdown->fresh()->currentDowntime();
+        $this->assertSame(30, $afterFirstComplete->total_downtime_minutes);
+
+        // The Line Chief checks it twenty minutes later and it still isn't
+        // actually fixed.
+        CarbonImmutable::setTestNow('2026-08-21 09:50:00');
+        $breakdown = $this->transition->rejectVerification($breakdown->fresh(), 'Still overheating', 'user-d');
+
+        $this->assertNull($breakdown->repair_completed_at);
+
+        $whileBackInRepair = $breakdown->fresh()->currentDowntime();
+        // repair_completed_at/production_resumed_at were cleared by the
+        // reject, so the outage is measured to "now" again instead of
+        // staying frozen at the rejected attempt's own numbers.
+        $this->assertSame(50, $whileBackInRepair->total_downtime_minutes);
+
+        // The technician redoes it properly.
+        CarbonImmutable::setTestNow('2026-08-21 10:00:00');
+        $breakdown = $this->transition->completeRepair($breakdown->fresh(), [
+            'failure_code_id' => FailureCode::where('code', 'BEARING_FAILURE')->firstOrFail()->id,
+            'root_cause_id' => RootCause::where('code', 'INADEQUATE_LUBRICATION')->firstOrFail()->id,
+        ], 'user-c');
+
+        CarbonImmutable::setTestNow('2026-08-21 10:05:00');
+        $breakdown = $this->transition->resumeProduction($breakdown, 'user-c');
+
+        $final = $breakdown->fresh()->currentDowntime();
+
+        // Total downtime spans the whole ordeal — the rejected attempt, the
+        // review, and the redo (09:00 to 10:05) — not just the successful
+        // second try, since the machine was down the entire time.
+        $this->assertSame(65, $final->total_downtime_minutes);
+        // Repair minutes span the original `repair_started_at` (09:10, never
+        // reset by the reject) to the final `repair_completed_at` (10:00):
+        // the review-and-redo cycle is real repair time, not free.
+        $this->assertSame(50, $final->repair_minutes);
+
+        CarbonImmutable::setTestNow();
     }
 }

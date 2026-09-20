@@ -47,9 +47,11 @@ class VendorApiTest extends TestCase
                 'code' => 'ZAMIL',
                 'vendor_type' => 'SUPPLIER',
                 'status' => 'ACTIVE',
+                'country_of_origin' => 'Bangladesh',
             ])
             ->assertCreated()
-            ->assertJsonPath('data.code', 'ZAMIL');
+            ->assertJsonPath('data.code', 'ZAMIL')
+            ->assertJsonPath('data.country_of_origin', 'Bangladesh');
 
         $vendorId = $created->json('data.id');
 
@@ -59,9 +61,11 @@ class VendorApiTest extends TestCase
                 'code' => 'ZAMIL',
                 'vendor_type' => 'BOTH',
                 'status' => 'ACTIVE',
+                'country_of_origin' => 'Germany',
             ])
             ->assertOk()
-            ->assertJsonPath('data.vendor_type', 'BOTH');
+            ->assertJsonPath('data.vendor_type', 'BOTH')
+            ->assertJsonPath('data.country_of_origin', 'Germany');
 
         $this->withToken($this->tokenFor($this->storeManager))
             ->deleteJson("/api/v1/vendors/{$vendorId}")

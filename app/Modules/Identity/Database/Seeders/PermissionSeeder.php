@@ -80,6 +80,7 @@ class PermissionSeeder extends Seeder
                 'breakdown.breakdown.acknowledge' => ['Acknowledge a breakdown'],
                 'breakdown.breakdown.assign' => ['Assign a breakdown'],
                 'breakdown.breakdown.repair' => ['Record repair progress'],
+                'breakdown.breakdown.verify' => ['Verify a repaired breakdown'],
                 'breakdown.breakdown.close' => ['Close a breakdown'],
             ],
             'inventory' => [
@@ -127,6 +128,9 @@ class PermissionSeeder extends Seeder
             ],
             'masterdata' => [
                 'masterdata.manage' => ['Manage master data'],
+            ],
+            'custom_field' => [
+                'custom_field.definition.manage' => ['Manage custom field definitions'],
             ],
             'report' => [
                 'report.report.view' => ['View reports'],

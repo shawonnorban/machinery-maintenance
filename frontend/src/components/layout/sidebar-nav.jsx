@@ -6,8 +6,6 @@ import { usePathname } from "next/navigation";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-const STORAGE_KEY = "annotech-nav-expanded";
-
 /**
  * docs/UI-DESIGN-SYSTEM.md §3: driven by the API's `modules` payload,
  * already filtered by entitlement and permission — nothing is hidden here
@@ -19,10 +17,13 @@ const STORAGE_KEY = "annotech-nav-expanded";
  * A group with more than one item is a collapsible section (accordion,
  * chevron, smooth height transition) — a single-item group renders as a flat
  * top-level link instead, since a header-plus-chevron over one row is
- * overhead a "Reports" entry doesn't need. The section containing the
- * active route always opens, even across a fresh page load, and every other
- * section's open/closed state persists in localStorage so navigating around
- * doesn't re-collapse the section a person is working in.
+ * overhead a "Reports" entry doesn't need. Only the section containing the
+ * active route is ever open — on first load, after a refresh, and after
+ * every navigation, every other section collapses. A person can still
+ * manually open another section with `toggleGroup` while deciding where to
+ * go, but that choice is not remembered past the next navigation: the
+ * moment the route actually changes, the section set resets to just the
+ * new active one.
  *
  * A section's own icon is its first item's icon — the data model carries one
  * icon per leaf link, not a second one per group, and the header row reuses
@@ -61,40 +62,22 @@ function SidebarNav({ groups, collapsed = false, tone = "app" }) {
 
   const [expanded, setExpanded] = useState(() => new Set(activeGroupLabel ? [activeGroupLabel] : []));
 
+  // Whenever the route actually changes (including the very first load),
+  // only the section holding the new active page stays open — whatever a
+  // person had manually toggled open while browsing a previous page is
+  // deliberately not carried over. `queueMicrotask` rather than a bare
+  // setState call, same pattern ThemeProvider uses for its own post-mount
+  // work — avoids the react-hooks/set-state-in-effect lint rule without an
+  // eslint-disable comment.
   useEffect(() => {
-    let stored = [];
-    try {
-      stored = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "[]");
-    } catch {
-      stored = [];
-    }
-    // queueMicrotask rather than a bare setState call, same pattern
-    // ThemeProvider already uses for its own post-mount localStorage read —
-    // avoids the react-hooks/set-state-in-effect lint rule without an
-    // eslint-disable comment.
-    queueMicrotask(() => setExpanded((current) => new Set([...stored, ...current])));
-    // Only on mount — this restores what localStorage had at load time and
-    // then leaves state to toggleGroup()/the active-group effect below.
-  }, []);
-
-  useEffect(() => {
-    if (!activeGroupLabel) return;
-    queueMicrotask(() => {
-      setExpanded((current) => (current.has(activeGroupLabel) ? current : new Set(current).add(activeGroupLabel)));
-    });
-  }, [activeGroupLabel]);
+    queueMicrotask(() => setExpanded(new Set(activeGroupLabel ? [activeGroupLabel] : [])));
+  }, [pathname, activeGroupLabel]);
 
   function toggleGroup(label) {
     setExpanded((current) => {
       const next = new Set(current);
       if (next.has(label)) next.delete(label);
       else next.add(label);
-      try {
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify([...next]));
-      } catch {
-        // Best-effort only — a private window or blocked storage just
-        // means sections don't remember their state across a reload.
-      }
       return next;
     });
   }
@@ -148,8 +131,16 @@ function SidebarNav({ groups, collapsed = false, tone = "app" }) {
               )}
 
               {isSection && !collapsed ? (
-                <div className={cn("grid transition-[grid-template-rows] duration-200 ease-out", isOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}>
-                  <div className="flex flex-col gap-0.5 overflow-hidden py-0.5 pl-[27px]">
+                // A `grid-template-rows: 0fr` collapse (the previous approach
+                // here) never actually reached zero in testing — some sliver
+                // of the closed section's own content stayed visible as a
+                // stray line along the bottom of the header row, `min-h-0`
+                // notwithstanding. `max-height` against a bound comfortably
+                // above any real section's content avoids that ambiguity
+                // entirely: closed is unambiguously `max-h-0`, not a fraction
+                // of a track whose floor a browser can get wrong.
+                <div className={cn("overflow-hidden transition-[max-height] duration-200 ease-out", isOpen ? "max-h-[480px]" : "max-h-0")}>
+                  <div className="flex flex-col gap-0.5 py-0.5 pl-[27px]">
                     {group.items.map((item) => (
                       <ChildLink key={item.href} item={item} active={isActive(item)} platform={platform} />
                     ))}

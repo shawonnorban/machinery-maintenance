@@ -40,7 +40,7 @@ class AssetRegisterReport extends Report
 
     public function filters(): array
     {
-        return ['factory', 'status'];
+        return ['search', 'factory', 'status', 'location', 'manufacturer'];
     }
 
     public function columns(): array
@@ -92,6 +92,13 @@ class AssetRegisterReport extends Report
             ->with(['type', 'manufacturer', 'factory', 'location'])
             ->when($query->factoryId !== null, fn ($q) => $q->where('current_factory_id', $query->factoryId))
             ->when($query->get('status'), fn ($q, $status) => $q->where('status', $status))
+            ->when($query->get('location_id'), fn ($q, $locationId) => $q->where('asset_location_id', $locationId))
+            ->when($query->get('manufacturer_id'), fn ($q, $manufacturerId) => $q->where('manufacturer_id', $manufacturerId))
+            ->when($query->get('search'), fn ($q, $search) => $q->where(
+                fn ($q) => $q->where('asset_code', 'ilike', "%{$search}%")
+                    ->orWhere('name', 'ilike', "%{$search}%")
+                    ->orWhere('serial_number', 'ilike', "%{$search}%"),
+            ))
             ->orderBy('asset_code');
     }
 }

@@ -56,6 +56,7 @@ return [
     'phone' => 'Phone',
     'email' => 'Email',
     'address' => 'Address',
+    'country_of_origin' => 'Country of origin',
     'tax_reference' => 'Tax reference',
     'status' => 'Status',
     'notes' => 'Notes',

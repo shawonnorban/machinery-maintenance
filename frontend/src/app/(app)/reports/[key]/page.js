@@ -17,6 +17,10 @@ export default async function ReportDetailPage({ params, searchParams }) {
   if (sp.to) query.to = sp.to;
   if (sp.factory_id) query.factory_id = sp.factory_id;
   if (sp.status) query.status = sp.status;
+  if (sp.asset_id) query.asset_id = sp.asset_id;
+  if (sp.search) query.search = sp.search;
+  if (sp.location_id) query.location_id = sp.location_id;
+  if (sp.manufacturer_id) query.manufacturer_id = sp.manufacturer_id;
 
   const search = new URLSearchParams(query);
   const [preview, t] = await Promise.all([
@@ -48,10 +52,17 @@ export default async function ReportDetailPage({ params, searchParams }) {
               reportKey={key}
               filters={preview.report.filters}
               factories={preview.factories}
+              assets={preview.assets}
+              locations={preview.locations}
+              manufacturers={preview.manufacturers}
               from={sp.from ?? preview.query.from.slice(0, 10)}
               to={sp.to ?? preview.query.to.slice(0, 10)}
               factoryId={sp.factory_id ?? ""}
               status={sp.status ?? ""}
+              assetId={sp.asset_id ?? ""}
+              search={sp.search ?? ""}
+              locationId={sp.location_id ?? ""}
+              manufacturerId={sp.manufacturer_id ?? ""}
             />
             <ExportButton reportKey={key} query={query} formats={preview.formats} action={requestExport} />
           </CardBody>

@@ -13,12 +13,45 @@ import { useToastManager } from "@/components/ui/toast";
 import { useT } from "@/lib/i18n";
 
 /**
+ * The exact permission each button's own API endpoint checks
+ * (`BreakdownApiController`'s `$this->allow(...)`/`step()` calls,
+ * verified against each controller method directly, not guessed from the
+ * route name — same discipline as the sidebar's own `navGroups` in
+ * `(app)/layout.js`). Hiding a button a role doesn't hold is what SRS 15's
+ * extended sign-off chain calls for: a Technician never sees Acknowledge/
+ * Assign/Verify/Close, a Line Chief never sees Acknowledge/Assign/Close,
+ * and an Engineer/Manager never sees Verify (Line-Chief-only) — the API
+ * refuses all of these regardless, this just stops a click that would 403.
+ */
+const ACTION_PERMISSIONS = {
+  acknowledge: "breakdown.breakdown.acknowledge",
+  assign: "breakdown.breakdown.assign",
+  arrive: "breakdown.breakdown.repair",
+  startWorkOrder: "work_order.work_order.start",
+  startRepair: "breakdown.breakdown.repair",
+  hold: "breakdown.breakdown.repair",
+  completeRepair: "breakdown.breakdown.repair",
+  resume: "breakdown.breakdown.repair",
+  resumeProduction: "breakdown.breakdown.repair",
+  verify: "breakdown.breakdown.verify",
+  rejectVerification: "breakdown.breakdown.verify",
+  submitForApproval: "breakdown.breakdown.verify",
+  close: "breakdown.breakdown.close",
+  reject: "breakdown.breakdown.close",
+  cancel: "breakdown.breakdown.close",
+  raiseWorkOrder: "work_order.work_order.create",
+};
+
+/**
  * The action bar for a breakdown's current status — mirrors
  * `breakdown::breakdowns._actions.blade.php`'s condition set exactly
  * (`Breakdown::TRANSITIONS`), status-driven rather than server-computed
  * `can_*` flags: only one status is ever current, so which buttons render
  * is a pure function of it, the same simplification the four transitions
- * already wired here used before this.
+ * already wired here used before this. Each is also gated on `permissions`
+ * (API 3's `/auth/permissions`, fetched once by the page) — not just
+ * status — so a role that doesn't hold a step's permission never sees its
+ * button in the first place.
  */
 function BreakdownActions({
   status,
@@ -27,6 +60,7 @@ function BreakdownActions({
   failureCodes,
   rootCauses,
   holdReasons,
+  permissions,
   isOpen,
   isTerminal,
   arrivalRecorded,
@@ -36,21 +70,23 @@ function BreakdownActions({
   actions,
 }) {
   const t = useT("breakdown");
+  const held = new Set(permissions);
+  const can = (action) => held.has(ACTION_PERMISSIONS[action]);
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {status === "REPORTED" ? (
+      {status === "REPORTED" && can("acknowledge") ? (
         <SimpleTransition label={t("acknowledge")} action={actions.acknowledge} breakdownId={breakdownId} />
       ) : null}
 
-      {["ACKNOWLEDGED", "ASSIGNED"].includes(status) ? (
+      {["ACKNOWLEDGED", "ASSIGNED"].includes(status) && can("assign") ? (
         <AssignModal technicians={technicians} action={actions.assign.bind(null, breakdownId)} />
       ) : null}
 
       {/* Mirrors `_actions.blade.php`'s own condition exactly: response time
           (the walk to the machine) is a different question from repair time,
           so it's offered separately from — and before — starting the repair. */}
-      {isOpen && !arrivalRecorded && status !== "REPORTED" ? (
+      {isOpen && !arrivalRecorded && status !== "REPORTED" && can("arrive") ? (
         <SimpleTransition label={t("record_arrival")} variant="outline" action={actions.arrive} breakdownId={breakdownId} />
       ) : null}
 
@@ -60,32 +96,50 @@ function BreakdownActions({
           so whoever opens it and starts it is the one telling the
           breakdown its repair has begun (`WorkOrderApiController::start()`
           syncs the breakdown itself in the same request). */}
-      {workOrderId !== null && workOrderStatus === "ASSIGNED" ? (
+      {workOrderId !== null && workOrderStatus === "ASSIGNED" && can("startWorkOrder") ? (
         <StartWorkOrderButton breakdownId={breakdownId} workOrderId={workOrderId} action={actions.startWorkOrder} />
       ) : null}
 
       {/* Kept only for REPAIRED → IN_REPAIR: reopening a repair marked done
           that turned out not to be has no work-order-side action to route
           through (its own work order never left IN_PROGRESS). */}
-      {status === "REPAIRED" ? (
+      {status === "REPAIRED" && can("startRepair") ? (
         <SimpleTransition label={t("reopen_repair")} action={actions.startRepair} breakdownId={breakdownId} />
       ) : null}
 
       {status === "IN_REPAIR" ? (
         <>
-          <HoldModal holdReasons={holdReasons} action={actions.hold.bind(null, breakdownId)} />
-          <SimpleTransition label={t("complete_repair")} variant="success" action={actions.completeRepair} breakdownId={breakdownId} />
+          {can("hold") ? <HoldModal holdReasons={holdReasons} action={actions.hold.bind(null, breakdownId)} /> : null}
+          {can("completeRepair") ? (
+            <CompleteRepairModal failureCodes={failureCodes} rootCauses={rootCauses} action={actions.completeRepair.bind(null, breakdownId)} />
+          ) : null}
         </>
       ) : null}
 
-      {status === "ON_HOLD" ? <SimpleTransition label={t("resume")} action={actions.resume} breakdownId={breakdownId} /> : null}
+      {status === "ON_HOLD" && can("resume") ? (
+        <SimpleTransition label={t("resume")} action={actions.resume} breakdownId={breakdownId} />
+      ) : null}
 
-      {status === "REPAIRED" ? (
+      {status === "REPAIRED" && can("resumeProduction") ? (
         <SimpleTransition label={t("resume_production")} variant="success" action={actions.resumeProduction} breakdownId={breakdownId} />
       ) : null}
 
       {["REPAIRED", "PRODUCTION_RESUMED"].includes(status) ? (
-        <CloseModal failureCodes={failureCodes} rootCauses={rootCauses} action={actions.close.bind(null, breakdownId)} />
+        <>
+          {can("verify") ? <VerifyModal action={actions.verify.bind(null, breakdownId)} /> : null}
+          {can("rejectVerification") ? <RejectModal action={actions.rejectVerification.bind(null, breakdownId)} /> : null}
+        </>
+      ) : null}
+
+      {status === "VERIFIED" && can("submitForApproval") ? (
+        <SimpleTransition label={t("submit_for_approval")} variant="success" action={actions.submitForApproval} breakdownId={breakdownId} />
+      ) : null}
+
+      {status === "PENDING_APPROVAL" ? (
+        <>
+          {can("close") ? <CloseModal action={actions.close.bind(null, breakdownId)} /> : null}
+          {can("reject") ? <RejectModal action={actions.reject.bind(null, breakdownId)} /> : null}
+        </>
       ) : null}
 
       {/* The normal way a repair job gets going now — Acknowledge, then
@@ -97,11 +151,11 @@ function BreakdownActions({
           a second concurrent one (`RaiseBreakdownWorkOrder`'s own guard),
           so this hides the button instead of letting every click past the
           first one 409. */}
-      {!isTerminal && !hasOpenWorkOrder ? (
+      {!isTerminal && !hasOpenWorkOrder && can("raiseWorkOrder") ? (
         <RaiseWorkOrderButton action={actions.raiseWorkOrder} breakdownId={breakdownId} />
       ) : null}
 
-      {["REPORTED", "ACKNOWLEDGED", "ASSIGNED", "IN_REPAIR", "ON_HOLD"].includes(status) ? (
+      {["REPORTED", "ACKNOWLEDGED", "ASSIGNED", "IN_REPAIR", "ON_HOLD"].includes(status) && can("cancel") ? (
         <CancelModal action={actions.cancel.bind(null, breakdownId)} />
       ) : null}
     </div>
@@ -348,7 +402,14 @@ function HoldModal({ holdReasons, action }) {
   );
 }
 
-function CloseModal({ failureCodes, rootCauses, action }) {
+/**
+ * The technician's own "Complete" step — the failure code/root cause/
+ * corrective/preventive action live here now, not at the old single Close
+ * step, since the technician is the one who actually diagnosed it (ERD
+ * Section 10 rule 3, moved earlier in SRS 15's extended sign-off chain).
+ * Same field set the old `CloseModal` used to carry.
+ */
+function CompleteRepairModal({ failureCodes, rootCauses, action }) {
   const t = useT("breakdown");
   const tc = useT("common");
   const [open, setOpen] = useState(false);
@@ -357,13 +418,12 @@ function CloseModal({ failureCodes, rootCauses, action }) {
   const [rootCauseId, setRootCauseId] = useState("");
   const [correctiveAction, setCorrectiveAction] = useState("");
   const [preventiveAction, setPreventiveAction] = useState("");
-  const [closureNotes, setClosureNotes] = useState("");
   const router = useRouter();
   const toastManager = useToastManager();
 
   useEffect(() => {
     if (state?.status === "success") {
-      toastManager.add({ title: t("closed_message"), type: "success" });
+      toastManager.add({ title: t("repair_completed_message"), type: "success" });
       queueMicrotask(() => setOpen(false));
       router.refresh();
     }
@@ -379,16 +439,15 @@ function CloseModal({ failureCodes, rootCauses, action }) {
     formData.set("root_cause_id", rootCauseId);
     if (correctiveAction) formData.set("corrective_action", correctiveAction);
     if (preventiveAction) formData.set("preventive_action", preventiveAction);
-    if (closureNotes) formData.set("closure_notes", closureNotes);
     startTransition(() => dispatch(formData));
   }
 
   return (
     <>
-      <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
-        {t("close")}
+      <Button size="sm" variant="success" onClick={() => setOpen(true)}>
+        {t("complete_repair")}
       </Button>
-      <Modal open={open} onOpenChange={setOpen} title={t("close")} description={t("close_description")} className="max-w-2xl">
+      <Modal open={open} onOpenChange={setOpen} title={t("complete_repair")} className="max-w-2xl">
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <FormField label={t("failure_code")} required error={state?.errors?.failure_code_id?.[0]}>
@@ -427,6 +486,108 @@ function CloseModal({ failureCodes, rootCauses, action }) {
             )}
           </FormField>
 
+          {state?.status === "error" && !state.errors ? <p className="text-sm text-danger">{state.message}</p> : null}
+
+          <div className="mt-2 flex justify-end gap-2">
+            <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+              {tc("cancel")}
+            </Button>
+            <Button type="submit" loading={pending} disabled={!failureCodeId || !rootCauseId}>
+              {t("complete_repair")}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+    </>
+  );
+}
+
+/** The Line Chief's own sign-off — optional notes, before a separate "Submit for approval" click. */
+function VerifyModal({ action }) {
+  const t = useT("breakdown");
+  const tc = useT("common");
+  const [open, setOpen] = useState(false);
+  const [state, dispatch, pending] = useActionState(action, null);
+  const [notes, setNotes] = useState("");
+  const router = useRouter();
+  const toastManager = useToastManager();
+
+  useEffect(() => {
+    if (state?.status === "success") {
+      toastManager.add({ title: t("verified_message"), type: "success" });
+      queueMicrotask(() => setOpen(false));
+      router.refresh();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state]);
+
+  function handleSubmit(event) {
+    event.preventDefault();
+    const formData = new FormData();
+    if (notes) formData.set("notes", notes);
+    startTransition(() => dispatch(formData));
+  }
+
+  return (
+    <>
+      <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+        {t("verify")}
+      </Button>
+      <Modal open={open} onOpenChange={setOpen} title={t("verify")} description={t("verify_description")}>
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          <FormField label={t("notes")} error={state?.errors?.notes?.[0]}>
+            {(fieldProps) => <Textarea {...fieldProps} value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} maxLength={2000} />}
+          </FormField>
+          {state?.status === "error" && !state.errors ? <p className="text-sm text-danger">{state.message}</p> : null}
+          <div className="mt-2 flex justify-end gap-2">
+            <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+              {tc("cancel")}
+            </Button>
+            <Button type="submit" loading={pending}>
+              {t("verify")}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+    </>
+  );
+}
+
+/** The Engineer/Manager's final approval — what actually closes it (ERD Section 10 rule 3, re-checked at `TransitionBreakdown::close()`). */
+function CloseModal({ action }) {
+  const t = useT("breakdown");
+  const tc = useT("common");
+  const [open, setOpen] = useState(false);
+  const [state, dispatch, pending] = useActionState(action, null);
+  const [closureNotes, setClosureNotes] = useState("");
+  const router = useRouter();
+  const toastManager = useToastManager();
+
+  useEffect(() => {
+    if (state?.status === "success") {
+      toastManager.add({ title: t("closed_message"), type: "success" });
+      queueMicrotask(() => setOpen(false));
+      router.refresh();
+    }
+    // See AssignModal's own comment on why toastManager/router are left
+    // out of the dependency array.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state]);
+
+  function handleSubmit(event) {
+    event.preventDefault();
+    const formData = new FormData();
+    if (closureNotes) formData.set("closure_notes", closureNotes);
+    startTransition(() => dispatch(formData));
+  }
+
+  return (
+    <>
+      <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
+        {t("close")}
+      </Button>
+      <Modal open={open} onOpenChange={setOpen} title={t("close")} description={t("close_description")}>
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <FormField label={t("closure_notes")} error={state?.errors?.closure_notes?.[0]}>
             {(fieldProps) => <Textarea {...fieldProps} value={closureNotes} onChange={(e) => setClosureNotes(e.target.value)} rows={2} maxLength={5000} />}
           </FormField>
@@ -437,8 +598,59 @@ function CloseModal({ failureCodes, rootCauses, action }) {
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>
               {tc("cancel")}
             </Button>
-            <Button type="submit" loading={pending} disabled={!failureCodeId || !rootCauseId}>
+            <Button type="submit" loading={pending}>
               {t("close")}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+    </>
+  );
+}
+
+/** The Engineer/Manager's final approval, refused — sent back to repair rather than left sitting in PENDING_APPROVAL. */
+function RejectModal({ action }) {
+  const t = useT("breakdown");
+  const tc = useT("common");
+  const [open, setOpen] = useState(false);
+  const [state, dispatch, pending] = useActionState(action, null);
+  const [reason, setReason] = useState("");
+  const router = useRouter();
+  const toastManager = useToastManager();
+
+  useEffect(() => {
+    if (state?.status === "success") {
+      toastManager.add({ title: t("rejected_message"), type: "success" });
+      queueMicrotask(() => setOpen(false));
+      router.refresh();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state]);
+
+  function handleSubmit(event) {
+    event.preventDefault();
+    const formData = new FormData();
+    formData.set("rejection_reason", reason);
+    startTransition(() => dispatch(formData));
+  }
+
+  return (
+    <>
+      <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+        {t("reject")}
+      </Button>
+      <Modal open={open} onOpenChange={setOpen} title={t("reject")} description={t("reject_description")}>
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          <FormField label={t("rejection_reason")} required error={state?.errors?.rejection_reason?.[0]}>
+            {(fieldProps) => <Input {...fieldProps} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={255} required />}
+          </FormField>
+          {state?.status === "error" && !state.errors ? <p className="text-sm text-danger">{state.message}</p> : null}
+          <div className="mt-2 flex justify-end gap-2">
+            <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+              {tc("cancel")}
+            </Button>
+            <Button type="submit" variant="danger" loading={pending} disabled={!reason.trim()}>
+              {t("reject")}
             </Button>
           </div>
         </form>

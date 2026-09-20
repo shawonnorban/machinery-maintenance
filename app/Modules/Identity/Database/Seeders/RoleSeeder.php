@@ -55,7 +55,10 @@ class RoleSeeder extends Seeder
             // when it stops), not the repair technician's. A technician
             // still self-claims repair work straight off an acknowledged
             // report via `.repair` below; they just don't originate one.
-            'breakdown.breakdown.acknowledge',
+            // Also no `.acknowledge` (moved to Engineer/Manager only,
+            // SRS 15's extended sign-off chain) — acknowledging is now the
+            // same click that raises the work order and rosters the line,
+            // a decision the factory wants a level above the technician.
             'breakdown.breakdown.repair',
             'inventory.part.view_any', 'inventory.stock.view',
         ];
@@ -63,11 +66,16 @@ class RoleSeeder extends Seeder
         // Reports a breakdown when they spot one; never repairs it themselves.
         // Deliberately narrower than $technician — no acknowledge/repair
         // permissions, and `BreakdownScopeGuard` restricts *which* machines
-        // they may even report against to their own line/department.
+        // they may even report against to their own line/department. Holds
+        // `.verify` on its own (not inherited by Engineer/Manager) — the
+        // Line Chief who owns this line is the one who confirms a repair
+        // actually holds, before it goes to the Engineer/Manager for final
+        // approval.
         $lineChief = [
             'asset.asset.view_any', 'asset.asset.view',
             'breakdown.breakdown.view_any', 'breakdown.breakdown.view',
             'breakdown.breakdown.create',
+            'breakdown.breakdown.verify',
             'work_order.work_order.view_any', 'work_order.work_order.view',
             'dashboard.maintenance.view',
         ];
@@ -92,6 +100,10 @@ class RoleSeeder extends Seeder
             // the ability to report a breakdown themselves; only the plain
             // `$technician` tier lost it.
             'breakdown.breakdown.create',
+            // Also re-added rather than inherited: acknowledge moved off
+            // `$technician` entirely (see its own comment there), so an
+            // Engineer/Manager needs it explicitly here, not via the merge.
+            'breakdown.breakdown.acknowledge',
             'breakdown.breakdown.assign', 'breakdown.breakdown.close',
             'inventory.reservation.manage',
             'cost.entry.view',
@@ -143,7 +155,7 @@ class RoleSeeder extends Seeder
             'work_order.work_order.reopen',
             'inventory.adjustment.create',
             'settings.factory.manage', 'settings.calendar.manage',
-            'masterdata.manage',
+            'masterdata.manage', 'custom_field.definition.manage',
             'dashboard.store.view',
             'vendor.warranty.manage', 'vendor.contract.manage',
         ]);

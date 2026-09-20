@@ -36,7 +36,7 @@ class RootCauseReport extends Report
 
     public function filters(): array
     {
-        return ['period', 'factory', 'asset'];
+        return ['search', 'period', 'factory', 'asset'];
     }
 
     public function columns(): array
@@ -74,6 +74,10 @@ class RootCauseReport extends Report
             ->whereNotIn('breakdowns.status', ['CANCELLED'])
             ->when($query->factoryId !== null, fn ($q) => $q->where('breakdowns.factory_id', $query->factoryId))
             ->when($query->assetId !== null, fn ($q) => $q->where('breakdowns.asset_id', $query->assetId))
+            ->when($query->get('search'), fn ($q, $search) => $q->where(
+                fn ($q) => $q->where('root_causes.name', 'ilike', "%{$search}%")
+                    ->orWhere('failure_codes.name', 'ilike', "%{$search}%"),
+            ))
             ->groupBy('root_causes.name', 'failure_codes.name')
             ->orderByDesc(DB::raw('count(*)'))
             ->select([

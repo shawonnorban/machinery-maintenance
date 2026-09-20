@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Breakdown\Models;
 
 use App\Modules\Asset\Models\Asset;
+use App\Modules\Identity\Models\User;
 use App\Modules\Tenancy\Models\Factory;
 use App\Modules\Tenancy\Models\ProductionLine;
 use App\Modules\WorkOrder\Models\Technician;
@@ -28,7 +29,7 @@ class Breakdown extends BaseModel
 
     public const STATUSES = [
         'REPORTED', 'ACKNOWLEDGED', 'ASSIGNED', 'IN_REPAIR', 'ON_HOLD',
-        'REPAIRED', 'PRODUCTION_RESUMED', 'CLOSED', 'CANCELLED',
+        'REPAIRED', 'PRODUCTION_RESUMED', 'VERIFIED', 'PENDING_APPROVAL', 'CLOSED', 'CANCELLED',
     ];
 
     /** Still costing production time. */
@@ -49,8 +50,14 @@ class Breakdown extends BaseModel
         'ON_HOLD' => ['IN_REPAIR', 'CANCELLED'],
         // Repaired is not the end: the machine is fixed but the line may not be
         // running yet, and the gap between those two is real downtime.
-        'REPAIRED' => ['PRODUCTION_RESUMED', 'IN_REPAIR', 'CLOSED'],
-        'PRODUCTION_RESUMED' => ['CLOSED', 'IN_REPAIR'],
+        'REPAIRED' => ['PRODUCTION_RESUMED', 'IN_REPAIR', 'VERIFIED'],
+        'PRODUCTION_RESUMED' => ['VERIFIED', 'IN_REPAIR'],
+        // Line Chief's second pair of eyes (SRS 15 sign-off chain), then the
+        // Engineer/Manager's own final say — either can send it back to
+        // IN_REPAIR rather than only forward, since "verified" and "approved"
+        // are both something a person can get wrong.
+        'VERIFIED' => ['PENDING_APPROVAL', 'IN_REPAIR'],
+        'PENDING_APPROVAL' => ['CLOSED', 'IN_REPAIR'],
         'CLOSED' => [],
         'CANCELLED' => [],
     ];
@@ -85,7 +92,7 @@ class Breakdown extends BaseModel
         'corrective_action', 'preventive_action', 'production_order_reference',
         'assigned_technician_id', 'assigned_team_id',
         'downtime_class', 'downtime_reason_code_id', 'downtime_reason_other',
-        'is_recurrence_of_breakdown_id',
+        'is_recurrence_of_breakdown_id', 'verified_by', 'verified_at',
     ];
 
     protected function casts(): array
@@ -100,6 +107,7 @@ class Breakdown extends BaseModel
             'production_resumed_at' => 'datetime',
             'assigned_at' => 'datetime',
             'on_hold_since' => 'datetime',
+            'verified_at' => 'datetime',
             'closed_at' => 'datetime',
             'cancelled_at' => 'datetime',
             'hold_minutes' => 'integer',
@@ -120,6 +128,11 @@ class Breakdown extends BaseModel
     public function productionLine(): BelongsTo
     {
         return $this->belongsTo(ProductionLine::class);
+    }
+
+    public function reportedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reported_by');
     }
 
     public function failureCategory(): BelongsTo

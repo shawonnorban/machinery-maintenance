@@ -6,8 +6,11 @@ import { getT } from "@/lib/i18n-server";
 import { createAsset } from "./actions";
 
 export default async function CreateAssetPage() {
-  const [options, t, tc] = await Promise.all([
+  const [options, customFields, t, tc] = await Promise.all([
     apiFetch("/assets/form-options"),
+    // No asset exists yet — `fieldable_id` is only used to look up already-
+    // saved values, so a placeholder is fine, it just finds none.
+    apiFetch("/custom-fields/values?fieldable_type=asset&fieldable_id=new"),
     getT("asset"),
     getT("common"),
   ]);
@@ -18,7 +21,7 @@ export default async function CreateAssetPage() {
 
       <Card>
         <CardBody>
-          <AssetForm options={options} action={createAsset} />
+          <AssetForm options={options} customFieldSchema={customFields.schema} action={createAsset} />
         </CardBody>
       </Card>
     </>

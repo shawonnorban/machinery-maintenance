@@ -4,6 +4,7 @@ import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DatePicker } from "@/components/ui/date-picker";
 import { useT } from "@/lib/i18n";
 
 /**
@@ -22,6 +23,22 @@ function DynamicField({ field, value, onChange, referenceOptions, error }) {
         <Checkbox checked={Boolean(value)} onCheckedChange={onChange} />
         {field.label}
       </label>
+    );
+  }
+
+  if (field.type === "NUMBER") {
+    return (
+      <FormField label={field.label} required={field.required} error={error}>
+        {(fieldProps) => <Input {...fieldProps} type="number" value={value ?? ""} onChange={(e) => onChange(e.target.value)} />}
+      </FormField>
+    );
+  }
+
+  if (field.type === "DATE") {
+    return (
+      <FormField label={field.label} required={field.required} error={error}>
+        {() => <DatePicker value={value ?? null} onChange={onChange} />}
+      </FormField>
     );
   }
 

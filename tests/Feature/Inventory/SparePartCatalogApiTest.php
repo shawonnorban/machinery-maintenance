@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Inventory;
 
 use App\Modules\Api\Actions\IssueApiToken;
+use App\Modules\Asset\Models\Manufacturer;
 use App\Modules\Identity\Models\User;
 use App\Modules\Tenancy\Models\Company;
 use App\Modules\Tenancy\Models\Factory;
@@ -72,6 +73,53 @@ class SparePartCatalogApiTest extends TestCase
             ->assertJsonPath('data.reorder_level', '8.0000');
     }
 
+    /**
+     * The same catalogue Asset's own manufacturer dropdown reads from —
+     * a part and a machine naming "Juki" now agree on which row that is,
+     * rather than each holding their own free-text spelling of it.
+     */
+    public function test_a_part_can_be_catalogued_with_a_manufacturer(): void
+    {
+        $manufacturer = Manufacturer::create([
+            'company_id' => $this->delta->id, 'name' => 'Juki', 'code' => 'JUKI', 'active' => true,
+        ]);
+
+        $created = $this->withToken($this->tokenFor($this->storeManager))
+            ->postJson('/api/v1/spare-parts', [
+                'part_number' => 'JK-DDL9000-HOOK',
+                'name' => 'Rotary hook, Juki DDL-9000C',
+                'unit' => 'PCS',
+                'manufacturer_id' => $manufacturer->id,
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.manufacturer.id', $manufacturer->id)
+            ->assertJsonPath('data.manufacturer.name', 'Juki');
+
+        $partId = $created->json('data.id');
+
+        $this->withToken($this->tokenFor($this->storeManager))
+            ->getJson("/api/v1/spare-parts/{$partId}")
+            ->assertOk()
+            ->assertJsonPath('data.manufacturer.name', 'Juki');
+    }
+
+    /** Mirrors the same check `category_id` already gets — a row from another tenant's catalogue must never be assignable here. */
+    public function test_a_manufacturer_outside_the_companys_catalogue_is_refused(): void
+    {
+        $other = TenantFixture::company('Omega Textiles Ltd', 'OMG');
+        $foreign = Manufacturer::create([
+            'company_id' => $other->id, 'name' => 'Foreign Brand', 'code' => 'FOREIGN', 'active' => true,
+        ]);
+
+        $this->withToken($this->tokenFor($this->storeManager))
+            ->postJson('/api/v1/spare-parts', [
+                'part_number' => 'JK-X', 'name' => 'X', 'unit' => 'PCS',
+                'manufacturer_id' => $foreign->id,
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('manufacturer_id');
+    }
+
     public function test_a_duplicate_part_number_is_refused(): void
     {
         $this->withToken($this->tokenFor($this->storeManager))
@@ -130,7 +178,7 @@ class SparePartCatalogApiTest extends TestCase
         $this->withToken($this->tokenFor($this->storeManager))
             ->getJson('/api/v1/spare-parts/form-options')
             ->assertOk()
-            ->assertJsonStructure(['data' => ['categories', 'asset_models']]);
+            ->assertJsonStructure(['data' => ['categories', 'manufacturers', 'asset_models']]);
     }
 
     /**

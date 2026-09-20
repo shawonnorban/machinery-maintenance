@@ -27,6 +27,7 @@ function VendorForm({ vendor = null, action }) {
   const [phone, setPhone] = useState(vendor?.phone ?? "");
   const [email, setEmail] = useState(vendor?.email ?? "");
   const [address, setAddress] = useState(vendor?.address ?? "");
+  const [countryOfOrigin, setCountryOfOrigin] = useState(vendor?.country_of_origin ?? "");
   const [taxReference, setTaxReference] = useState(vendor?.tax_reference ?? "");
   const [notes, setNotes] = useState(vendor?.notes ?? "");
 
@@ -42,6 +43,7 @@ function VendorForm({ vendor = null, action }) {
     if (phone) formData.set("phone", phone);
     if (email) formData.set("email", email);
     if (address) formData.set("address", address);
+    if (countryOfOrigin) formData.set("country_of_origin", countryOfOrigin);
     if (taxReference) formData.set("tax_reference", taxReference);
     if (notes) formData.set("notes", notes);
 
@@ -76,6 +78,11 @@ function VendorForm({ vendor = null, action }) {
         </FormField>
         <FormField label={t("tax_reference")}>
           {(fieldProps) => <Input {...fieldProps} value={taxReference} onChange={(e) => setTaxReference(e.target.value)} maxLength={64} />}
+        </FormField>
+        <FormField label={t("country_of_origin")}>
+          {(fieldProps) => (
+            <Input {...fieldProps} value={countryOfOrigin} onChange={(e) => setCountryOfOrigin(e.target.value)} maxLength={100} />
+          )}
         </FormField>
       </div>
 

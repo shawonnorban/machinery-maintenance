@@ -136,7 +136,6 @@ return [
         'category_code' => 'Category code',
         'unit' => 'Unit',
         'brand' => 'Brand',
-        'manufacturer' => 'Manufacturer',
         'minimum_stock' => 'Minimum stock',
         'reorder_level' => 'Reorder level',
         'unit_cost' => 'Unit cost',

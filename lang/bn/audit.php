@@ -37,6 +37,8 @@ return [
     'to' => 'শেষ',
     'filter' => 'ফিল্টার',
     'clear' => 'মুছুন',
+    'search' => 'খুঁজুন',
+    'search_placeholder' => 'রেকর্ড বা কে করেছে তা দিয়ে খুঁজুন…',
 
     'actions' => [
         'CREATED' => 'তৈরি',

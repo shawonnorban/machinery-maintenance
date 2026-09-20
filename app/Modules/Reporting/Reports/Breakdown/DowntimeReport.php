@@ -43,7 +43,7 @@ class DowntimeReport extends Report
 
     public function filters(): array
     {
-        return ['period', 'factory', 'asset'];
+        return ['search', 'period', 'factory', 'asset'];
     }
 
     public function columns(): array
@@ -98,6 +98,9 @@ class DowntimeReport extends Report
             )')
             ->when($query->factoryId !== null, fn ($q) => $q->where('factory_id', $query->factoryId))
             ->when($query->assetId !== null, fn ($q) => $q->where('asset_id', $query->assetId))
+            ->when($query->get('search'), fn ($q, $search) => $q->whereHas(
+                'asset', fn ($a) => $a->where('asset_code', 'ilike', "%{$search}%"),
+            ))
             ->orderBy('failure_at');
     }
 }

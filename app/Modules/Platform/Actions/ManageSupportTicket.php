@@ -30,6 +30,20 @@ use Illuminate\Validation\ValidationException;
  */
 class ManageSupportTicket
 {
+    /**
+     * Minutes to first response / to resolution, by priority. A reasonable
+     * default desk standard, not a business-negotiated figure — adjustable
+     * later without touching anything but this map.
+     *
+     * @var array<string, array{0: int, 1: int}>
+     */
+    private const SLA_MINUTES = [
+        'URGENT' => [60, 240],
+        'HIGH' => [240, 1440],
+        'MEDIUM' => [1440, 4320],
+        'LOW' => [2880, 7200],
+    ];
+
     public function __construct(
         private readonly AuditRecorder $audit,
         private readonly NotificationDispatcher $notifications,
@@ -37,7 +51,17 @@ class ManageSupportTicket
         private readonly TenantContext $context,
     ) {}
 
-    public function open(Company $company, User $opener, string $subject, string $body): SupportTicket
+    /**
+     * `$priority` is the customer's own suggestion, not the final word —
+     * platform staff make the real triage call via `reclassify()`, which can
+     * (and often will) change it. An invalid or omitted value quietly falls
+     * back to MEDIUM rather than failing the whole ticket over it.
+     *
+     * Category is never a customer choice at all — it always opens GENERAL,
+     * because unlike priority it has no meaning as a customer's own
+     * note-to-self about urgency.
+     */
+    public function open(Company $company, User $opener, string $subject, string $body, ?string $priority = null): SupportTicket
     {
         $subject = trim($subject);
         $body = trim($body);
@@ -48,14 +72,21 @@ class ManageSupportTicket
             ]);
         }
 
+        $priority = in_array($priority, SupportTicket::PRIORITIES, true) ? $priority : 'MEDIUM';
+
         $now = Carbon::now();
+        [$firstResponseMinutes, $resolutionMinutes] = self::SLA_MINUTES[$priority];
 
         $ticket = SupportTicket::create([
             'company_id' => $company->id,
             'opened_by' => $opener->id,
             'subject' => $subject,
             'status' => 'OPEN',
+            'priority' => $priority,
+            'category' => 'GENERAL',
             'last_message_at' => $now,
+            'first_response_due_at' => $now->clone()->addMinutes($firstResponseMinutes),
+            'resolution_due_at' => $now->clone()->addMinutes($resolutionMinutes),
         ]);
 
         SupportTicketMessage::create([
@@ -89,6 +120,41 @@ class ManageSupportTicket
     }
 
     /**
+     * A quick correction, not a rewrite of history — allowed only while the
+     * ticket is still exactly what the opener typed: OPEN, and with no
+     * reply from anyone yet, platform or the opener's own follow-up.
+     * Ownership itself is the controller's concern (a 403, not a domain
+     * rule about the ticket's own state); this only ever refuses over the
+     * state.
+     */
+    public function update(SupportTicket $ticket, User $editor, string $subject, string $body): void
+    {
+        if ($ticket->status !== 'OPEN' || $ticket->messages()->count() > 1) {
+            throw ValidationException::withMessages(['subject' => __('platform.ticket_no_longer_editable')]);
+        }
+
+        $subject = trim($subject);
+        $body = trim($body);
+
+        if ($subject === '' || $body === '') {
+            throw ValidationException::withMessages([
+                'body' => __('platform.ticket_body_required'),
+            ]);
+        }
+
+        $ticket->forceFill(['subject' => $subject])->save();
+
+        $ticket->messages()->orderBy('created_at')->first()?->forceFill(['body' => $body])->save();
+
+        $this->audit->event(
+            'UPDATED',
+            ['reason' => 'TICKET_EDITED', 'company_id' => $ticket->company_id, 'ticket_id' => $ticket->id],
+            userId: $editor->id,
+            label: $subject,
+        );
+    }
+
+    /**
      * Reply to a ticket, from either side of it.
      *
      * A customer's reply reopens a ticket the platform had marked RESOLVED —
@@ -98,8 +164,19 @@ class ManageSupportTicket
      * opens a new ticket, which starts a clean thread rather than tacking new
      * questions onto an old, cold answer.
      */
-    public function reply(SupportTicket $ticket, User $author, string $body, bool $isPlatform): SupportTicketMessage
-    {
+    /**
+     * An internal note (`$isInternal`, platform-only) is a side channel: it
+     * never reaches the customer, never counts as the response the SLA is
+     * timing, and never moves the ticket's own status. Only a real reply
+     * does any of that.
+     */
+    public function reply(
+        SupportTicket $ticket,
+        User $author,
+        string $body,
+        bool $isPlatform,
+        bool $isInternal = false,
+    ): SupportTicketMessage {
         if ($ticket->status === 'CLOSED') {
             throw ValidationException::withMessages([
                 'body' => __('platform.ticket_closed'),
@@ -114,6 +191,11 @@ class ManageSupportTicket
             ]);
         }
 
+        // A customer has no concept of an internal note — enforced here,
+        // not just left to the caller, so a request-layer mistake can never
+        // put a customer's own words in the platform-only channel.
+        $isInternal = $isInternal && $isPlatform;
+
         $now = Carbon::now();
 
         $message = SupportTicketMessage::create([
@@ -121,9 +203,14 @@ class ManageSupportTicket
             'company_id' => $ticket->company_id,
             'author_id' => $author->id,
             'author_is_platform' => $isPlatform,
+            'is_internal' => $isInternal,
             'body' => $body,
             'created_at' => $now,
         ]);
+
+        if ($isInternal) {
+            return $message;
+        }
 
         $status = match (true) {
             $isPlatform && $ticket->status === 'OPEN' => 'IN_PROGRESS',
@@ -131,7 +218,13 @@ class ManageSupportTicket
             default => $ticket->status,
         };
 
-        $ticket->forceFill(['last_message_at' => $now, 'status' => $status])->save();
+        $data = ['last_message_at' => $now, 'status' => $status];
+
+        if ($isPlatform && $ticket->first_responded_at === null) {
+            $data['first_responded_at'] = $now;
+        }
+
+        $ticket->forceFill($data)->save();
 
         if ($isPlatform) {
             $this->tellTheCustomer($ticket, 'TICKET_REPLIED', [
@@ -190,6 +283,86 @@ class ManageSupportTicket
     public function assign(SupportTicket $ticket, ?User $assignee): void
     {
         $ticket->forceFill(['assigned_to' => $assignee?->id])->save();
+    }
+
+    /**
+     * Platform staff's own triage decision, made after reading the ticket —
+     * `open()` never accepts these from the customer (SRS: priority is a
+     * platform call). Recomputes each SLA due-date only if its own deadline
+     * has not already been met — reclassifying a ticket the customer already
+     * got a first response on must not un-meet that.
+     */
+    public function reclassify(SupportTicket $ticket, User $staff, string $priority, string $category): void
+    {
+        if (! in_array($priority, SupportTicket::PRIORITIES, true)) {
+            throw ValidationException::withMessages(['priority' => __('platform.ticket_priority_invalid')]);
+        }
+
+        if (! in_array($category, SupportTicket::CATEGORIES, true)) {
+            throw ValidationException::withMessages(['category' => __('platform.ticket_category_invalid')]);
+        }
+
+        [$firstResponseMinutes, $resolutionMinutes] = self::SLA_MINUTES[$priority];
+        $now = Carbon::now();
+
+        $data = ['priority' => $priority, 'category' => $category];
+
+        if ($ticket->first_responded_at === null) {
+            $data['first_response_due_at'] = $now->clone()->addMinutes($firstResponseMinutes);
+            // A reclassification is itself a fresh judgment of urgency, so
+            // its own not-yet-notified breach flag resets with it.
+            $data['first_response_breach_notified_at'] = null;
+        }
+
+        if ($ticket->resolved_at === null) {
+            $data['resolution_due_at'] = $now->clone()->addMinutes($resolutionMinutes);
+            $data['resolution_breach_notified_at'] = null;
+        }
+
+        $ticket->forceFill($data)->save();
+
+        $this->audit->event(
+            'UPDATED',
+            [
+                'reason' => 'TICKET_RECLASSIFIED',
+                'company_id' => $ticket->company_id,
+                'ticket_id' => $ticket->id,
+                'priority' => $priority,
+                'category' => $category,
+            ],
+            userId: $staff->id,
+            label: $ticket->subject,
+        );
+    }
+
+    /**
+     * Told once per missed deadline — the caller (`CheckTicketSla`) only
+     * calls this the first time it sees a given breach, but the dedup
+     * columns are stamped here too so a second, mistaken call is still safe.
+     */
+    public function notifySlaBreach(SupportTicket $ticket, string $type): void
+    {
+        $column = match ($type) {
+            'first_response' => 'first_response_breach_notified_at',
+            'resolution' => 'resolution_breach_notified_at',
+            default => throw new \InvalidArgumentException("Unknown SLA breach type [{$type}]."),
+        };
+
+        if ($ticket->{$column} !== null) {
+            return;
+        }
+
+        $ticket->forceFill([$column => Carbon::now()])->save();
+
+        $this->platformNotifier->notify(
+            'PLATFORM_TICKET_SLA_BREACHED',
+            __('platform.notify_ticket_sla_breached', [
+                'subject' => $ticket->subject,
+                'company' => $ticket->company?->name ?? '—',
+            ]),
+            severity: 'WARNING',
+            actionUrl: config('tenancy.frontend_url').'/platform/tickets/'.$ticket->id,
+        );
     }
 
     /**
