@@ -224,8 +224,8 @@ class DemoTenantSeeder extends Seeder
         // garment factory actually keeps apart. Idempotent, so it tops up a
         // database that already has the spare parts store.
         $this->call(DemoStoreSeeder::class);
-
-        $this->settings($delta, $dhaka);
+    app(TenantContext::class)->set($delta->id);
+    $this->settings($delta, $dhaka);
 
         $omega = null;
 
