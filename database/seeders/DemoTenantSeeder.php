@@ -1284,29 +1284,23 @@ class DemoTenantSeeder extends Seeder
             return;
         }
 
-        $warehouse = Warehouse::create([
-            'company_id' => $company->id,
-            'factory_id' => $factory->id,
-            'name' => $factory->name.' main store',
-            'code' => $factory->code.'-WH',
-        ]);
+        $warehouse = Warehouse::firstOrCreate(
+            ['company_id' => $company->id, 'code' => $factory->code.'-WH'],
+            ['factory_id' => $factory->id, 'name' => $factory->name.' main store'],
+        );
 
-        $store = Store::create([
-            'company_id' => $company->id,
-            'warehouse_id' => $warehouse->id,
-            'name' => 'Spare parts store',
-            'code' => $factory->code.'-ST',
-        ]);
+        $store = Store::firstOrCreate(
+            ['company_id' => $company->id, 'code' => $factory->code.'-ST'],
+            ['warehouse_id' => $warehouse->id, 'name' => 'Spare parts store'],
+        );
 
         $bins = [];
 
         foreach (['A1', 'A2', 'B1'] as $code) {
-            $bins[$code] = Bin::create([
-                'company_id' => $company->id,
-                'store_id' => $store->id,
-                'name' => 'Rack '.$code,
-                'code' => $factory->code.'-'.$code,
-            ]);
+            $bins[$code] = Bin::firstOrCreate(
+                ['company_id' => $company->id, 'code' => $factory->code.'-SP-'.$code],
+                ['store_id' => $store->id, 'name' => 'Rack '.$code],
+            );
         }
 
         $categories = SparePartCategory::whereNull('company_id')->get()->keyBy('code');
