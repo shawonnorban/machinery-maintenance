@@ -48,6 +48,111 @@ class SettingDefinitionSeeder extends Seeder
                 'name' => 'Allow negative stock',
             ],
             [
+                'key' => 'inspection.four_point_acceptance',
+                'value_type' => 'INT',
+                'default' => 28,
+                'levels' => ['COMPANY', 'FACTORY'],
+                'name' => 'Four-point acceptance limit',
+                'description' => 'Points per 100 square yards a lot may carry and still be '
+                    .'accepted. A commercial term, not a physical one: buyers set it, and '
+                    .'each inspection copies the figure in force on the day (Inventory spec §4.3).',
+            ],
+            [
+                'key' => 'inspection.sampling_first_percent',
+                'value_type' => 'INT',
+                'default' => 10,
+                'levels' => ['COMPANY', 'FACTORY'],
+                'name' => 'First-pass inspection sample',
+                'description' => 'How much of a delivered lot the first pass covers.',
+            ],
+            [
+                'key' => 'inspection.sampling_second_percent',
+                'value_type' => 'INT',
+                'default' => 15,
+                'levels' => ['COMPANY', 'FACTORY'],
+                'name' => 'Second-pass inspection sample',
+                'description' => 'The wider sample opened when the first pass fails. Failing '
+                    .'again means the whole lot is opened, or it goes back to the supplier.',
+            ],
+            [
+                'key' => 'procurement.allow_over_receipt',
+                'value_type' => 'BOOL',
+                'default' => false,
+                'levels' => ['COMPANY', 'FACTORY'],
+                'name' => 'Allow receiving more than was ordered',
+                'description' => 'Off by default: a delivery larger than the purchase order is '
+                    .'refused at the gate until the order is revised (Procurement spec §9).',
+            ],
+            [
+                'key' => 'inventory.lot_expiry_notice_days',
+                'value_type' => 'INT',
+                'default' => 30,
+                'levels' => ['COMPANY', 'FACTORY'],
+                'name' => 'Days of notice before a lot expires',
+                'description' => 'A chemical or dye lot still in stock and expiring within this many '
+                    .'days is reported to the store team (Inventory spec §12). Zero turns the sweep off.',
+            ],
+            [
+                'key' => 'inventory.count_stale_days',
+                'value_type' => 'INT',
+                'default' => 3,
+                'levels' => ['COMPANY', 'FACTORY'],
+                'name' => 'Days before an open stock count is chased',
+                'description' => 'A count sheet left open this long is reported to the store team '
+                    .'(Inventory spec §12). The system quantities on it were frozen when it was '
+                    .'opened, so the longer it sits the less the sheet describes the shelf. '
+                    .'Zero turns the sweep off.',
+            ],
+            [
+                'key' => 'procurement.shipment_eta_notice_days',
+                'value_type' => 'INT',
+                'default' => 7,
+                'levels' => ['COMPANY', 'FACTORY'],
+                'name' => 'Days of notice before a shipment lands',
+                'description' => 'A consignment due within this many days is reported to the store '
+                    .'team, and one past its ETA is reported every day until it arrives '
+                    .'(Procurement spec §10). Zero turns the sweep off.',
+            ],
+            [
+                'key' => 'procurement.lc_expiry_notice_days',
+                'value_type' => 'INT',
+                'default' => 15,
+                'levels' => ['COMPANY', 'FACTORY'],
+                'name' => 'Days of notice before a letter of credit expires',
+                'description' => 'An open letter of credit expiring within this many days is '
+                    .'reported, because amending one costs a bank charge while letting it '
+                    .'lapse costs the whole opening (Procurement spec §10).',
+            ],
+            [
+                'key' => 'production.bom_variance_tolerance_percent',
+                'value_type' => 'INT',
+                'default' => 5,
+                'levels' => ['COMPANY', 'FACTORY'],
+                'name' => 'BOM variance tolerance (%)',
+                'description' => 'How far a cutting programme may go over its bill of materials before '
+                    .'the issue needs an approval. The stock does not move until it has one '
+                    .'(Inventory spec §9). The spec leaves the number to each factory; 5% is a '
+                    .'starting point, not an agreed figure.',
+            ],
+            [
+                'key' => 'requisition.returnable_overdue_days',
+                'value_type' => 'INT',
+                'default' => 7,
+                'levels' => ['COMPANY', 'FACTORY'],
+                'name' => 'Days before a borrowed item is chased',
+                'description' => 'A returnable item issued to the floor and not back within this '
+                    .'many days is reported to the store team (Floor/Store Requisition spec §7).',
+            ],
+            [
+                'key' => 'requisition.earmark_reminder_days',
+                'value_type' => 'INT',
+                'default' => 14,
+                'levels' => ['COMPANY', 'FACTORY'],
+                'name' => 'Days before a waiting claim is chased',
+                'description' => 'A shortage claim still waiting on stock after this many days is '
+                    .'reported, so a purchase nobody chased does not quietly hold the requisition open.',
+            ],
+            [
                 'key' => 'inventory.costing_method',
                 'value_type' => 'ENUM',
                 'default' => 'WEIGHTED_AVERAGE',

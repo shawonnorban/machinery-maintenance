@@ -45,16 +45,18 @@ class DeleteMasterDataRow
     {
         $total = 0;
 
-        foreach ($type->usedBy() as $model => $column) {
-            // Without the tenant scope, because the question is whether
-            // anything anywhere references this row — a company row can only be
-            // referenced by its own company's records, and a platform row by
-            // anyone's. Counting only the current tenant's would let one
-            // company delete a row another is using.
-            $total += $model::query()
-                ->withoutGlobalScope(TenantScope::class)
-                ->where($column, $row->getKey())
-                ->count();
+        foreach ($type->usedBy() as $model => $columns) {
+            foreach ((array) $columns as $column) {
+                // Without the tenant scope, because the question is whether
+                // anything anywhere references this row — a company row can only be
+                // referenced by its own company's records, and a platform row by
+                // anyone's. Counting only the current tenant's would let one
+                // company delete a row another is using.
+                $total += $model::query()
+                    ->withoutGlobalScope(TenantScope::class)
+                    ->where($column, $row->getKey())
+                    ->count();
+            }
         }
 
         return $total;

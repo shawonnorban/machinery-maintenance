@@ -35,6 +35,42 @@ class NumberSequenceGenerator
         'WARRANTY_CLAIM' => ['format' => 'WC-{YYYY}-{SEQ}', 'reset' => 'YEARLY', 'padding' => 5],
         'SERVICE_CONTRACT' => ['format' => 'AMC-{YYYY}-{SEQ}', 'reset' => 'YEARLY', 'padding' => 4],
         'GOODS_RECEIPT' => ['format' => 'GRN-{FACTORY}-{YYYY}{MM}-{SEQ}', 'reset' => 'MONTHLY', 'padding' => 5],
+        // Procurement (Inventory spec: Floor/Store Requisition §8, Shared Systems §4).
+        'PURCHASE_REQUISITION' => ['format' => 'PR-{FACTORY}-{YYYY}-{SEQ}', 'reset' => 'YEARLY', 'padding' => 4],
+        'FLOOR_REQUISITION' => ['format' => 'FR-{FACTORY}-{YYYY}-{SEQ}', 'reset' => 'YEARLY', 'padding' => 4],
+        'PURCHASE_ORDER' => ['format' => 'PO-{FACTORY}-{YYYY}-{SEQ}', 'reset' => 'YEARLY', 'padding' => 4],
+        'FABRIC_BOOKING' => ['format' => 'FB-{FACTORY}-{YYYY}-{SEQ}', 'reset' => 'YEARLY', 'padding' => 4],
+        // Production planning (Master Data spec §6). An order carries the
+        // buyer's own number, so only the cutting programme needs one of ours.
+        'CUTTING_PROGRAM' => ['format' => 'CP-{FACTORY}-{YYYY}-{SEQ}', 'reset' => 'YEARLY', 'padding' => 4],
+        // Fabric out for dyeing/printing/embroidery (Inventory spec §8).
+        'FABRIC_INSPECTION' => ['format' => 'FI-{FACTORY}-{YYYY}-{SEQ}', 'reset' => 'YEARLY', 'padding' => 4],
+        'SUBCONTRACT_CHALLAN' => ['format' => 'SC-{FACTORY}-{YYYY}-{SEQ}', 'reset' => 'YEARLY', 'padding' => 4],
+        // Landed cost voucher (Procurement spec §11). 'LCV', not 'LC' —
+        // an LC on a garment document means a letter of credit.
+        'LANDED_COST' => ['format' => 'LCV-{FACTORY}-{YYYY}-{SEQ}', 'reset' => 'YEARLY', 'padding' => 4],
+        // Goods back to the supplier, and the note that debits them
+        // (Procurement spec §12). Two series: the return is ours, the
+        // debit note is what their accounts department files.
+        'PURCHASE_RETURN' => ['format' => 'PRT-{FACTORY}-{YYYY}-{SEQ}', 'reset' => 'YEARLY', 'padding' => 4],
+        'DEBIT_NOTE' => ['format' => 'DN-{FACTORY}-{YYYY}-{SEQ}', 'reset' => 'YEARLY', 'padding' => 4],
+        // Money claimed from a supplier, and money paid to one up front
+        // (Procurement spec §12, §13).
+        'SUPPLIER_CLAIM' => ['format' => 'CLM-{FACTORY}-{YYYY}-{SEQ}', 'reset' => 'YEARLY', 'padding' => 4],
+        'SUPPLIER_ADVANCE' => ['format' => 'ADV-{FACTORY}-{YYYY}-{SEQ}', 'reset' => 'YEARLY', 'padding' => 4],
+        // Import consignments (Procurement spec §10). The PI number is
+        // the supplier's and the LC number is the bank's, so only the
+        // shipment we track ourselves needs a series of ours.
+        'SHIPMENT' => ['format' => 'SHP-{FACTORY}-{YYYY}-{SEQ}', 'reset' => 'YEARLY', 'padding' => 4],
+        // Physical inventory (Inventory spec §12). 'CNT', not 'SC' — that
+        // series is already the subcontract challan's.
+        'STOCK_COUNT' => ['format' => 'CNT-{FACTORY}-{YYYY}-{SEQ}', 'reset' => 'YEARLY', 'padding' => 4],
+        // A long-term price agreed with a supplier (Procurement §14).
+        'RATE_CONTRACT' => ['format' => 'RC-{FACTORY}-{YYYY}-{SEQ}', 'reset' => 'YEARLY', 'padding' => 4],
+        // Duty falling due on goods leaving the bond (Shared Systems
+        // §3.4). The licence and UD numbers come from customs, so only
+        // the assessment is a series of ours.
+        'DUTY_ASSESSMENT' => ['format' => 'DA-{FACTORY}-{YYYY}-{SEQ}', 'reset' => 'YEARLY', 'padding' => 4],
     ];
 
     public function __construct(private readonly TenantContext $context) {}

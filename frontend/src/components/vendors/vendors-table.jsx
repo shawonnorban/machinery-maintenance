@@ -89,7 +89,7 @@ function VendorsTable({ vendors, meta, page, search, status, archiveVendor }) {
             header: t("vendor"),
             render: (v) => (
               <div>
-                <Link href={`/vendors/${v.id}/edit`} className="font-medium text-brand hover:underline">
+                <Link href={`/vendors/${v.id}`} className="font-medium text-brand hover:underline">
                   {v.name}
                 </Link>
                 <div className="text-xs text-foreground-muted">{v.code}</div>
@@ -111,6 +111,7 @@ function VendorsTable({ vendors, meta, page, search, status, archiveVendor }) {
         rowKey={(v) => v.id}
         emptyTitle={t("no_vendors_found")}
         rowActions={(v) => [
+          { label: tc("view"), onSelect: () => router.push(`/vendors/${v.id}`) },
           { label: tc("edit"), onSelect: () => router.push(`/vendors/${v.id}/edit`) },
           { label: t("archive"), destructive: true, onSelect: () => setArchiving(v) },
         ]}

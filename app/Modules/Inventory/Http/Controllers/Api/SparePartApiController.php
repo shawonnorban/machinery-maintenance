@@ -16,6 +16,7 @@ use App\Modules\Inventory\Models\InventoryTransaction;
 use App\Modules\Inventory\Models\SparePart;
 use App\Modules\Inventory\Models\SparePartCategory;
 use App\Modules\Inventory\Models\SparePartReservation;
+use App\Modules\Inventory\Models\UnitOfMeasure;
 use App\Modules\Inventory\Services\InventoryLedger;
 use App\Modules\WorkOrder\Models\WorkOrder;
 use App\Shared\Http\Api\ApiController;
@@ -86,9 +87,9 @@ class SparePartApiController extends ApiController
             ->with(['sparePart:id,part_number,name,unit,minimum_stock,reorder_level', 'bin.store.warehouse'])
             ->whereHas('bin', fn ($q) => $q->where('is_in_transit', false))
             ->when(is_string($search = $request->query('search')) && $search !== '', function ($q) use ($search): void {
-                $term = '%'.$search.'%';
-                $q->whereHas('sparePart', fn ($p) => $p->where('part_number', 'like', $term)
-                    ->orWhere('name', 'like', $term));
+                $term = '%'.mb_strtolower($search).'%';
+                $q->whereHas('sparePart', fn ($p) => $p->whereRaw('LOWER(part_number) LIKE ?', [$term])
+                    ->orWhereRaw('LOWER(name) LIKE ?', [$term]));
             })
             ->when(is_string($binId = $request->query('bin_id')) && $binId !== '', fn ($q) => $q->where('bin_id', $binId))
             ->orderByDesc('quantity_on_hand');
@@ -168,6 +169,8 @@ class SparePartApiController extends ApiController
                 ->orderBy('name')->get(['id', 'name'])->all(),
             'manufacturers' => Manufacturer::availableTo($companyId)->where('active', true)
                 ->orderBy('name')->get(['id', 'name'])->all(),
+            'uoms' => UnitOfMeasure::availableTo($companyId)->where('active', true)
+                ->orderBy('code')->get(['id', 'code', 'name'])->all(),
             'asset_models' => AssetModel::availableTo($companyId)->where('active', true)
                 ->with('manufacturer:id,name')
                 ->orderBy('model')
@@ -236,10 +239,12 @@ class SparePartApiController extends ApiController
         $query = SparePart::query()->with('category:id,name');
 
         if (is_string($search = $request->query('search')) && $search !== '') {
-            $term = '%'.$search.'%';
-            $query->where(fn ($q) => $q->where('part_number', 'like', $term)
-                ->orWhere('name', 'like', $term)
-                ->orWhere('brand', 'like', $term));
+            // LOWER() on both sides: Postgres LIKE is case-sensitive, and a
+            // storekeeper typing "combed cotton" means "Combed Cotton".
+            $term = '%'.mb_strtolower($search).'%';
+            $query->where(fn ($q) => $q->whereRaw('LOWER(part_number) LIKE ?', [$term])
+                ->orWhereRaw('LOWER(name) LIKE ?', [$term])
+                ->orWhereRaw('LOWER(brand) LIKE ?', [$term]));
         }
 
         $query = $this->applyFilters($query, $request, self::FILTERS);
@@ -707,7 +712,9 @@ class SparePartApiController extends ApiController
             'category_id' => ['nullable', 'string', 'size:26'],
             'brand' => ['nullable', 'string', 'max:255'],
             'manufacturer_id' => ['nullable', 'string', 'size:26'],
-            'unit' => ['required', Rule::in(SparePart::UNITS)],
+            // The stock unit comes from the UOM master (Master Data §7), not a
+            // hardcoded enum: a garment store counts in cones, reels and reams.
+            'unit' => ['required', 'string', 'max:16', $this->knownUnitRule()],
             'minimum_stock' => ['nullable', 'numeric', 'min:0'],
             'reorder_level' => ['nullable', 'numeric', 'min:0'],
             'lead_time_days' => ['nullable', 'integer', 'min:0', 'max:3650'],
@@ -717,9 +724,24 @@ class SparePartApiController extends ApiController
             'notes' => ['nullable', 'string', 'max:2000'],
         ]);
 
+        $validated['unit'] = strtoupper($validated['unit']);
         $validated['is_critical_spare'] = $request->boolean('is_critical_spare');
         $validated['hazardous'] = $request->boolean('hazardous');
 
         return $validated;
+    }
+
+    private function knownUnitRule(): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail): void {
+            $known = UnitOfMeasure::availableTo($this->context->companyId())
+                ->where('active', true)
+                ->where('code', strtoupper((string) $value))
+                ->exists();
+
+            if (! $known) {
+                $fail(__('inventory.unknown_uom'));
+            }
+        };
     }
 }

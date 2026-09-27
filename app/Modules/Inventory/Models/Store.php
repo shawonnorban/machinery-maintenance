@@ -13,7 +13,10 @@ class Store extends BaseModel
 {
     use BelongsToTenant;
 
-    protected $fillable = ['company_id', 'warehouse_id', 'name', 'code', 'active'];
+    /** Bonded stock is what customs watches; a sub-store is a floor-side satellite of a main store. */
+    public const STORE_TYPES = ['GENERAL', 'BONDED', 'SUB_STORE'];
+
+    protected $fillable = ['company_id', 'warehouse_id', 'name', 'code', 'store_type', 'active'];
 
     protected function casts(): array
     {

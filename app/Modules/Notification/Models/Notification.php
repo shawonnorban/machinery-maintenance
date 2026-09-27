@@ -45,6 +45,31 @@ class Notification extends BaseModel
         'APPROVAL_REQUESTED',
         'APPROVAL_DECIDED',
         'LOW_STOCK',
+        'FLOOR_REQUISITION_SUBMITTED',
+        // The store's side of the requisition: what was issued, what fell
+        // short, and the arrival that lets a short line finally be filled.
+        'FLOOR_REQUISITION_ISSUED',
+        'FLOOR_REQUISITION_SHORTAGE',
+        'EARMARK_STOCK_ARRIVED',
+        // Chased by the daily sweep: stock lent out that has not come back,
+        // and a shortage claim nobody has managed to fill.
+        'RETURNABLE_OVERDUE',
+        'EARMARK_WAITING',
+        // A delivered lot that did not make the four-point bar
+        // (Inventory spec §4.3).
+        'FABRIC_INSPECTION_FAILED',
+        // A chemical or dye lot approaching — or past — its expiry, while
+        // there is still stock of it (Inventory spec §12).
+        'LOT_EXPIRING',
+        // Imports in the air (Procurement spec §10): what lands this week,
+        // what should already be here, and the letter of credit that is
+        // about to lapse with nothing shipped against it.
+        // A count sheet left open: its frozen figures describe the shelf
+        // a little less with every day that passes (Inventory spec §12).
+        'STOCK_COUNT_STALE',
+        'SHIPMENT_ARRIVING',
+        'SHIPMENT_DELAYED',
+        'LC_EXPIRING',
         'WARRANTY_EXPIRY',
         'AMC_EXPIRY',
         'WEBHOOK_DISABLED',

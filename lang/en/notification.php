@@ -139,6 +139,55 @@ return [
             'title' => 'Low stock: :part',
             'body' => ':on_hand left, reorder level is :reorder_level.',
         ],
+        'FLOOR_REQUISITION_SUBMITTED' => [
+            'title' => 'Floor requisition :number',
+            'body' => ':lines item(s) requested from :department.',
+        ],
+        'FLOOR_REQUISITION_ISSUED' => [
+            'title' => 'Issued against :number',
+            'body' => ':issued line(s) issued, :short still short.',
+        ],
+        'FLOOR_REQUISITION_SHORTAGE' => [
+            'title' => 'Shortage on :number',
+            'body' => ':lines line(s) could not be issued. Purchase requisition :pr_no is waiting in draft.',
+        ],
+        'EARMARK_STOCK_ARRIVED' => [
+            'title' => 'Stock arrived: :item',
+            'body' => ':quantity received against a waiting requisition. Issue the pending quantity.',
+        ],
+        'RETURNABLE_OVERDUE' => [
+            'title' => 'Not returned: :item',
+            'body' => ':quantity issued on :number is :days days out and has not come back.',
+        ],
+        'EARMARK_WAITING' => [
+            'title' => 'Still waiting: :item',
+            'body' => ':quantity has been claimed for :number for :days days and no stock has arrived.',
+        ],
+        'FABRIC_INSPECTION_FAILED' => [
+            'title' => 'Inspection failed: :number',
+            'body' => 'The lot scored :percent points against a limit of :threshold. '
+                .'Open a wider inspection, or take it up with the supplier.',
+        ],
+        'LOT_EXPIRING' => [
+            'title' => 'Expiring: :item, lot :lot_no',
+            'body' => ':quantity still in stock; the lot expires :expiry_date (:days days).',
+        ],
+        'STOCK_COUNT_STALE' => [
+            'title' => 'Count :count_no open :days days',
+            'body' => ':store — :uncounted shelf/shelves still not counted. The system figures on this sheet were frozen when it was opened.',
+        ],
+        'SHIPMENT_ARRIVING' => [
+            'title' => 'Landing in :days days: :shipment_no',
+            'body' => ':po_no from :vendor is due :eta. Documents: :document_status.',
+        ],
+        'SHIPMENT_DELAYED' => [
+            'title' => ':days days past ETA: :shipment_no',
+            'body' => ':po_no from :vendor was due :eta and has not arrived.',
+        ],
+        'LC_EXPIRING' => [
+            'title' => 'LC :lc_no expires in :days days',
+            'body' => ':currency :amount against :po_no (:vendor) expires :expiry_date with nothing shipped. Amending costs a bank charge; letting it lapse costs the opening.',
+        ],
         'WARRANTY_EXPIRY' => [
             'title' => 'Warranty ending: :asset',
             'body' => 'Cover from :vendor ends on :end_date, in :days days.',

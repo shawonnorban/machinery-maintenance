@@ -48,18 +48,28 @@ abstract class MasterDataType
     }
 
     /**
-     * Tables that point at this one, as class-string => foreign key.
+     * Tables that point at this one, as class-string => foreign key (or a
+     * list of them, when one table points here from several columns).
      *
      * Used to decide whether a row may be deleted. A category with four
      * hundred assets under it is not a mistake somebody is undoing; it is the
      * shape of their data.
      *
-     * @return array<class-string<Model>, string>
+     * @return array<class-string<Model>, string|list<string>>
      */
     public function usedBy(): array
     {
         return [];
     }
+
+    /**
+     * Cross-field checks a per-field rule cannot express — a row that names
+     * itself as its own parent, a hierarchy nested deeper than the screen can
+     * show. Runs after the field rules pass; throw a ValidationException.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function validateRow(array $data, ?Model $existing): void {}
 
     public function title(): string
     {

@@ -231,6 +231,154 @@ class MasterDataApiTest extends TestCase
             ->assertNotFound();
     }
 
+    /** The first NUMBER-typed fields in the registry: a decimal survives the round trip as a decimal. */
+    public function test_an_hs_code_keeps_its_decimal_rates(): void
+    {
+        $token = $this->tokenFor($this->manager);
+
+        $created = $this->withToken($token)
+            ->postJson('/api/v1/master-data/hs-codes', [
+                'code' => '5208.11.00',
+                'description' => 'Unbleached plain weave cotton',
+                'duty_rate' => '25.5',
+                'vat_rate' => '15',
+                'active' => '1',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.duty_rate', '25.50')
+            ->assertJsonPath('data.vat_rate', '15.00');
+
+        $this->withToken($token)
+            ->postJson('/api/v1/master-data/hs-codes', [
+                'code' => 'BAD-RATE', 'description' => 'x', 'duty_rate' => '-1', 'vat_rate' => '0', 'active' => '1',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('duty_rate');
+
+        $this->withToken($token)
+            ->getJson('/api/v1/master-data/hs-codes')
+            ->assertOk()
+            ->assertJsonPath('meta.schema.fields.2.type', 'NUMBER')
+            ->assertJsonFragment(['id' => $created->json('data.id')]);
+    }
+
+    /** The roll inspection screen's own catalogue — Knit and Woven stay two separate lists. */
+    public function test_a_fabric_defect_is_scoped_to_its_family(): void
+    {
+        $token = $this->tokenFor($this->manager);
+
+        $created = $this->withToken($token)
+            ->postJson('/api/v1/master-data/fabric-defects', [
+                'fabric_family' => 'KNIT', 'code' => 'PILLING', 'name' => 'Pilling', 'active' => '1',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.fabric_family', 'KNIT');
+
+        $this->withToken($token)
+            ->postJson('/api/v1/master-data/fabric-defects', [
+                'fabric_family' => 'STRETCH', 'code' => 'X', 'name' => 'x', 'active' => '1',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('fabric_family');
+
+        $this->withToken($token)
+            ->getJson('/api/v1/master-data/fabric-defects')
+            ->assertOk()
+            ->assertJsonFragment(['id' => $created->json('data.id')])
+            // Seeded platform defaults (Inventory spec §4.4) are present alongside it.
+            ->assertJsonFragment(['code' => 'BARRE', 'fabric_family' => 'KNIT'])
+            ->assertJsonFragment(['code' => 'SLUB', 'fabric_family' => 'WOVEN']);
+    }
+
+    /** A chart of accounts is a tree; the one thing it must never be is a loop. */
+    public function test_a_gl_account_cannot_be_its_own_ancestor(): void
+    {
+        $token = $this->tokenFor($this->manager);
+
+        $assets = $this->withToken($token)
+            ->postJson('/api/v1/master-data/gl-accounts', [
+                'code' => '1000', 'name' => 'Current assets', 'account_category' => 'ASSET', 'active' => '1',
+            ])
+            ->assertCreated()
+            ->json('data.id');
+
+        $stock = $this->withToken($token)
+            ->postJson('/api/v1/master-data/gl-accounts', [
+                'code' => '1100', 'name' => 'Stock', 'account_category' => 'ASSET',
+                'parent_account_id' => $assets, 'active' => '1',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.parent_account_id', $assets)
+            ->json('data.id');
+
+        $this->withToken($token)
+            ->patchJson("/api/v1/master-data/gl-accounts/{$stock}", [
+                'code' => '1100', 'name' => 'Stock', 'account_category' => 'ASSET',
+                'parent_account_id' => $stock, 'active' => '1',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('parent_account_id');
+
+        // Re-parenting the root under its own child would close the loop.
+        $this->withToken($token)
+            ->patchJson("/api/v1/master-data/gl-accounts/{$assets}", [
+                'code' => '1000', 'name' => 'Current assets', 'account_category' => 'ASSET',
+                'parent_account_id' => $stock, 'active' => '1',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('parent_account_id');
+
+        // In use as a parent, so it cannot be removed.
+        $this->withToken($token)
+            ->deleteJson("/api/v1/master-data/gl-accounts/{$assets}")
+            ->assertStatus(409);
+    }
+
+    public function test_item_categories_nest_three_levels_and_no_deeper(): void
+    {
+        $token = $this->tokenFor($this->manager);
+        $ids = [];
+        $parent = null;
+
+        foreach (['FAB', 'FAB-KNIT', 'FAB-KNIT-JERSEY'] as $code) {
+            $parent = $ids[$code] = $this->withToken($token)
+                ->postJson('/api/v1/master-data/item-categories', [
+                    'name' => $code, 'code' => $code, 'parent_id' => $parent, 'active' => '1',
+                ])
+                ->assertCreated()
+                ->json('data.id');
+        }
+
+        $this->withToken($token)
+            ->postJson('/api/v1/master-data/item-categories', [
+                'name' => 'Too deep', 'code' => 'FAB-KNIT-JERSEY-X', 'parent_id' => $ids['FAB-KNIT-JERSEY'], 'active' => '1',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('parent_id');
+    }
+
+    public function test_a_unit_conversion_needs_two_different_units(): void
+    {
+        $token = $this->tokenFor($this->manager);
+
+        $units = $this->withToken($token)->getJson('/api/v1/master-data/uoms?per_page=50')->assertOk()->json('data');
+        $byCode = collect($units)->keyBy('code');
+
+        $this->withToken($token)
+            ->postJson('/api/v1/master-data/uom-conversions', [
+                'from_uom_id' => $byCode['YDS']['id'], 'to_uom_id' => $byCode['MTR']['id'], 'factor' => '0.9144',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.factor', '0.914400');
+
+        $this->withToken($token)
+            ->postJson('/api/v1/master-data/uom-conversions', [
+                'from_uom_id' => $byCode['KG']['id'], 'to_uom_id' => $byCode['KG']['id'], 'factor' => '1',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('to_uom_id');
+    }
+
     private function tokenFor(User $user): string
     {
         ['plain' => $plain] = app(IssueApiToken::class)->forUser($user, $this->currentCompanyId($user), 'Test token');

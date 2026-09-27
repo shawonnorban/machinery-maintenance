@@ -12,15 +12,13 @@ import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
 import { useT } from "@/lib/i18n";
 
-const UNIT_OPTIONS = ["PCS", "SET", "MTR", "LTR", "KG", "BOX", "ROLL", "PAIR"].map((u) => ({ value: u, label: u }));
-
 /**
  * Mirrors `inventory::parts._form.blade.php` — one form for creating and
  * editing, so a field cannot be added to one and forgotten in the other.
  * No opening quantity here on purpose: stock enters through the ledger, so
  * every unit has a movement behind it.
  */
-function SparePartForm({ part = null, categories, manufacturers, action }) {
+function SparePartForm({ part = null, categories, manufacturers, uoms = [], action }) {
   const t = useT("inventory");
   const tc = useT("common");
   const isEdit = part !== null;
@@ -40,6 +38,12 @@ function SparePartForm({ part = null, categories, manufacturers, action }) {
   const [shelfLifeDays, setShelfLifeDays] = useState(part?.shelf_life_days ?? "");
   const [isCriticalSpare, setIsCriticalSpare] = useState(part?.is_critical_spare ?? false);
   const [hazardous, setHazardous] = useState(part?.hazardous ?? false);
+
+  // The stock unit picker reads the UOM master; an edited part whose unit is
+  // no longer active still shows its own so the form does not silently
+  // change it on save.
+  const unitOptions = uoms.map((u) => ({ value: u.code, label: `${u.code} — ${u.name}` }));
+  if (unit && !unitOptions.some((o) => o.value === unit)) unitOptions.unshift({ value: unit, label: unit });
 
   function handleSubmit(event) {
     event.preventDefault();
@@ -79,7 +83,7 @@ function SparePartForm({ part = null, categories, manufacturers, action }) {
                 {(fieldProps) => <Input {...fieldProps} value={partNumber} onChange={(e) => setPartNumber(e.target.value)} maxLength={64} required />}
               </FormField>
               <FormField label={t("unit")} required>
-                {(fieldProps) => <Select {...fieldProps} value={unit} onValueChange={setUnit} options={UNIT_OPTIONS} />}
+                {(fieldProps) => <Select {...fieldProps} value={unit} onValueChange={setUnit} options={unitOptions} />}
               </FormField>
             </div>
 

@@ -3,11 +3,16 @@
 declare(strict_types=1);
 
 use App\Modules\Analytics\Console\SnapshotKpis;
+use App\Modules\ItemMaster\Console\AlertExpiringLots;
+use App\Modules\ItemMaster\Console\ChaseOpenStockCounts;
 use App\Modules\Billing\Console\AdvanceSubscriptions;
 use App\Modules\Maintenance\Console\GenerateMaintenanceSchedules;
 use App\Modules\Notification\Console\EscalateNotifications;
 use App\Modules\Platform\Console\CheckTicketSla;
+use App\Modules\Procurement\Console\ScoreSuppliers;
+use App\Modules\Procurement\Console\TrackImportShipments;
 use App\Modules\Reporting\Console\PruneReportFiles;
+use App\Modules\Requisition\Console\RemindOutstandingRequisitions;
 use App\Modules\Vendor\Console\AlertExpiringCoverage;
 use App\Modules\Webhook\Console\PruneWebhookPayloads;
 use App\Modules\Webhook\Console\RetryWebhookDeliveries;
@@ -77,6 +82,57 @@ Schedule::command(PruneReportFiles::class)
  */
 Schedule::command(AlertExpiringCoverage::class)
     ->dailyAt('06:30')
+    ->withoutOverlapping()
+    ->runInBackground();
+
+/*
+ * Chemical and dye lots going off (Inventory spec §12). Daily, alongside the
+ * other store sweeps: an expiry is measured in weeks, so an hourly check
+ * would only repeat itself.
+ */
+Schedule::command(AlertExpiringLots::class)
+    ->dailyAt('06:40')
+    ->withoutOverlapping()
+    ->runInBackground();
+
+/*
+ * Count sheets left open (Inventory spec §12). Daily, with the other store
+ * sweeps: a sheet's frozen figures describe the shelf a little less with
+ * every day that passes.
+ */
+Schedule::command(ChaseOpenStockCounts::class)
+    ->dailyAt('06:35')
+    ->withoutOverlapping()
+    ->runInBackground();
+
+/*
+ * Borrowed stock that has not come back, shortage claims nobody chased, and
+ * holds past their date (Floor/Store Requisition spec §7). Daily and early,
+ * so the store team starts the shift knowing what is outstanding.
+ */
+Schedule::command(RemindOutstandingRequisitions::class)
+    ->dailyAt('06:45')
+    ->withoutOverlapping()
+    ->runInBackground();
+
+/*
+ * Supplier scorecards (Procurement spec §15). Weekly rather than daily: the
+ * window is three months, so a fresh run on Monday says almost exactly what
+ * Sunday's did, and a rating that twitches every morning is one nobody
+ * trusts enough to quote at a supplier.
+ */
+Schedule::command(ScoreSuppliers::class)
+    ->weeklyOn(1, '02:30')
+    ->withoutOverlapping()
+    ->runInBackground();
+
+/*
+ * Imports in the air and letters of credit about to lapse (Procurement spec
+ * §10). Daily, with the other store sweeps: an ETA moves in days and a bank
+ * deadline in weeks, so anything finer would only repeat itself.
+ */
+Schedule::command(TrackImportShipments::class)
+    ->dailyAt('06:50')
     ->withoutOverlapping()
     ->runInBackground();
 

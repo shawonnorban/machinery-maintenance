@@ -155,8 +155,57 @@ return [
         ],
 
         'LOW_STOCK' => [
-            'title' => 'স্পেয়ার পার্টের স্টক কম: :part',
+            'title' => 'স্টক কম: :part',
             'body' => ':on_hand টি স্টকে আছে; রিঅর্ডার লেভেল :reorder_level।',
+        ],
+        'FLOOR_REQUISITION_SUBMITTED' => [
+            'title' => 'ফ্লোর রিকুইজিশন :number',
+            'body' => ':department থেকে :lines টি আইটেম চাওয়া হয়েছে।',
+        ],
+        'FLOOR_REQUISITION_ISSUED' => [
+            'title' => ':number-এর বিপরীতে ইস্যু',
+            'body' => ':issued টি লাইন ইস্যু হয়েছে, :short টি এখনো ঘাটতিতে।',
+        ],
+        'FLOOR_REQUISITION_SHORTAGE' => [
+            'title' => ':number-এ ঘাটতি',
+            'body' => ':lines টি লাইন ইস্যু করা যায়নি। পারচেজ রিকুইজিশন :pr_no ড্রাফটে অপেক্ষা করছে।',
+        ],
+        'EARMARK_STOCK_ARRIVED' => [
+            'title' => 'স্টক এসেছে: :item',
+            'body' => 'অপেক্ষমাণ রিকুইজিশনের বিপরীতে :quantity গ্রহণ করা হয়েছে। বাকি পরিমাণ ইস্যু করুন।',
+        ],
+        'RETURNABLE_OVERDUE' => [
+            'title' => 'ফেরত আসেনি: :item',
+            'body' => ':number-এ ইস্যু করা :quantity গত :days দিন ধরে ফেরত আসেনি।',
+        ],
+        'EARMARK_WAITING' => [
+            'title' => 'এখনো অপেক্ষায়: :item',
+            'body' => ':number-এর জন্য :quantity গত :days দিন ধরে দাবি করা আছে, কোনো স্টক আসেনি।',
+        ],
+        'FABRIC_INSPECTION_FAILED' => [
+            'title' => 'ইন্সপেকশন ফেল: :number',
+            'body' => 'লটে :percent পয়েন্ট উঠেছে, সীমা :threshold। '
+                .'বড় ইন্সপেকশন খুলুন, নয়তো সাপ্লায়ারের সাথে কথা বলুন।',
+        ],
+        'LOT_EXPIRING' => [
+            'title' => 'মেয়াদ শেষ হচ্ছে: :item, লট :lot_no',
+            'body' => 'স্টকে আছে :quantity; লটের মেয়াদ :expiry_date (:days দিন)।',
+        ],
+        'STOCK_COUNT_STALE' => [
+            'title' => 'কাউন্ট :count_no :days দিন ধরে খোলা',
+            'body' => ':store — :uncounted টি তাক এখনো গোনা হয়নি। এই শিটের সিস্টেম সংখ্যাগুলো শুরুর দিনেই জমে গিয়েছিল।',
+        ],
+        'SHIPMENT_ARRIVING' => [
+            'title' => ':days দিনে পৌঁছাবে: :shipment_no',
+            'body' => ':vendor-এর :po_no আসার কথা :eta তারিখে। কাগজপত্র: :document_status।',
+        ],
+        'SHIPMENT_DELAYED' => [
+            'title' => 'ইটিএ-র :days দিন পার: :shipment_no',
+            'body' => ':vendor-এর :po_no :eta তারিখে আসার কথা ছিল, এখনো আসেনি।',
+        ],
+        'LC_EXPIRING' => [
+            'title' => 'এলসি :lc_no-এর মেয়াদ :days দিনে শেষ',
+            'body' => ':po_no (:vendor)-এর বিপরীতে :currency :amount-এর মেয়াদ :expiry_date-এ শেষ, অথচ কোনো শিপমেন্ট হয়নি। অ্যামেন্ডমেন্টে ব্যাংক চার্জ লাগে, কিন্তু মেয়াদ ফুরালে পুরো ওপেনিংই যায়।',
         ],
         'WARRANTY_EXPIRY' => [
             'title' => 'ওয়ারেন্টি শেষ হচ্ছে: :asset',

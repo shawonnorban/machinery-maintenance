@@ -89,6 +89,50 @@ const TONE_BY_STATUS = {
   PAST_DUE: "warning",
   READ_ONLY: "danger",
   ARCHIVED: "neutral",
+  // Procurement documents (Procurement spec §5, §7, §9): a requisition on
+  // its way onto orders, an order on its way into the store, a receipt
+  // waiting on inspection.
+  PARTIALLY_CONVERTED: "brand",
+  FULLY_CONVERTED: "success",
+  PARTIALLY_RECEIVED: "brand",
+  UNDER_INSPECTION: "warning",
+  NOT_REQUIRED: "neutral",
+  // Floor requisition fulfilment (Floor/Store Requisition spec §9) and its
+  // line statuses: a line the store could not fill, and one lent out on a
+  // returnable item and still owed back.
+  UNDER_REVIEW: "warning",
+  PARTIALLY_FULFILLED: "brand",
+  FULLY_FULFILLED: "success",
+  PARTIALLY_ISSUED: "brand",
+  SHORT: "danger",
+  BORROWED: "warning",
+  RETURNED: "success",
+  // Import documents (Procurement spec §10). A shipment's own ladder is
+  // "not here yet" until it lands, so PLANNED/SHIPPED carry no colour that
+  // would read as done; ARRIVED is only half the job while the papers are
+  // still at the bank, and CLEARED is the end of it.
+  PLANNED: "neutral",
+  SHIPPED: "brand",
+  ARRIVED: "info",
+  CLEARED: "success",
+  // A letter of credit the bank has opened, and the invoice version it was
+  // opened against once a later one replaces it.
+  OPENED: "brand",
+  CONFIRMED: "success",
+  SUPERSEDED: "neutral",
+  // Landed cost, returns, claims and advances (spec §11–§13).
+  POSTED: "success",
+  DISPATCHED: "brand",
+  RAISED: "warning",
+  ACCEPTED: "brand",
+  PARTIALLY_SETTLED: "brand",
+  OPEN: "warning",
+  ADJUSTED: "success",
+  REFUNDED: "neutral",
+  WITHDRAWN: "neutral",
+  // Item reservations (Inventory spec §7): a claim on stock that has not
+  // arrived yet holds nothing and is only a promise.
+  PENDING_ARRIVAL: "info",
 };
 
 /** @param {{ status: string, label?: string, className?: string }} props */

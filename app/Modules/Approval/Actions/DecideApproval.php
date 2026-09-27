@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Modules\Approval\Actions;
 
+use App\Modules\Approval\Contracts\Approvable;
 use App\Modules\Approval\Models\ApprovalAction;
 use App\Modules\Approval\Models\ApprovalRequest;
 use App\Modules\Approval\Models\ApprovalRule;
+use App\Modules\Approval\Support\ApprovalEntities;
 use App\Modules\Identity\Models\User;
 use App\Modules\Identity\Models\UserRole;
-use App\Modules\WorkOrder\Models\WorkOrder;
+use App\Modules\Notification\Services\MaintenanceNotifier;
 use App\Shared\Scopes\TenantScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -33,6 +35,8 @@ use Illuminate\Validation\ValidationException;
  */
 class DecideApproval
 {
+    public function __construct(private readonly MaintenanceNotifier $notifier) {}
+
     public function approve(ApprovalRequest $request, User $approver, ?string $comment = null): ApprovalRequest
     {
         $this->assertActionable($request, $approver);
@@ -116,7 +120,10 @@ class DecideApproval
                 'completed_at' => CarbonImmutable::now(),
             ])->save();
 
-            $this->applyToEntity($request->fresh(), 'NOT_REQUIRED');
+            // The engine's status resets, but the document is told it was
+            // cancelled, not that nothing was required: a requisition must
+            // not move itself to APPROVED because its request was withdrawn.
+            $this->applyToEntity($request->fresh(), 'NOT_REQUIRED', 'CANCELLED');
 
             return $request->fresh();
         });
@@ -255,18 +262,40 @@ class DecideApproval
         ]);
     }
 
-    private function applyToEntity(ApprovalRequest $request, string $status): void
+    /**
+     * Writes the verdict onto the document the request was raised for.
+     *
+     * Every routable model carries an `approval_status`; the ones that
+     * implement Approvable (requisitions, purchase orders) also move their own
+     * workflow status and are told so the requester hears about it. A work
+     * order reads its `approval_status` column instead, as it always has.
+     */
+    private function applyToEntity(ApprovalRequest $request, string $status, ?string $verdict = null): void
     {
-        if ($request->entity_type !== 'WORK_ORDER') {
+        $entity = ApprovalEntities::find($request->entity_type, $request->entity_id);
+
+        if ($entity === null) {
             return;
         }
 
-        $workOrder = WorkOrder::find($request->entity_id);
+        $entity->forceFill(['approval_status' => $status])->save();
 
-        if ($workOrder === null) {
+        if (! $entity instanceof Approvable) {
             return;
         }
 
-        $workOrder->forceFill(['approval_status' => $status])->save();
+        $verdict ??= $status;
+
+        $entity->onApprovalDecided($verdict);
+
+        if (in_array($verdict, ['APPROVED', 'REJECTED'], true)) {
+            $this->notifier->approvalDecided(
+                $entity->approvalSummary(),
+                $request->entity_type,
+                $entity->id,
+                $request->requested_by === null ? null : User::find($request->requested_by),
+                $verdict,
+            );
+        }
     }
 }

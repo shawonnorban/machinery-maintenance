@@ -7,18 +7,19 @@ import { updateVendor } from "./actions";
 
 export default async function EditVendorPage({ params }) {
   const { vendorId } = await params;
-  const [vendor, t] = await Promise.all([
+  const [vendor, options, t] = await Promise.all([
     apiFetch(`/vendors/${vendorId}`),
+    apiFetch("/vendors/form-options"),
     getT("vendor"),
   ]);
 
   return (
     <>
-      <PageHeader breadcrumb={[{ label: t("vendors"), href: "/vendors" }, { label: vendor.name }]} title={t("edit_vendor_title", { name: vendor.name })} />
+      <PageHeader breadcrumb={[{ label: t("vendors"), href: "/vendors" }, { label: vendor.name, href: `/vendors/${vendorId}` }, { label: t("edit_vendor") }]} title={t("edit_vendor_title", { name: vendor.name })} />
 
       <Card>
         <CardBody>
-          <VendorForm vendor={vendor} action={updateVendor.bind(null, vendorId)} />
+          <VendorForm vendor={vendor} options={options} action={updateVendor.bind(null, vendorId)} />
         </CardBody>
       </Card>
     </>

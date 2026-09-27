@@ -23,6 +23,11 @@ class SparePart extends BaseModel
 {
     use BelongsToTenant;
 
+    /**
+     * The original fixed list. The API and the Next.js form validate `unit`
+     * against the UOM master (`units_of_measure`) instead; this stays only
+     * for the decommissioned Blade form.
+     */
     public const UNITS = ['PCS', 'SET', 'MTR', 'LTR', 'KG', 'BOX', 'ROLL', 'PAIR'];
 
     protected $table = 'spare_parts';

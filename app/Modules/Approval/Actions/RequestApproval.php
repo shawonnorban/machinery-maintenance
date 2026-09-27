@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Modules\Approval\Actions;
 
+use App\Modules\Approval\Contracts\Approvable;
 use App\Modules\Approval\Models\ApprovalRequest;
 use App\Modules\Approval\Models\ApprovalRule;
 use App\Modules\Approval\Models\ApprovalWorkflow;
+use App\Modules\Approval\Support\ApprovalEntities;
 use App\Modules\Asset\Models\Asset;
 use App\Modules\Identity\Models\User;
 use App\Modules\Identity\Models\UserRole;
@@ -15,6 +17,7 @@ use App\Modules\WorkOrder\Models\WorkOrder;
 use App\Shared\Scopes\TenantScope;
 use App\Shared\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -45,8 +48,51 @@ class RequestApproval
      */
     public function forWorkOrder(WorkOrder $workOrder, ?string $userId = null): ?ApprovalRequest
     {
-        $existing = ApprovalRequest::where('entity_type', 'WORK_ORDER')
-            ->where('entity_id', $workOrder->id)
+        return $this->raise('WORK_ORDER', $workOrder, $this->contextFor($workOrder), $userId, [
+            'number' => $workOrder->work_order_number,
+            'title' => $workOrder->title,
+            'url' => config('tenancy.frontend_url').'/approvals',
+            'factory_id' => $workOrder->factory_id,
+        ]);
+    }
+
+    /**
+     * Raises approval for any document that knows how to describe itself
+     * (Procurement spec §5: requisitions and purchase orders).
+     *
+     * The document supplies the context and its own summary; the engine does
+     * the same thing with them it does for a work order. When no workflow or
+     * no matching step exists the document is told NOT_REQUIRED at once, so
+     * a company that has not configured a chain is not blocked by one.
+     */
+    public function forEntity(Model&Approvable $entity, ?string $userId = null): ?ApprovalRequest
+    {
+        $entityType = ApprovalEntities::typeOf($entity);
+
+        if ($entityType === null) {
+            throw new \LogicException(sprintf('%s is not registered in ApprovalEntities.', $entity::class));
+        }
+
+        $request = $this->raise($entityType, $entity, $entity->approvalContext(), $userId, $entity->approvalSummary());
+
+        if ($request === null) {
+            // Either no workflow at all or no step matched; both leave the
+            // document free to proceed.
+            $entity->forceFill(['approval_status' => 'NOT_REQUIRED'])->save();
+            $entity->onApprovalDecided('NOT_REQUIRED');
+        }
+
+        return $request;
+    }
+
+    /**
+     * @param  array<string, mixed>  $context
+     * @param  array{number: string, title: string, url: string, factory_id: ?string}  $summary
+     */
+    private function raise(string $entityType, Model $entity, array $context, ?string $userId, array $summary): ?ApprovalRequest
+    {
+        $existing = ApprovalRequest::where('entity_type', $entityType)
+            ->where('entity_id', $entity->id)
             ->where('status', 'PENDING')
             ->first();
 
@@ -54,13 +100,11 @@ class RequestApproval
             return $existing;
         }
 
-        $workflow = $this->workflowFor('WORK_ORDER');
+        $workflow = $this->workflowFor($entityType);
 
         if ($workflow === null) {
             return null;
         }
-
-        $context = $this->contextFor($workOrder);
 
         $applicable = $workflow->rules
             ->filter(fn ($rule) => $rule->appliesTo($context))
@@ -70,16 +114,16 @@ class RequestApproval
             // No step matched, so nothing needs signing. Recorded as
             // NOT_REQUIRED rather than approved: they are different facts, and
             // an audit should be able to tell them apart.
-            $workOrder->forceFill(['approval_status' => 'NOT_REQUIRED'])->save();
+            $entity->forceFill(['approval_status' => 'NOT_REQUIRED'])->save();
 
             return null;
         }
 
-        return DB::transaction(function () use ($workflow, $workOrder, $context, $applicable, $userId): ApprovalRequest {
+        return DB::transaction(function () use ($workflow, $entityType, $entity, $context, $applicable, $userId, $summary): ApprovalRequest {
             $request = ApprovalRequest::create([
                 'workflow_id' => $workflow->id,
-                'entity_type' => 'WORK_ORDER',
-                'entity_id' => $workOrder->id,
+                'entity_type' => $entityType,
+                'entity_id' => $entity->id,
                 'status' => 'PENDING',
                 'current_step' => 1,
                 'total_steps' => $applicable->count(),
@@ -89,7 +133,7 @@ class RequestApproval
                 'context_json' => $context,
             ]);
 
-            $workOrder->forceFill([
+            $entity->forceFill([
                 'approval_status' => 'PENDING',
                 'approval_request_id' => $request->id,
             ])->save();
@@ -98,9 +142,12 @@ class RequestApproval
             // nobody knows about is a job that stalls for a day and then gets
             // blamed on the workflow.
             $this->notifier->approvalRequested(
-                $workOrder,
-                $this->approversForFirstStep($applicable->first(), $workOrder->company_id),
+                $summary,
+                $entityType,
+                $entity->id,
+                $this->approversForFirstStep($applicable->first(), $entity->company_id),
                 $context['cost'],
+                $context['currency'] ?? 'BDT',
             );
 
             return $request;

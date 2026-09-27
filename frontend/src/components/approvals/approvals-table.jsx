@@ -38,6 +38,15 @@ function ApprovalsTable({ approvals, meta, page, status }) {
                   {[approval.work_order.asset_code, approval.work_order.title].filter(Boolean).join(" — ")}
                 </div>
               </div>
+            ) : approval.entity ? (
+              // A requisition or purchase order: the API's generic entity
+              // block names it and says where it lives.
+              <div>
+                <Link href={approval.entity.url} className="font-medium text-brand hover:underline">
+                  {approval.entity.number}
+                </Link>
+                <div className="text-xs text-foreground-muted">{approval.entity.title}</div>
+              </div>
             ) : (
               <span className="text-foreground-muted">{approval.entity_type}</span>
             ),

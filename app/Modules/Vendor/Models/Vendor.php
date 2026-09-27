@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace App\Modules\Vendor\Models;
 
+use App\Modules\Finance\Models\Bank;
+use App\Modules\Finance\Models\PaymentType;
 use App\Shared\Concerns\BelongsToTenant;
 use App\Shared\Models\BaseModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -31,12 +34,45 @@ class Vendor extends BaseModel
 
     public const STATUSES = ['ACTIVE', 'INACTIVE', 'BLACKLISTED'];
 
+    /**
+     * What the vendor supplies — a different axis from `vendor_type`, which
+     * says what kind of relationship it is (parts supplier, service, both).
+     */
+    public const SUPPLY_CATEGORIES = ['FABRIC', 'YARN', 'TRIMS', 'CHEMICAL', 'SPARE_PARTS', 'SERVICE'];
+
+    /** Vetted or not. Separate from `status`, which is whether the vendor is in use. */
+    public const APPROVAL_STATUSES = ['PENDING', 'APPROVED'];
+
     protected $table = 'vendors';
+
+    /** Mirrors the column default, so a freshly created row reads as un-vetted without a round trip. */
+    protected $attributes = ['approval_status' => 'PENDING'];
 
     protected $fillable = [
         'company_id', 'name', 'code', 'vendor_type', 'contact_name', 'phone',
-        'email', 'address', 'country_of_origin', 'tax_reference', 'status', 'notes', 'created_by',
+        'email', 'address', 'country_of_origin', 'tax_reference', 'bin', 'trade_license_no',
+        'bank_id', 'bank_branch', 'bank_account_no', 'bank_swift', 'supply_categories_json',
+        'status', 'approval_status', 'default_currency', 'default_payment_type_id', 'default_payment_terms',
+        'rating', 'notes', 'created_by',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'supply_categories_json' => 'array',
+            'rating' => 'decimal:2',
+        ];
+    }
+
+    public function bank(): BelongsTo
+    {
+        return $this->belongsTo(Bank::class);
+    }
+
+    public function defaultPaymentType(): BelongsTo
+    {
+        return $this->belongsTo(PaymentType::class, 'default_payment_type_id');
+    }
 
     public function warranties(): HasMany
     {

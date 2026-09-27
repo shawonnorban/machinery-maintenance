@@ -61,6 +61,8 @@ class RoleSeeder extends Seeder
             // a decision the factory wants a level above the technician.
             'breakdown.breakdown.repair',
             'inventory.part.view_any', 'inventory.stock.view',
+            // Anyone on the floor can ask the store for items.
+            'itemmaster.item.view_any', 'requisition.floor.create',
         ];
 
         // Reports a breakdown when they spot one; never repairs it themselves.
@@ -78,6 +80,7 @@ class RoleSeeder extends Seeder
             'breakdown.breakdown.verify',
             'work_order.work_order.view_any', 'work_order.work_order.view',
             'dashboard.maintenance.view',
+            'itemmaster.item.view_any', 'requisition.floor.create',
         ];
 
         $engineer = array_merge($technician, [
@@ -122,6 +125,11 @@ class RoleSeeder extends Seeder
             'dashboard.management.view',
             'vendor.vendor.view_any',
             'asset.financial.view',
+            'itemmaster.item.view_any',
+            // Sees what the store is asking to buy and what is on order;
+            // the approval itself goes through the approval engine above.
+            'procurement.requisition.view_any', 'procurement.order.view_any',
+            'procurement.receipt.view_any',
         ]);
 
         $storekeeper = [
@@ -132,6 +140,45 @@ class RoleSeeder extends Seeder
             'inventory.transfer.receive',
             'work_order.work_order.view_any', 'work_order.work_order.view',
             'dashboard.store.view',
+            'itemmaster.item.view_any',
+            // Receives at the gate and raises what the store needs; the
+            // order itself is the store manager's.
+            'procurement.requisition.view_any', 'procurement.requisition.create',
+            'procurement.order.view_any',
+            'procurement.receipt.view_any', 'procurement.receipt.create', 'procurement.receipt.complete',
+            // Issuing across the counter is the same tier as completing a
+            // goods receipt: the person who holds the stock.
+            'requisition.floor.view_any', 'requisition.floor.create', 'requisition.floor.issue',
+            // Receiving fabric and inspecting it are the same store-floor job.
+            // Cutting a roll down to issue part of it is the same hands.
+            'itemmaster.roll.view_any', 'itemmaster.roll.inspect', 'itemmaster.roll.split',
+            // Sending cloth to a dyer and checking it back in is the
+            // gate again, not a separate department.
+            'itemmaster.subcontract.view_any', 'itemmaster.subcontract.manage',
+            // Raises a return when goods fail at the gate; sending them
+            // out is the store manager's.
+            'procurement.return.view_any', 'procurement.return.create',
+            // Issuing against a hold is the storekeeper's job, so seeing and
+            // placing one has to be too.
+            'itemmaster.reservation.view_any', 'itemmaster.reservation.manage',
+            // Walks the aisles and writes down what is there; posting the
+            // adjustment it produces is the store manager's.
+            'itemmaster.count.view_any', 'itemmaster.count.create',
+            // Reads the production plan and issues against a cutting
+            // programme; the plan itself belongs to whoever runs production.
+            'production.order.view_any', 'production.issue.create',
+            // Needs to know what is landing and when to clear the floor
+            // for it; the papers themselves are the buying desk's.
+            'procurement.import.view_any',
+            // Reads the agreed price when raising a requisition; agreeing
+            // one is the buying desk's.
+            'procurement.contract.view_any',
+            // Sees how a mill has been performing; the scoring run itself
+            // moves a rating, so it is not the storekeeper's to trigger.
+            'procurement.scorecard.view_any',
+            // Needs to know which stock is bonded before issuing it;
+            // the licence itself is the compliance desk's.
+            'compliance.bond.view_any',
         ];
 
         $storeManager = array_merge($storekeeper, [
@@ -140,6 +187,42 @@ class RoleSeeder extends Seeder
             'inventory.transfer.create', 'inventory.transfer.approve',
             'inventory.transfer.dispatch',
             'vendor.vendor.view_any', 'vendor.vendor.create', 'vendor.vendor.update',
+            'itemmaster.item.manage',
+            'procurement.order.create',
+            // Booking fabric is buying-side work: it commits the factory to
+            // a mill and turns into a purchase requisition.
+            'procurement.booking.view_any', 'procurement.booking.manage',
+            // A count adjustment moves stock value with nothing arriving
+            // or leaving, so it sits with the same signature as landed cost.
+            'itemmaster.count.post',
+            // Landed cost changes what stock is worth, so posting it sits
+            // with the person who signs for the store's valuation.
+            'procurement.landed_cost.view_any', 'procurement.landed_cost.manage',
+            'procurement.landed_cost.post',
+            // Returning goods and debiting the supplier is buying-side
+            // work; the storekeeper raises it, this role sends it out.
+            'procurement.return.view_any', 'procurement.return.create',
+            'procurement.return.dispatch',
+            // Claims and advances are money, not stock — the same
+            // buying-side desk that raises the order settles them.
+            'procurement.claim.view_any', 'procurement.claim.manage',
+            'procurement.advance.view_any', 'procurement.advance.manage',
+            // The PI, the LC and the shipment behind an imported order
+            // are the same desk's paperwork as the order itself.
+            'procurement.import.view_any', 'procurement.import.manage',
+            // A rate contract commits the factory to a price for a year,
+            // so it sits with the desk that signs for the buying.
+            'procurement.contract.view_any', 'procurement.contract.manage',
+            'procurement.scorecard.view_any', 'procurement.scorecard.calculate',
+            // Bond paperwork and the duty that falls due when goods leave
+            // it: the same desk that signs for the importing.
+            'compliance.bond.view_any', 'compliance.bond.manage', 'compliance.duty.assess',
+            // Tallying a roll is the storekeeper's; accepting or sending
+            // back a delivery is a decision with money attached.
+            'itemmaster.inspection.approve',
+            // Reads what the store's movements posted to the books; wiring
+            // events to accounts is the company owner's.
+            'finance.gl.view_any',
             'cost.entry.view',
             'report.report.view', 'report.report.export',
             'import.job.create', 'export.job.create',
@@ -156,8 +239,17 @@ class RoleSeeder extends Seeder
             'inventory.adjustment.create',
             'settings.factory.manage', 'settings.calendar.manage',
             'masterdata.manage', 'custom_field.definition.manage',
+            'itemmaster.item.manage',
             'dashboard.store.view',
             'vendor.warranty.manage', 'vendor.contract.manage',
+            'procurement.requisition.create', 'procurement.order.create',
+            'procurement.receipt.create', 'procurement.receipt.complete',
+            'requisition.floor.view_any', 'requisition.floor.create', 'requisition.floor.issue',
+            // Production planning: the order book, its bills of materials and
+            // the cutting programmes the store issues against. Sits with the
+            // factory manager until a merchandising module owns it.
+            'production.order.view_any', 'production.order.manage', 'production.issue.create',
+            'procurement.booking.view_any', 'procurement.booking.manage',
         ]);
 
         $factoryAdmin = array_merge($factoryManager, [

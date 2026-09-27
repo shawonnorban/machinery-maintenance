@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Modules\Approval\Http\Controllers\Api;
 
 use App\Modules\Approval\Actions\DecideApproval;
+use App\Modules\Approval\Contracts\Approvable;
 use App\Modules\Approval\Models\ApprovalRequest;
+use App\Modules\Approval\Support\ApprovalEntities;
 use App\Modules\Identity\Models\User;
 use App\Modules\WorkOrder\Models\WorkOrder;
 use App\Shared\Http\Api\ApiController;
@@ -145,6 +147,9 @@ class ApprovalRequestApiController extends ApiController
                 'title' => $workOrder->title,
                 'asset_code' => $workOrder->asset?->asset_code,
             ],
+            // The same shape for every routable document, so the approvals
+            // screen can name a requisition without a branch per type.
+            'entity' => $this->entityBlock($approval, $workOrder),
             // The figure frozen when the request was raised, not today's
             // estimate — an estimate edited after approval would make "what
             // did they actually agree to" unanswerable (ERD Section 20).
@@ -157,6 +162,39 @@ class ApprovalRequestApiController extends ApiController
             'completed_at' => $approval->completed_at?->toIso8601String(),
             'expires_at' => $approval->expires_at?->toIso8601String(),
             'can_act' => $viewer !== null && $this->decisions->canAct($approval, $viewer),
+        ];
+    }
+
+    /**
+     * @return array{type: string, id: string, number: ?string, title: ?string, url: ?string}|null
+     */
+    private function entityBlock(ApprovalRequest $approval, ?WorkOrder $workOrder): ?array
+    {
+        if ($workOrder !== null) {
+            return [
+                'type' => 'WORK_ORDER',
+                'id' => $workOrder->id,
+                'number' => $workOrder->work_order_number,
+                'title' => $workOrder->title,
+                'url' => '/work-orders/'.$workOrder->id,
+            ];
+        }
+
+        $entity = ApprovalEntities::find($approval->entity_type, $approval->entity_id);
+
+        if (! $entity instanceof Approvable) {
+            return null;
+        }
+
+        $summary = $entity->approvalSummary();
+
+        return [
+            'type' => $approval->entity_type,
+            'id' => $entity->id,
+            'number' => $summary['number'],
+            'title' => $summary['title'],
+            // Relative: the frontend prefixes its own origin.
+            'url' => parse_url($summary['url'], PHP_URL_PATH) ?: $summary['url'],
         ];
     }
 

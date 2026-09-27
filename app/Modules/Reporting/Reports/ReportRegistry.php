@@ -12,10 +12,37 @@ use App\Modules\Reporting\Reports\Breakdown\BreakdownAnalysisReport;
 use App\Modules\Reporting\Reports\Breakdown\DowntimeReport;
 use App\Modules\Reporting\Reports\Breakdown\ReliabilityReport;
 use App\Modules\Reporting\Reports\Breakdown\RootCauseReport;
+use App\Modules\Reporting\Reports\Compliance\BondUtilisationReport;
+use App\Modules\Reporting\Reports\Compliance\DutyExemptionSummaryReport;
+use App\Modules\Reporting\Reports\Compliance\UtilisationReconciliationReport;
 use App\Modules\Reporting\Reports\Cost\LifecycleCostReport;
 use App\Modules\Reporting\Reports\Cost\MaintenanceCostReport;
 use App\Modules\Reporting\Reports\Inventory\InventoryValuationReport;
+use App\Modules\Reporting\Reports\Inventory\ItemStockAgeingReport;
+use App\Modules\Reporting\Reports\Inventory\ItemStockValuationReport;
+use App\Modules\Reporting\Reports\Inventory\LotExpiryReport;
 use App\Modules\Reporting\Reports\Inventory\PartsConsumptionReport;
+use App\Modules\Reporting\Reports\Inventory\ReservedVsAvailableReport;
+use App\Modules\Reporting\Reports\Inventory\RollInspectionRegisterReport;
+use App\Modules\Reporting\Reports\Inventory\RollLedgerReport;
+use App\Modules\Reporting\Reports\Inventory\RollLineageReport;
+use App\Modules\Reporting\Reports\Inventory\ShadeWiseStockReport;
+use App\Modules\Reporting\Reports\Inventory\SlowMovingItemReport;
+use App\Modules\Reporting\Reports\Procurement\AdvanceOutstandingReport;
+use App\Modules\Reporting\Reports\Procurement\ClaimRegisterReport;
+use App\Modules\Reporting\Reports\Procurement\FabricBookingStatusReport;
+use App\Modules\Reporting\Reports\Procurement\LandedCostSummaryReport;
+use App\Modules\Reporting\Reports\Procurement\LetterOfCreditOutstandingReport;
+use App\Modules\Reporting\Reports\Procurement\PendingOrdersReport;
+use App\Modules\Reporting\Reports\Procurement\PendingRequisitionsReport;
+use App\Modules\Reporting\Reports\Procurement\PurchaseReturnRegisterReport;
+use App\Modules\Reporting\Reports\Procurement\ShipmentEtaReport;
+use App\Modules\Reporting\Reports\Procurement\SupplierScorecardReport;
+use App\Modules\Reporting\Reports\Requisition\BorrowedItemReport;
+use App\Modules\Reporting\Reports\Requisition\FloorRequisitionRegisterReport;
+use App\Modules\Reporting\Reports\Requisition\PendingFloorRequisitionReport;
+use App\Modules\Reporting\Reports\Requisition\RequisitionConsumptionReport;
+use App\Modules\Reporting\Reports\Requisition\RequisitionTraceabilityReport;
 use App\Modules\Reporting\Reports\Maintenance\MaintenanceHistoryReport;
 use App\Modules\Reporting\Reports\Maintenance\OverdueMaintenanceReport;
 use App\Modules\Reporting\Reports\Maintenance\PmComplianceReport;
@@ -54,13 +81,54 @@ class ReportRegistry
         LifecycleCostReport::class,
         PartsConsumptionReport::class,
         InventoryValuationReport::class,
+        // The item library's own stock (Inventory spec §14). Separate books
+        // from the spare-parts catalogue above — fabric, yarn, trims and
+        // chemicals, with rolls tracked piece by piece rather than pooled —
+        // which is why "valuation" appears twice: merging the two on one
+        // screen would add up stock nobody holds together.
+        ItemStockValuationReport::class,
+        ReservedVsAvailableReport::class,
+        ItemStockAgeingReport::class,
+        SlowMovingItemReport::class,
+        LotExpiryReport::class,
+        RollLedgerReport::class,
+        ShadeWiseStockReport::class,
+        RollInspectionRegisterReport::class,
+        RollLineageReport::class,
+        // Buying, and the floor asking for it (Procurement spec §17,
+        // Floor/Store Requisition spec §10). Their own groups rather than
+        // `inventory`: these are about documents and who is waiting on
+        // them, not about what is on a shelf.
+        PendingRequisitionsReport::class,
+        PendingOrdersReport::class,
+        FabricBookingStatusReport::class,
+        LetterOfCreditOutstandingReport::class,
+        ShipmentEtaReport::class,
+        LandedCostSummaryReport::class,
+        PurchaseReturnRegisterReport::class,
+        ClaimRegisterReport::class,
+        AdvanceOutstandingReport::class,
+        SupplierScorecardReport::class,
+        FloorRequisitionRegisterReport::class,
+        PendingFloorRequisitionReport::class,
+        RequisitionTraceabilityReport::class,
+        RequisitionConsumptionReport::class,
+        BorrowedItemReport::class,
+        // Bonded warehouse and UD/UP (Shared Systems spec §3.5). Their
+        // own group: this is customs paperwork, not stock or buying.
+        BondUtilisationReport::class,
+        UtilisationReconciliationReport::class,
+        DutyExemptionSummaryReport::class,
         TechnicianPerformanceReport::class,
         VendorPerformanceReport::class,
         CoverageExpiryReport::class,
     ];
 
     /** The order groups appear on the index. */
-    public const GROUPS = ['asset', 'maintenance', 'breakdown', 'cost', 'inventory', 'people', 'vendor'];
+    public const GROUPS = [
+        'asset', 'maintenance', 'breakdown', 'cost', 'inventory',
+        'procurement', 'requisition', 'compliance', 'people', 'vendor',
+    ];
 
     /** @var array<string, Report>|null */
     private ?array $resolved = null;

@@ -220,6 +220,11 @@ class DemoTenantSeeder extends Seeder
             $this->calendar($delta, $gazipur);
         }
 
+        // Fabric, trims, yarn, chemicals, general and bonded — the rooms a
+        // garment factory actually keeps apart. Idempotent, so it tops up a
+        // database that already has the spare parts store.
+        $this->call(DemoStoreSeeder::class);
+
         $this->settings($delta, $dhaka);
 
         $omega = null;

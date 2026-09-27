@@ -218,6 +218,27 @@ class SparePartCatalogApiTest extends TestCase
             ->assertJsonPath('meta.totals.lines', '1');
     }
 
+    /** The stock unit is whatever the UOM master says it is, not a fixed enum: a knitting store counts in cones. */
+    public function test_the_unit_must_be_a_known_unit_of_measure(): void
+    {
+        $token = $this->tokenFor($this->storeManager);
+
+        $this->withToken($token)
+            ->postJson('/api/v1/spare-parts', ['part_number' => 'YRN-1', 'name' => 'Sewing thread', 'unit' => 'cone'])
+            ->assertCreated()
+            ->assertJsonPath('data.unit', 'CONE');
+
+        $this->withToken($token)
+            ->postJson('/api/v1/spare-parts', ['part_number' => 'YRN-2', 'name' => 'x', 'unit' => 'FURLONG'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('unit');
+
+        $this->withToken($token)
+            ->getJson('/api/v1/spare-parts/form-options')
+            ->assertOk()
+            ->assertJsonFragment(['code' => 'CONE', 'name' => 'Cone']);
+    }
+
     private function tokenFor(User $user): string
     {
         $companyId = $user->memberships()->latest()->value('company_id');

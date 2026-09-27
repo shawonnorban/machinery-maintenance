@@ -8,9 +8,12 @@ use App\Modules\Asset\Database\Seeders\AssetModelSeeder;
 use App\Modules\Asset\Database\Seeders\AssetTaxonomySeeder;
 use App\Modules\Breakdown\Database\Seeders\FailureTaxonomySeeder;
 use App\Modules\Costing\Database\Seeders\CostCategorySeeder;
+use App\Modules\Finance\Database\Seeders\PaymentTypeSeeder;
 use App\Modules\Identity\Database\Seeders\PermissionSeeder;
 use App\Modules\Identity\Database\Seeders\RoleSeeder;
 use App\Modules\Inventory\Database\Seeders\SparePartCategorySeeder;
+use App\Modules\Inventory\Database\Seeders\UomSeeder;
+use App\Modules\ItemMaster\Database\Seeders\FabricDefectSeeder;
 use App\Modules\Maintenance\Database\Seeders\ChecklistTemplateSeeder;
 use App\Modules\Maintenance\Database\Seeders\MaintenanceTypeSeeder;
 use App\Modules\Metering\Database\Seeders\MeterTypeSeeder;
@@ -42,6 +45,9 @@ class DatabaseSeeder extends Seeder
             FailureTaxonomySeeder::class,
             MeterTypeSeeder::class,
             SparePartCategorySeeder::class,
+            UomSeeder::class,
+            FabricDefectSeeder::class,
+            PaymentTypeSeeder::class,
             CostCategorySeeder::class,
             PlatformAdminSeeder::class,
         ]);

@@ -8,6 +8,7 @@ use App\Modules\Asset\Models\Manufacturer;
 use App\Modules\Inventory\Actions\SaveSparePart;
 use App\Modules\Inventory\Models\SparePart;
 use App\Modules\Inventory\Models\SparePartCategory;
+use App\Modules\Inventory\Models\UnitOfMeasure;
 use App\Modules\Reporting\Imports\ImportColumn;
 use App\Modules\Reporting\Imports\ImportContext;
 use App\Modules\Reporting\Imports\Importer;
@@ -102,6 +103,14 @@ class SparePartImporter extends Importer
             }
         }
 
+        $unit = strtoupper(trim($row['unit']));
+        $unitKnown = $context->remember("unit:{$unit}", fn () => UnitOfMeasure::availableTo($this->tenant->companyId())
+            ->where('active', true)->where('code', $unit)->exists());
+
+        if (! $unitKnown) {
+            $errors[] = ['field' => 'unit', 'error' => __('import.errors.unknown_reference'), 'value' => $row['unit']];
+        }
+
         $critical = $this->boolean($row['is_critical_spare'] ?? null);
         $hazardous = $this->boolean($row['hazardous'] ?? null);
 
@@ -130,7 +139,7 @@ class SparePartImporter extends Importer
             'part_number' => $row['part_number'],
             'name' => $row['name'],
             'category_id' => $category->id,
-            'unit' => $row['unit'],
+            'unit' => $unit,
             'brand' => $row['brand'],
             'manufacturer_id' => $manufacturer?->id,
             'minimum_stock' => $this->number($row['minimum_stock']) ?? '0',

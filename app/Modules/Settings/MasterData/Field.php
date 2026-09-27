@@ -39,6 +39,8 @@ class Field
 
     public const BOOLEAN = 'BOOLEAN';
 
+    public const NUMBER = 'NUMBER';
+
     public const REFERENCE = 'REFERENCE';
 
     /** A pointer at a model that has its own screen rather than a list here. */
@@ -80,6 +82,17 @@ class Field
     public static function boolean(string $name): self
     {
         return new self($name, self::BOOLEAN, ['boolean']);
+    }
+
+    /** A non-negative decimal: a conversion factor, a duty rate. */
+    public static function number(string $name, bool $required = true, bool $inList = true): self
+    {
+        return new self(
+            $name,
+            self::NUMBER,
+            [$required ? 'required' : 'nullable', 'numeric', 'min:0'],
+            inList: $inList,
+        );
     }
 
     /**

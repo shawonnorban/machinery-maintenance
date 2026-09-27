@@ -14,6 +14,8 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(['api.auth', 'throttle:api'])->group(function (): void {
     Route::get('/vendors', [VendorApiController::class, 'index'])->name('vendors.index');
     Route::post('/vendors', [VendorApiController::class, 'store'])->name('vendors.store');
+    // Static segment ahead of the {vendor} wildcard.
+    Route::get('/vendors/form-options', [VendorApiController::class, 'formOptions'])->name('vendors.form-options');
     Route::get('/vendors/{vendor}', [VendorApiController::class, 'show'])->name('vendors.show');
     Route::patch('/vendors/{vendor}', [VendorApiController::class, 'update'])->name('vendors.update');
     Route::delete('/vendors/{vendor}', [VendorApiController::class, 'destroy'])->name('vendors.destroy');

@@ -67,6 +67,12 @@ class RoleMatrixTest extends TestCase
         'billing.subscription.manage',
         'billing.payment.manage',
         'webhook.endpoint.manage',
+        // Pointing a business event at an account in the chart of accounts
+        // is a finance sign-off, not a job anyone on a factory floor does
+        // (Shared Systems §2). Every operational role that needs it holds
+        // `finance.gl.view_any` instead — they read what their movements
+        // posted; they do not decide where it posts.
+        'finance.gl.manage',
     ];
 
     /**

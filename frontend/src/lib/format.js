@@ -41,4 +41,16 @@ function formatCurrency(value, currency, { fallback = "—" } = {}) {
   return currency ? `${formatted} ${currency}` : formatted;
 }
 
-export { formatNumber, formatQuantity, formatCurrency };
+/**
+ * For form inputs: the API's "3.0000" becomes "3" and "1.5000" becomes
+ * "1.5", so an edit form does not open with four trailing zeros in every
+ * quantity box. Not for display — use `formatNumber` there (it localises).
+ */
+function trimDecimal(value) {
+  if (value === null || value === undefined || value === "") return "";
+  const n = Number(value);
+  if (Number.isNaN(n)) return String(value);
+  return String(n);
+}
+
+export { formatNumber, formatQuantity, formatCurrency, trimDecimal };

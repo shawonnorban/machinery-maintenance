@@ -114,7 +114,11 @@ class SaveMasterDataRow
             $data[$field->name] = $this->valueFor($field, $input, $existing);
         }
 
-        return Validator::make($data, $rules, [], $this->attributeNames($type))->validate();
+        $validated = Validator::make($data, $rules, [], $this->attributeNames($type))->validate();
+
+        $type->validateRow($validated, $existing);
+
+        return $validated;
     }
 
     /**

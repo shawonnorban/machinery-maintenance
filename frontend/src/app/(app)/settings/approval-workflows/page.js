@@ -6,7 +6,7 @@ import { NewWorkflowForm } from "@/components/approval/new-workflow-form";
 import { getT } from "@/lib/i18n-server";
 import { createWorkflow, toggleWorkflow, addRule, removeRule } from "./actions";
 
-const ENTITY_TYPES = ["WORK_ORDER", "INVENTORY_TRANSFER", "COST_ENTRY"];
+const ENTITY_TYPES = ["WORK_ORDER", "PURCHASE_REQUISITION", "PURCHASE_ORDER", "INVENTORY_TRANSFER", "COST_ENTRY"];
 
 /**
  * Who has to sign, and above what (SRS 14) — mirrors `WorkflowController::index`

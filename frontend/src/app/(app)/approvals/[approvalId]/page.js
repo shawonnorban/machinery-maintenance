@@ -24,9 +24,9 @@ export default async function ApprovalDetailPage({ params }) {
   return (
     <>
       <PageHeader
-        breadcrumb={[{ label: t("approvals"), href: "/approvals" }, { label: approval.work_order?.work_order_number ?? t("approval_fallback") }]}
-        title={approval.work_order?.work_order_number ?? t("approval_fallback")}
-        description={approval.work_order?.title}
+        breadcrumb={[{ label: t("approvals"), href: "/approvals" }, { label: approval.entity?.number ?? approval.work_order?.work_order_number ?? t("approval_fallback") }]}
+        title={approval.entity?.number ?? approval.work_order?.work_order_number ?? t("approval_fallback")}
+        description={approval.entity?.title ?? approval.work_order?.title}
         actions={<StatusBadge status={approval.status} label={t(`status_${approval.status?.toLowerCase()}`)} />}
       />
 

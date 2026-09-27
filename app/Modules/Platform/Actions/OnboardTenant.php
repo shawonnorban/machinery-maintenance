@@ -7,6 +7,7 @@ namespace App\Modules\Platform\Actions;
 use App\Modules\Audit\Services\AuditRecorder;
 use App\Modules\Identity\Models\CompanyUser;
 use App\Modules\Identity\Models\Role;
+use App\Modules\Finance\Actions\SeedGlDefaults;
 use App\Modules\Identity\Models\User;
 use App\Modules\Identity\Models\UserRole;
 use App\Modules\Identity\Services\PermissionResolver;
@@ -41,6 +42,7 @@ class OnboardTenant
         private readonly AuditRecorder $audit,
         private readonly TenantContext $context,
         private readonly PermissionResolver $permissions,
+        private readonly SeedGlDefaults $glDefaults,
     ) {}
 
     /**
@@ -121,6 +123,11 @@ class OnboardTenant
                 // to be re-granted access to each one.
                 'factory_id' => null,
             ]);
+
+            // A placeholder chart and the event mapping onto it (Shared
+            // Systems §5.1), so the books have somewhere to post from the
+            // first receipt rather than from whenever finance signs off.
+            $this->glDefaults->forCompany($company->id);
 
             return ['company' => $company, 'owner' => $owner, 'factory' => $factory];
         });

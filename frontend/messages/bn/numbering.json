@@ -41,6 +41,21 @@
         "INVOICE": "ইনভয়েস",
         "WARRANTY_CLAIM": "ওয়ারেন্টি ক্লেইম",
         "SERVICE_CONTRACT": "সার্ভিস চুক্তি",
-        "GOODS_RECEIPT": "পণ্য গ্রহণ"
+        "GOODS_RECEIPT": "পণ্য গ্রহণ",
+        "PURCHASE_REQUISITION": "ক্রয় রিকুইজিশন",
+        "FLOOR_REQUISITION": "ফ্লোর রিকুইজিশন",
+        "PURCHASE_ORDER": "ক্রয় আদেশ",
+        "FABRIC_BOOKING": "ফেব্রিক বুকিং",
+        "CUTTING_PROGRAM": "কাটিং প্রোগ্রাম",
+        "SUBCONTRACT_CHALLAN": "সাবকন্ট্রাক্ট চালান",
+        "LANDED_COST": "ল্যান্ডেড কস্ট ভাউচার",
+        "PURCHASE_RETURN": "ক্রয় ফেরত",
+        "DEBIT_NOTE": "ডেবিট নোট",
+        "SUPPLIER_CLAIM": "সাপ্লায়ার ক্লেইম",
+        "SUPPLIER_ADVANCE": "সাপ্লায়ার অ্যাডভান্স",
+        "SHIPMENT": "শিপমেন্ট",
+        "STOCK_COUNT": "স্টক কাউন্ট",
+        "RATE_CONTRACT": "রেট কন্ট্রাক্ট",
+        "DUTY_ASSESSMENT": "ডিউটি অ্যাসেসমেন্ট"
     }
 }

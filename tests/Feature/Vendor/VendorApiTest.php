@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Vendor;
 
 use App\Modules\Api\Actions\IssueApiToken;
+use App\Modules\Finance\Models\Bank;
 use App\Modules\Identity\Models\User;
 use App\Modules\Tenancy\Models\Company;
 use App\Modules\Vendor\Models\Vendor;
@@ -75,6 +76,63 @@ class VendorApiTest extends TestCase
         $this->assertNotNull($archived);
         $this->assertSame('INACTIVE', $archived->status);
         $this->assertSoftDeleted($archived);
+    }
+
+    /**
+     * The supplier side of a vendor (Master Data spec §3): registration
+     * numbers, where to pay them, what they supply, whether they are vetted.
+     * Same row as the maintenance vendor, not a parallel supplier table.
+     */
+    public function test_a_supplier_carries_its_procurement_details(): void
+    {
+        $token = $this->tokenFor($this->storeManager);
+
+        $bank = Bank::create(['company_id' => $this->delta->id, 'code' => 'DBBL', 'name' => 'Dutch-Bangla Bank', 'active' => true]);
+        $paymentTypes = $this->withToken($token)->getJson('/api/v1/vendors/form-options')
+            ->assertOk()
+            ->assertJsonFragment(['id' => $bank->id, 'name' => 'Dutch-Bangla Bank'])
+            ->assertJsonPath('data.supply_categories', Vendor::SUPPLY_CATEGORIES)
+            ->json('data.payment_types');
+
+        $lc = collect($paymentTypes)->firstWhere('code', 'LC');
+        $this->assertNotNull($lc, 'LC is a platform-seeded payment type');
+
+        $created = $this->withToken($token)
+            ->postJson('/api/v1/vendors', [
+                'name' => 'Pailung Machinery', 'code' => 'PAILUNG', 'vendor_type' => 'SUPPLIER', 'status' => 'ACTIVE',
+                'bin' => '000123456-0101', 'trade_license_no' => 'TRAD/DNCC/1234',
+                'bank_id' => $bank->id, 'bank_branch' => 'Gulshan', 'bank_account_no' => '1234567890', 'bank_swift' => 'DBBLBDDH',
+                'supply_categories' => ['SPARE_PARTS', 'SERVICE', 'SPARE_PARTS'],
+                'approval_status' => 'APPROVED', 'default_currency' => 'usd',
+                'default_payment_type_id' => $lc['id'], 'default_payment_terms' => 'LC at sight',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.bank.name', 'Dutch-Bangla Bank')
+            ->assertJsonPath('data.supply_categories', ['SPARE_PARTS', 'SERVICE'])
+            ->assertJsonPath('data.approval_status', 'APPROVED')
+            ->assertJsonPath('data.default_currency', 'USD')
+            ->assertJsonPath('data.default_payment_type.name', 'Letter of credit')
+            ->assertJsonPath('data.rating', null);
+
+        $this->withToken($token)
+            ->getJson('/api/v1/vendors/'.$created->json('data.id'))
+            ->assertOk()
+            ->assertJsonPath('data.bank_swift', 'DBBLBDDH');
+
+        $this->withToken($token)
+            ->postJson('/api/v1/vendors', [
+                'name' => 'x', 'code' => 'X1', 'vendor_type' => 'SUPPLIER', 'status' => 'ACTIVE',
+                'supply_categories' => ['FURNITURE'],
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('supply_categories.0');
+
+        // A vendor created the old way is simply un-vetted, never invalid.
+        $this->withToken($token)
+            ->postJson('/api/v1/vendors', ['name' => 'Plain', 'code' => 'PLAIN', 'vendor_type' => 'SERVICE', 'status' => 'ACTIVE'])
+            ->assertCreated()
+            ->assertJsonPath('data.approval_status', 'PENDING')
+            ->assertJsonPath('data.supply_categories', []);
     }
 
     public function test_a_second_vendor_with_the_same_code_is_refused(): void

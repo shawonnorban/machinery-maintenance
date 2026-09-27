@@ -5,6 +5,8 @@
     "new_workflow": "নতুন শৃঙ্খল",
     "applies_to": "কীসের জন্য",
     "entity_work_order": "ওয়ার্ক অর্ডার",
+    "entity_purchase_requisition": "পারচেজ রিকুইজিশন",
+    "entity_purchase_order": "পারচেজ অর্ডার",
     "entity_inventory_transfer": "স্টক ট্রান্সফার",
     "entity_cost_entry": "খরচের এন্ট্রি",
     "rule_name": "ধাপের নাম",

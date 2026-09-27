@@ -9,6 +9,8 @@ return [
     'new_workflow' => 'Add a chain',
     'applies_to' => 'Applies to',
     'entity_work_order' => 'Work orders',
+    'entity_purchase_requisition' => 'Purchase requisitions',
+    'entity_purchase_order' => 'Purchase orders',
     'entity_inventory_transfer' => 'Stock transfers',
     'entity_cost_entry' => 'Cost entries',
     'rule_name' => 'Step name',

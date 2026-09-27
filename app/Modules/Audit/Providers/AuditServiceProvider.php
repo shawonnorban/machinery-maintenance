@@ -14,6 +14,9 @@ use App\Modules\Asset\Models\Manufacturer;
 use App\Modules\Audit\Listeners\RecordAuthenticationEvents;
 use App\Modules\Audit\Observers\AuditObserver;
 use App\Modules\Audit\Observers\LoginAttemptObserver;
+use App\Modules\Compliance\Models\BondLicence;
+use App\Modules\Compliance\Models\DutyAssessment;
+use App\Modules\Compliance\Models\UtilisationDeclaration;
 use App\Modules\Breakdown\Models\Breakdown;
 use App\Modules\Breakdown\Models\DowntimeReasonCode;
 use App\Modules\Breakdown\Models\FailureCategory;
@@ -22,11 +25,28 @@ use App\Modules\Breakdown\Models\RootCause;
 use App\Modules\Costing\Models\CostCategory;
 use App\Modules\Costing\Models\CostEntry;
 use App\Modules\CustomField\Models\CustomFieldDefinition;
+use App\Modules\Finance\Models\GlAccount;
+use App\Modules\Finance\Models\GlEventMapping;
 use App\Modules\Identity\Models\LoginAttempt;
 use App\Modules\Identity\Models\Role;
 use App\Modules\Identity\Models\User;
 use App\Modules\Identity\Models\UserRole;
 use App\Modules\Inventory\Models\SparePart;
+use App\Modules\ItemMaster\Models\StockCount;
+use App\Modules\ItemMaster\Models\SubcontractChallan;
+use App\Modules\ItemMaster\Models\Item;
+use App\Modules\Procurement\Models\FabricBooking;
+use App\Modules\Procurement\Models\HsCode;
+use App\Modules\Procurement\Models\LandedCostVoucher;
+use App\Modules\Procurement\Models\LetterOfCredit;
+use App\Modules\Procurement\Models\GoodsReceipt;
+use App\Modules\Procurement\Models\PurchaseOrder;
+use App\Modules\Procurement\Models\PurchaseReturn;
+use App\Modules\Procurement\Models\RateContract;
+use App\Modules\Procurement\Models\SupplierAdvance;
+use App\Modules\Procurement\Models\SupplierClaim;
+use App\Modules\Procurement\Models\PurchaseRequisition;
+use App\Modules\Requisition\Models\FloorRequisition;
 use App\Modules\Inventory\Models\SparePartCategory;
 use App\Modules\Maintenance\Models\MaintenancePlan;
 use App\Modules\Maintenance\Models\MaintenanceType;
@@ -70,6 +90,49 @@ class AuditServiceProvider extends ServiceProvider
         // Money.
         CostEntry::class,
         SparePart::class,
+        Item::class,
+        // Procurement documents (Procurement spec §5, §7, §9): what was
+        // asked for, what was ordered, what came through the gate.
+        PurchaseRequisition::class,
+        PurchaseOrder::class,
+        GoodsReceipt::class,
+        FloorRequisition::class,
+        // Money that moves without goods moving, or goods that move
+        // without an order behind them. A return takes stock back out of
+        // the gate against a debit note; a claim and an advance are cash
+        // positions with a supplier; a rate contract is the price every
+        // later order quietly draws from; a landed-cost voucher
+        // revalues stock that nobody touched; a booking commits the
+        // company to a mill before any order exists; a subcontract
+        // challan sends goods off the premises entirely.
+        PurchaseReturn::class,
+        SupplierClaim::class,
+        SupplierAdvance::class,
+        RateContract::class,
+        LandedCostVoucher::class,
+        FabricBooking::class,
+        SubcontractChallan::class,
+        // The count is the one routine way stock value changes with
+        // nothing arriving or leaving, so "who wrote this difference
+        // off" has to be answerable.
+        StockCount::class,
+        // Where each event posts, and the chart it posts into. Changing
+        // a mapping rewrites what every later GRN means in the books
+        // without a single receipt being edited — the same reason
+        // `Setting` is on this list.
+        GlAccount::class,
+        GlEventMapping::class,
+        // What a customs inspector asks for (Shared Systems spec §3):
+        // the licence goods came in duty-free under, what the factory
+        // told customs they were for, and every charge raised when they
+        // went somewhere else. The HS code is the vocabulary all of it
+        // is rated in, so moving one re-rates future assessments.
+        BondLicence::class,
+        UtilisationDeclaration::class,
+        DutyAssessment::class,
+        HsCode::class,
+        // The bank opened credit against this document.
+        LetterOfCredit::class,
 
         // Who may do what. A permission change nobody can trace is how an
         // access review ends in guesswork.

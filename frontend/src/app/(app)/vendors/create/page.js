@@ -1,3 +1,4 @@
+import { apiFetch } from "@/lib/api-server";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardBody } from "@/components/ui/card";
 import { VendorForm } from "@/components/vendors/vendor-form";
@@ -5,7 +6,7 @@ import { getT } from "@/lib/i18n-server";
 import { createVendor } from "./actions";
 
 export default async function CreateVendorPage() {
-  const [t, tc] = await Promise.all([getT("vendor"), getT("common")]);
+  const [options, t, tc] = await Promise.all([apiFetch("/vendors/form-options"), getT("vendor"), getT("common")]);
 
   return (
     <>
@@ -13,7 +14,7 @@ export default async function CreateVendorPage() {
 
       <Card>
         <CardBody>
-          <VendorForm action={createVendor} />
+          <VendorForm options={options} action={createVendor} />
         </CardBody>
       </Card>
     </>

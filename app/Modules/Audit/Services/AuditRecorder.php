@@ -82,7 +82,7 @@ class AuditRecorder
             // an address nobody recognises — and inheriting whatever tenant
             // happened to be resolved would file it under the wrong one.
             'company_id' => $companyId ?? ($inheritCompany ? $this->companyIdFor($entity) : null),
-            'user_id' => $userId ?? auth()->id(),
+            'user_id' => $userId ?? $this->actingUserId(),
             'action' => $action,
             'entity_type' => $entity === null ? null : $this->typeOf($entity),
             'entity_id' => $entity?->getKey(),
@@ -262,6 +262,30 @@ class AuditRecorder
      * `ApiCaller` is bound only inside an authenticated API request, so a
      * console job or an unauthenticated request simply has neither.
      */
+    /**
+     * Who is doing this.
+     *
+     * The guard alone is not enough. `AuthenticateApiToken` deliberately
+     * starts no session and puts the caller on the request's user
+     * resolver instead, so `auth()->id()` is null for every API request —
+     * and since the screens are all Next.js talking to the API, that is
+     * now every request a person makes. Reading only the guard left the
+     * trail saying that nobody did any of it, which is the one thing an
+     * audit log may not say.
+     */
+    private function actingUserId(): ?string
+    {
+        $fromGuard = auth()->id();
+
+        if ($fromGuard !== null) {
+            return $fromGuard;
+        }
+
+        $user = request()?->user();
+
+        return $user === null ? null : (string) $user->getAuthIdentifier();
+    }
+
     private function impersonatedBy(): ?string
     {
         $fromSession = session('impersonated_by');

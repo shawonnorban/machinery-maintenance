@@ -29,6 +29,7 @@ export default async function EditSparePartPage({ params }) {
         part={part}
         categories={formOptions.categories}
         manufacturers={formOptions.manufacturers}
+        uoms={formOptions.uoms}
         action={updateSparePart.bind(null, partId)}
       />
     </>

@@ -100,6 +100,57 @@ class SidebarMenu
                 ],
             ],
             [
+                // Next.js-only screen (Master Data spec §2); parity entry for
+                // the legacy shell, same shape as `nav.meters`.
+                'label' => 'nav.item_master',
+                'icon' => 'book',
+                'permission' => 'itemmaster.item.view_any',
+                'children' => [
+                    ['label' => 'nav.item_library', 'url' => '/item-master', 'permission' => 'itemmaster.item.view_any'],
+                    ['label' => 'nav.low_stock_items', 'url' => '/item-master/low-stock', 'permission' => 'itemmaster.item.view_any'],
+                    ['label' => 'nav.fabric_inspections', 'url' => '/item-master/inspections', 'permission' => 'itemmaster.roll.view_any'],
+                    ['label' => 'nav.stock_counts', 'url' => '/item-master/stock-counts', 'permission' => 'itemmaster.count.view_any'],
+                ],
+            ],
+            [
+                'label' => 'nav.procurement',
+                'icon' => 'cart',
+                'permission' => 'procurement.requisition.view_any',
+                'children' => [
+                    ['label' => 'nav.purchase_requisitions', 'url' => '/procurement/requisitions', 'permission' => 'procurement.requisition.view_any'],
+                    ['label' => 'nav.purchase_orders', 'url' => '/procurement/orders', 'permission' => 'procurement.order.view_any'],
+                    ['label' => 'nav.goods_receipts', 'url' => '/procurement/receipts', 'permission' => 'procurement.receipt.view_any'],
+                    ['label' => 'nav.fabric_bookings', 'url' => '/procurement/fabric-bookings', 'permission' => 'procurement.booking.view_any'],
+                    ['label' => 'nav.shipments', 'url' => '/procurement/shipments', 'permission' => 'procurement.import.view_any'],
+                    ['label' => 'nav.landed_costs', 'url' => '/procurement/landed-costs', 'permission' => 'procurement.landed_cost.view_any'],
+                    ['label' => 'nav.purchase_returns', 'url' => '/procurement/returns', 'permission' => 'procurement.return.view_any'],
+                    ['label' => 'nav.supplier_claims', 'url' => '/procurement/claims', 'permission' => 'procurement.claim.view_any'],
+                    ['label' => 'nav.supplier_advances', 'url' => '/procurement/advances', 'permission' => 'procurement.advance.view_any'],
+                    ['label' => 'nav.rate_contracts', 'url' => '/procurement/rate-contracts', 'permission' => 'procurement.contract.view_any'],
+                    ['label' => 'nav.supplier_scorecards', 'url' => '/procurement/scorecards', 'permission' => 'procurement.scorecard.view_any'],
+                ],
+            ],
+            [
+                // Customs paperwork, not buying: the licence a bond runs
+                // under, the declarations filed against it, and the duty
+                // that falls due when bonded stock goes elsewhere.
+                'label' => 'nav.compliance',
+                'icon' => 'shield',
+                'permission' => 'compliance.bond.view_any',
+                'children' => [
+                    ['label' => 'nav.bond_licences', 'url' => '/compliance/bond-licences', 'permission' => 'compliance.bond.view_any'],
+                    ['label' => 'nav.duty_assessments', 'url' => '/compliance/duty-assessments', 'permission' => 'compliance.bond.view_any'],
+                ],
+            ],
+            [
+                'label' => 'nav.requisitions',
+                'icon' => 'clipboard',
+                'permission' => 'requisition.floor.create',
+                'children' => [
+                    ['label' => 'nav.floor_requisitions', 'url' => '/requisitions', 'permission' => 'requisition.floor.create'],
+                ],
+            ],
+            [
                 'label' => 'nav.vendors',
                 'icon' => 'building',
                 'permission' => 'vendor.vendor.view_any',
@@ -132,6 +183,7 @@ class SidebarMenu
                     ['label' => 'nav.calendar_shifts', 'route' => 'app.settings.calendar', 'permission' => 'settings.calendar.manage'],
                     ['label' => 'nav.master_data', 'route' => 'app.settings.master-data', 'permission' => 'masterdata.manage'],
                     ['label' => 'nav.numbering', 'route' => 'app.settings.numbering', 'permission' => 'settings.numbering.manage'],
+                    ['label' => 'nav.gl_mapping', 'url' => '/settings/gl-mapping', 'permission' => 'finance.gl.view_any'],
                     ['label' => 'nav.approval_workflows', 'route' => 'app.settings.approval-workflows', 'permission' => 'settings.company.manage'],
                     ['label' => 'nav.escalations', 'route' => 'app.settings.escalations', 'permission' => 'settings.company.manage'],
                     ['label' => 'nav.users', 'route' => 'app.settings.users', 'permission' => 'admin.user.manage'],

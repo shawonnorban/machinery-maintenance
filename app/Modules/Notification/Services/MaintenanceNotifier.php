@@ -112,22 +112,57 @@ class MaintenanceNotifier
      *
      * @param  Collection<int, User>  $approvers
      */
-    public function approvalRequested(WorkOrder $workOrder, Collection $approvers, string $cost): void
+    /**
+     * @param  array{number: string, title: string, url: string, factory_id: ?string}  $summary
+     *         how the document names itself — a work order number, a PR number...
+     * @param  string  $entityType  the approval engine's entity type (WORK_ORDER, PURCHASE_REQUISITION...)
+     */
+    public function approvalRequested(array $summary, string $entityType, string $entityId, Collection $approvers, string $cost, string $currency = 'BDT'): void
     {
-        $this->guard(function () use ($workOrder, $approvers, $cost): void {
+        $this->guard(function () use ($summary, $entityType, $entityId, $approvers, $cost, $currency): void {
             $this->dispatcher->sendToMany(
                 recipients: $approvers,
                 eventType: 'APPROVAL_REQUESTED',
                 data: [
-                    'number' => $workOrder->work_order_number,
-                    'title' => $workOrder->title,
-                    'cost' => number_format((float) $cost, 2).' '.($workOrder->currency ?? 'BDT'),
+                    'number' => $summary['number'],
+                    'title' => $summary['title'],
+                    'cost' => number_format((float) $cost, 2).' '.$currency,
                 ],
                 severity: 'WARNING',
-                factoryId: $workOrder->factory_id,
-                entityType: 'work_order',
-                entityId: $workOrder->id,
+                factoryId: $summary['factory_id'] ?? null,
+                entityType: strtolower($entityType),
+                entityId: $entityId,
                 actionUrl: config('tenancy.frontend_url').'/approvals',
+            );
+        });
+    }
+
+    /**
+     * The verdict, back to whoever asked. A requester who has to keep
+     * opening the document to see whether it moved stops raising them.
+     *
+     * @param  array{number: string, title: string, url: string, factory_id: ?string}  $summary
+     */
+    public function approvalDecided(array $summary, string $entityType, string $entityId, ?User $requester, string $decision): void
+    {
+        if ($requester === null) {
+            return;
+        }
+
+        $this->guard(function () use ($summary, $entityType, $entityId, $requester, $decision): void {
+            $this->dispatcher->send(
+                recipient: $requester,
+                eventType: 'APPROVAL_DECIDED',
+                data: [
+                    'number' => $summary['number'],
+                    'title' => $summary['title'],
+                    'decision' => strtolower($decision),
+                ],
+                severity: $decision === 'APPROVED' ? 'INFO' : 'WARNING',
+                factoryId: $summary['factory_id'] ?? null,
+                entityType: strtolower($entityType),
+                entityId: $entityId,
+                actionUrl: $summary['url'],
             );
         });
     }
@@ -270,9 +305,12 @@ class MaintenanceNotifier
      * one only for their own site. Telling the Gazipur manager about a Dhaka
      * breakdown is how a notification list gets muted.
      *
+     * Public so sibling notifiers (ItemNotifier) share one definition of
+     * "who holds this role here" rather than each re-deriving it.
+     *
      * @return Collection<int, User>
      */
-    private function holdersOf(string $roleCode, ?string $factoryId = null): Collection
+    public function holdersOf(string $roleCode, ?string $factoryId = null): Collection
     {
         // Spatie's `name` is the machine code now (COMPANY_OWNER, ...).
         $role = Role::whereNull('company_id')

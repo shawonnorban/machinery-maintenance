@@ -46,6 +46,10 @@ class AuthorizationTest extends TestCase
     public function test_a_technician_holds_only_technician_permissions(): void
     {
         $technician = TenantFixture::user($this->delta, 'TECHNICIAN', 'tech@delta.test');
+        // Without this the gates deny everything for want of a tenant
+        // (see `test_gates_deny_when_there_is_no_tenant_context`), which
+        // would make the refusals below pass for the wrong reason.
+        app(TenantContext::class)->set($this->delta->id);
 
         $this->assertTrue(Gate::forUser($technician)->allows('work_order.work_order.complete'));
         // Reporting a breakdown is the Line Chief's job now (`RoleSeeder`) —
