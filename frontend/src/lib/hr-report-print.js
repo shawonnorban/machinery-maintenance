@@ -65,9 +65,14 @@ function letterhead(head) {
   const contact = (icon, text) => (text ? `<span style="display:inline-flex;align-items:center;gap:6px;margin-right:16px"><span style="color:${GOLD}">${icon}</span>${esc(text)}</span>` : "");
   return `<header style="display:flex;justify-content:space-between;gap:16px;align-items:stretch">
   <div style="display:flex;gap:14px;align-items:flex-start">
-    <span style="width:68px;height:68px;flex-shrink:0;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;background:${TINT};color:${NAVY};font:900 24px 'Times New Roman',serif;border:2px solid ${NAVY}">${head.logo ? `<img src="${esc(head.logo)}" alt="" style="width:100%;height:100%;object-fit:cover">` : esc(initials)}</span>
+    ${
+      // The logo alone when there is one (user, 2026-11-29); without it, the initials and the name.
+      head.logo
+        ? `<img src="${esc(head.logo)}" alt="${esc(head.company)}" style="height:64px;width:auto;max-width:260px;flex-shrink:0;object-fit:contain">`
+        : `<span style="width:68px;height:68px;flex-shrink:0;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;background:${TINT};color:${NAVY};font:900 24px 'Times New Roman',serif;border:2px solid ${NAVY}">${esc(initials)}</span>`
+    }
     <div>
-      <p style="margin:0;font:800 22px 'Segoe UI',system-ui,sans-serif;color:${NAVY}">${esc(head.company)}</p>
+      ${head.logo ? "" : `<p style="margin:0;font:800 22px 'Segoe UI',system-ui,sans-serif;color:${NAVY}">${esc(head.company)}</p>`}
       <div style="display:flex;gap:20px;margin-top:8px;font-size:10.5px;color:${INK}">
         ${head.corporateAddress ? `<div><p style="margin:0;font-weight:700;color:${NAVY}">${esc(head.words.corporate)}</p><p style="margin:2px 0 0;max-width:200px">${esc(head.corporateAddress)}</p></div>` : ""}
         ${head.address && head.address !== head.corporateAddress ? `<div><p style="margin:0;font-weight:700;color:${NAVY}">${esc(head.words.factory)}</p><p style="margin:2px 0 0;max-width:200px">${esc(head.address)}</p></div>` : ""}

@@ -2,11 +2,11 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { FileSpreadsheet, FolderOpen, Pencil, Printer } from "lucide-react";
+import { ArrowLeft, Eye, FileSpreadsheet, Pencil, Printer, Search } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { printDocument } from "@/lib/print-document";
 import { useT } from "@/lib/i18n";
+import { usePbPerms } from "./perms";
 
 /*
  * Pre-Budget → Budget Overview (user, 2026-11-22): every budget's orders at a
@@ -14,8 +14,9 @@ import { useT } from "@/lib/i18n";
  * centre, then one line per style (its requisitions together: every colour
  * and size it has, the quantities and values added up): SL, Buyer, Brand, Dept, Style, Job
  * No, Item, Artwork, Fabrication, Order Color, Size Range, Order Qty, FOB
- * Price, FOB Value, PO-wise RFI/SD Date, with the totals. Pick a budget (or
- * come from a budget's Overview button, ?budget=PB-…); Print gives the same
+ * Price, FOB Value, PO-wise RFI/SD Date, with the totals. The budgets are
+ * listed first (OverviewList) and one opens with a click (or from a budget's
+ * Overview button, ?budget=PB-…); Print gives the same
  * on A4 landscape; Excel downloads the same as a book, the artwork in it.
  */
 
@@ -28,10 +29,109 @@ const day = (s) => {
   return Number.isNaN(d.getTime()) ? s : d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }).replace(/ /g, "-");
 };
 
-function BudgetOverview({ budgets, data }) {
+const th = "border border-[#cbd5e1] px-2 py-1.5 font-semibold whitespace-nowrap";
+const td = "border border-[#e2e8f0] px-2 py-1";
+
+/**
+ * The Budget Overview index (user, 2026-11-29): every budget as one line —
+ * SL, Factory, Buyer, Brand, Job, Order Qty, FOB Price, FOB Value, PO-wise
+ * RFI/SD Date — found by typing; its View button opens the overview.
+ */
+function OverviewList({ rows }) {
   const t = useT("prebudget");
-  const router = useRouter();
-  const [pick, setPick] = useState(data?.budget_no ?? "");
+  const [find, setFind] = useState("");
+  const needle = find.trim().toLowerCase();
+  const shown = needle ? rows.filter((r) => [r.factory, r.buyer, r.brand, r.job_no, r.budget_no].some((v) => String(v ?? "").toLowerCase().includes(needle))) : rows;
+  const total = (k) => shown.reduce((a, r) => a + Number(r[k] ?? 0), 0);
+  const heads = [
+    ["sl", t("overview.c.sl"), "text-center"],
+    ["factory", t("overview.c2.factory"), "text-left"],
+    ["buyer", t("overview.c.buyer"), "text-left"],
+    ["brand", t("overview.c.brand"), "text-left"],
+    ["job", t("overview.c2.job"), "text-left"],
+    ["order_qty", t("overview.c.order_qty"), "text-right"],
+    ["fob_price", t("overview.c.fob_price"), "text-right"],
+    ["fob_value", t("overview.c.fob_value"), "text-right"],
+    ["rfi", t("overview.c.rfi_sd_date"), "text-left"],
+    ["view", "", "text-center"],
+  ];
+
+  return (
+    <section className="rounded-lg border border-border bg-surface p-3 text-[12px]">
+      <div className="mb-3 flex flex-wrap items-center gap-3">
+        <h2 className="text-[15px] font-semibold">
+          {t("overview.list_title")} <span className="font-normal text-foreground-muted">({shown.length})</span>
+        </h2>
+        <span className="relative ml-auto">
+          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-foreground-subtle" />
+          <input value={find} onChange={(e) => setFind(e.target.value)} placeholder={t("overview.search")} aria-label={t("overview.search")} className="h-8 w-72 rounded border border-border-strong bg-surface pr-2 pl-8 text-[12px]" />
+        </span>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse text-[11.5px]">
+          <thead>
+            <tr className="bg-[#1e3a5f] text-white">
+              {heads.map(([k, label, align]) => (
+                <th key={k} className={`${th} ${align}`}>
+                  {label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {shown.length === 0 ? (
+              <tr>
+                <td colSpan={heads.length} className="px-3 py-8 text-center text-foreground-muted">
+                  {rows.length ? t("overview.none_found") : t("overview.list_empty")}
+                </td>
+              </tr>
+            ) : (
+              shown.map((r, i) => (
+                <tr key={r.budget_no} title={r.budget_no} className="odd:bg-white even:bg-[#f8fafc] hover:bg-brand-subtle">
+                  <td className={`${td} text-center tabular-nums`}>{i + 1}</td>
+                  <td className={td}>{r.factory}</td>
+                  <td className={`${td} font-semibold`}>{r.buyer}</td>
+                  <td className={td}>{r.brand}</td>
+                  <td className={`${td} max-w-64 font-semibold text-brand`}>{r.job_no ?? <span className="font-normal text-foreground-subtle">—</span>}</td>
+                  <td className={`${td} text-right tabular-nums`}>{n(r.order_qty)}</td>
+                  <td className={`${td} text-right tabular-nums`}>{money(r.fob_price)}</td>
+                  <td className={`${td} text-right tabular-nums`}>{money(r.fob_value)}</td>
+                  <td className={`${td} whitespace-nowrap`}>
+                    {(r.rfi_sd_dates ?? []).map((d) => (
+                      <div key={d}>{day(d)}</div>
+                    ))}
+                  </td>
+                  <td className={`${td} text-center`}>
+                    <Link href={`${SCREEN}?budget=${encodeURIComponent(r.budget_no)}`} className={buttonVariants({ size: "sm", variant: "outline" })}>
+                      <Eye /> {t("overview.view")}
+                    </Link>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+          {shown.length ? (
+            <tfoot>
+              <tr className="bg-[#eef2ff] font-bold">
+                <td colSpan={5} className={`${th} text-right`}>
+                  {t("overview.total")}
+                </td>
+                <td className={`${th} text-right tabular-nums`}>{n(total("order_qty"))}</td>
+                <td className={th} />
+                <td className={`${th} text-right tabular-nums`}>{money(total("fob_value"))}</td>
+                <td className={th} colSpan={2} />
+              </tr>
+            </tfoot>
+          ) : null}
+        </table>
+      </div>
+    </section>
+  );
+}
+
+function BudgetOverview({ data }) {
+  const t = useT("prebudget");
+  const perms = usePbPerms();
   const cols = ["sl", "buyer", "brand", "dept", "style", "job_no", "item", "artwork", "fabrication", "order_color", "size_range", "order_qty", "fob_price", "fob_value", "rfi_sd_date"];
   const right = new Set(["order_qty", "fob_price", "fob_value"]);
   const label = (k) => t(`overview.c.${k}`);
@@ -57,28 +157,24 @@ function BudgetOverview({ budgets, data }) {
   return (
     <div className="flex flex-col gap-3 text-[12px]">
       <section className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-surface p-3">
-        <select className="h-8 min-w-72 rounded border border-border-strong bg-surface px-2 text-[12px]" value={pick} onChange={(e) => setPick(e.target.value)} aria-label={t("overview.pick")}>
-          <option value="">{t("overview.pick")}</option>
-          {budgets.map((b) => (
-            <option key={b.budget_no} value={b.budget_no}>
-              {b.budget_no} — {b.buyer} — {t(`budget.status.${b.status}`)}
-            </option>
-          ))}
-        </select>
-        <Button type="button" size="sm" variant="outline" disabled={!pick} onClick={() => router.push(`${SCREEN}?budget=${encodeURIComponent(pick)}`)}>
-          <FolderOpen /> {t("overview.open")}
-        </Button>
+        <Link href={SCREEN} className={buttonVariants({ size: "sm", variant: "outline" })}>
+          <ArrowLeft /> {t("overview.back")}
+        </Link>
         {data ? (
           <span className="ml-auto flex gap-2">
             <Link href={`/pre-budget/create-budget?budget=${encodeURIComponent(data.budget_no)}`} className={buttonVariants({ size: "sm", variant: "outline" })}>
               <Pencil /> {t("work.open_budget")}
             </Link>
-            <a href={`/api/pre-budget/overview-export?budget=${encodeURIComponent(data.budget_no)}`} className={buttonVariants({ size: "sm", variant: "outline" })}>
-              <FileSpreadsheet /> {t("overview.excel")}
-            </a>
-            <Button type="button" size="sm" onClick={print}>
-              <Printer /> {t("overview.print")}
-            </Button>
+            {perms.export ? (
+              <a href={`/api/pre-budget/overview-export?budget=${encodeURIComponent(data.budget_no)}`} className={buttonVariants({ size: "sm", variant: "outline" })}>
+                <FileSpreadsheet /> {t("overview.excel")}
+              </a>
+            ) : null}
+            {perms.print ? (
+              <Button type="button" size="sm" onClick={print}>
+                <Printer /> {t("overview.print")}
+              </Button>
+            ) : null}
           </span>
         ) : null}
       </section>
@@ -152,4 +248,4 @@ function BudgetOverview({ budgets, data }) {
   );
 }
 
-export { BudgetOverview };
+export { BudgetOverview, OverviewList };

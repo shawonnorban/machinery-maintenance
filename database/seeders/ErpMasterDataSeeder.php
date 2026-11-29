@@ -70,6 +70,9 @@ class ErpMasterDataSeeder extends Seeder
     /** @var list<string> company codes; empty = every company */
     public array $companies = [];
 
+    /** @var list<class-string<MasterSeed>> the seeds to run (every module's by default; erp:seed-norban-suppliers runs one) */
+    public array $seeds = self::SEEDS;
+
     /** @var array<string, array<string, int>> company code => resource => rows created */
     public array $report = [];
 
@@ -99,7 +102,7 @@ class ErpMasterDataSeeder extends Seeder
                 app()->instance(ApiCaller::class, ApiCaller::forUser(new SeedTokenHandle($company->id, $owner->id), $owner));
                 $seeder = app(ResourceSeeder::class);
                 $failed = [];
-                foreach (self::SEEDS as $class) {
+                foreach ($this->seeds as $class) {
                     try {
                         app($class)->seed($seeder);
                     } catch (RuntimeException $e) {

@@ -8,7 +8,9 @@ import { PendingList, BudgetBoms, BomList } from "@/components/prebudget/accesso
 import { BomWorksheet } from "@/components/prebudget/bom-worksheet";
 import { FinalizedList, FinalizedSnapshot } from "@/components/prebudget/finalized";
 import { PbDashboard } from "@/components/prebudget/dashboard";
-import { BudgetOverview } from "@/components/prebudget/overview";
+import { BudgetOverview, OverviewList } from "@/components/prebudget/overview";
+import { BudgetReportView } from "@/components/prebudget/reports";
+import { YarnReportView, PurchaseReportView, AccessoriesReportView, ApprovalReportView, MonthlySummaryView, AuditLogView } from "@/components/prebudget/more-reports";
 import { pbAction } from "./actions";
 
 /*
@@ -31,6 +33,12 @@ function qs(query, only) {
 }
 
 const SHEET_KEYS = ["f", "r", "q", "page", "per_page"];
+// A report's filters in the address (user, 2026-11-29): passed on as they are, and read back for the filter card.
+const REPORT_KEYS = ["status", "from", "to", "buyer", "budget_no"];
+const reportParams = (query) => ({
+  ...Object.fromEntries(Object.entries(query).filter(([k, v]) => typeof v === "string" && !k.includes("["))),
+  ...(query["status[]"] ? { "status[]": [query["status[]"]].flat() } : {}),
+});
 
 /** ?budget=PB-CNA-1126-0001 (a budget's number, never an id). */
 const budgetNo = (query) => (typeof query.budget === "string" && /^PB-[A-Z0-9-]+$/.test(query.budget) ? query.budget : null);
@@ -96,9 +104,47 @@ const SCREENS = {
   // Budget Overview (user, 2026-11-22): a budget's orders at a glance; ?budget=PB-… opens one.
   "budget-overview": async function render({ query }) {
     const no = budgetNo(query);
-    const [budgets, data] = await Promise.all([apiFetch("/pre-budget/budgets"), no ? apiFetch(`/pre-budget/budgets/${encodeURIComponent(no)}/overview`).catch(() => null) : null]);
-    if (no && !data) notFound();
-    return <BudgetOverview key={no ?? "none"} budgets={budgets} data={data} />;
+    // The index first (user, 2026-11-29: nobody remembers a budget number), then ?budget=PB-… its overview.
+    if (!no) return <OverviewList rows={await apiFetch("/pre-budget/budgets/overviews")} />;
+    const data = await apiFetch(`/pre-budget/budgets/${encodeURIComponent(no)}/overview`).catch(() => null);
+    if (!data) notFound();
+    return <BudgetOverview key={no} data={data} />;
+  },
+  // Reports (user, 2026-11-29): Approved budgets unless other statuses are asked; the filters in the address.
+  "budget-report": async function render({ query }) {
+    const q = qs(query, ["status", "from", "to", "buyer", "factory", "item", "style", "job_no", "budget_no"]);
+    const params = Object.fromEntries(Object.entries(query).filter(([k, v]) => typeof v === "string" && !k.includes("[")));
+    return <BudgetReportView key={q} data={await apiFetch(`/pre-budget/reports/budget${q ? `?${q}` : ""}`)} params={params} />;
+  },
+  "yarn-report": async function render({ query }) {
+    const q = qs(query, REPORT_KEYS);
+    return <YarnReportView key={q} data={await apiFetch(`/pre-budget/reports/yarn${q ? `?${q}` : ""}`)} params={reportParams(query)} />;
+  },
+  "short-purchase": async function render({ query }) {
+    const q = qs(query, REPORT_KEYS);
+    return <PurchaseReportView key={q} kind="short" data={await apiFetch(`/pre-budget/reports/purchase/short${q ? `?${q}` : ""}`)} params={reportParams(query)} />;
+  },
+  "excess-purchase": async function render({ query }) {
+    const q = qs(query, REPORT_KEYS);
+    return <PurchaseReportView key={q} kind="excess" data={await apiFetch(`/pre-budget/reports/purchase/excess${q ? `?${q}` : ""}`)} params={reportParams(query)} />;
+  },
+  "accessories-report": async function render({ query }) {
+    const q = qs(query, REPORT_KEYS);
+    return <AccessoriesReportView key={q} data={await apiFetch(`/pre-budget/reports/accessories${q ? `?${q}` : ""}`)} params={reportParams(query)} />;
+  },
+  "approval-report": async function render({ query }) {
+    const q = qs(query, REPORT_KEYS);
+    return <ApprovalReportView key={q} data={await apiFetch(`/pre-budget/reports/approval${q ? `?${q}` : ""}`)} params={reportParams(query)} />;
+  },
+  "monthly-summary": async function render({ query }) {
+    const q = qs(query, ["year"]);
+    return <MonthlySummaryView key={q} data={await apiFetch(`/pre-budget/reports/monthly${q ? `?${q}` : ""}`)} />;
+  },
+  // Admins only (the admin-only master permission): every change to requisitions and budgets.
+  "audit-log": async function render({ can, query }) {
+    if (!can("prebudget.master.manage")) forbidden();
+    const q = qs(query, ["subject", "kind", "user", "from", "to", "page"]);
+    return <AuditLogView key={q} data={await apiFetch(`/pre-budget/reports/audit${q ? `?${q}` : ""}`)} params={reportParams(query)} />;
   },
   // Budget Finalized: the budgets sent for approval; ?budget=PB-… one whole (its approval, sheet, costing, stock, BOMs).
   "budget-finalized": async function render({ query }) {

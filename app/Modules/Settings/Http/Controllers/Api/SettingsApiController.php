@@ -173,13 +173,17 @@ class SettingsApiController extends ApiController
 
         $company = Company::findOrFail($this->context->companyId());
 
+        $path = $data['logo']->store('company-logos', 'public');
+        if ($path === false) {
+            // The disk does not throw (filesystems.php): a storage folder the server cannot write to would
+            // otherwise save a blank logo and report success (user, 2026-11-29).
+            throw \Illuminate\Validation\ValidationException::withMessages(['logo' => __('file.upload_failed')]);
+        }
         if ($company->logo_path !== null) {
             Storage::disk('public')->delete($company->logo_path);
         }
 
-        $company->forceFill([
-            'logo_path' => $data['logo']->store('company-logos', 'public'),
-        ])->save();
+        $company->forceFill(['logo_path' => $path])->save();
 
         return ApiResponse::ok(['logo_url' => $company->fresh()->logoUrl()]);
     }

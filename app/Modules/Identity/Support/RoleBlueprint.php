@@ -54,7 +54,10 @@ final class RoleBlueprint
     public static function departments(): array
     {
         $merch = [
-            'merchandise.*', 'devsample.*', 'ordersummary.*', 'prebudget.view', 'prebudget.view_all', 'prebudget.create', 'prebudget.update', 'prebudget.delete', 'prebudget.master.view',
+            'merchandise.*', 'devsample.*', 'ordersummary.*', 'prebudget.view', 'prebudget.view_all', 'prebudget.create', 'prebudget.update', 'prebudget.delete',
+            // Pre-Budget and Dev Sample (user, 2026-11-29): Merchandiser create / edit / print / export; the Head also delete and
+            // approve (HEAD_VERBS); no setup (master data, column setup) for either.
+            'prebudget.approve', 'prebudget.print', 'prebudget.export',
             'prototype.*.view', 'prototype.requisition.manage', 'prototype.feedback.manage', 'prototype.approval.manage',
             'material.requisition.*', 'material.followup.view', 'material.master.view', 'aiimport.intake.*', 'commandcenter.command.view',
             'salesshipment.order.view', 'salesshipment.shipment.view', 'exportstatement.view', 'fabricplanning.plan.view', 'planning.plan.view',

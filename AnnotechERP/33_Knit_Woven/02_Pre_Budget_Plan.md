@@ -486,3 +486,43 @@ Norban-এর ৭টা PDF (dompdf) নামিয়ে দেখে হু�
   - Item ২৪, Fabric Type ১৩১, Fabric Composition ৩১, Yarn Composition ৭১৭, Parts ৯৫৪, Yarn Count ৮৫।
   - Buyer ১৫৬।
   - Brand / Season / Dept-এর নতুনগুলো।
+
+### রিপোর্ট — সিদ্ধান্ত (২০২৬-১১-২৯)
+
+- **যা বানানো হবে:** Budget Report, Yarn Report, Short Purchase, Excess Purchase, Accessories Report, Audit Log (শুধু অ্যাডমিন), Approval Report, মাসিক সারাংশ। Budget Status ও Stock Yarn Use Report বাদ।
+- **কোন বাজেট গোনা হবে:** ডিফল্টে শুধু Approved; ফিল্টারে Pending / Draft যোগ করা যায়; রিপোর্টের উপরে লেখা থাকবে কোন অবস্থা গোনা হচ্ছে। Approval Report গোনে অনুমোদনে পাঠানো সব (Pending, Approved, Returned, Rejected); Audit Log সব বদল।
+- **তারিখ:** Approved = অনুমোদনের তারিখ, Pending = পাঠানোর তারিখ, Draft = তৈরির তারিখ। মাসিক সারাংশ অনুমোদনের মাস ধরে, পাশে আলাদা কার্ডে অনুমোদনের অপেক্ষায় থাকা বাজেট।
+- **Revise:** Revise শুরু হলেই আগের অনুমোদিত সংখ্যা বাদ — বাজেট রিপোর্ট থেকে বেরিয়ে যায়, আবার অনুমোদিত হলে নতুন সংখ্যা নিয়ে ফেরে; আগের সংখ্যা শুধু ইতিহাসে (Audit / Approval)।
+- সব রিপোর্টে ফিল্টার, সার্চ, Excel ও Print।
+- **Profit/Margin দেখানো হবে না** (ইউজার, ২০২৬-১১-২৯)।
+
+#### Budget Report (as-built, ২০২৬-১১-২৯)
+
+- মেনু: Pre-Budget → Reports → Budget Report (`/pre-budget/budget-report`), অনুমতি prebudget.view / create; API `GET /pre-budget/reports/budget` (+ `/export?view=` Excel), `ReportApiController` + `Support/BudgetReport`।
+- পাঁচটা ভিউ একসাথে আসে (By Factory / Budget / Style / Job No / Item), ট্যাব রিলোড ছাড়া বদলায়; ফিল্টার (Buyer, Factory, Item, Style, Job, Budget, From–To, Status) ঠিকানায় থাকে।
+- বাজেটের খরচ রিকুইজিশনে ভাগ: সুতা/ওভেন লাইনের স্টক, কেনা, excess ও মূল্য Total Req-এর অংশে; নিটিং/ডাইং/YD/AOP ফেব্রিকেশনের kg-এর অংশে; Emb/Badge/CM স্টাইলের Order Qty-র অংশে; Accessories প্রতিটা স্টাইলের BOM মূল্য থেকে। Total Cost = শিটের মতো (ফেব্রিক + এক্সেসরিজ + এমব্রয়ডারি + ব্যাজ), CM আলাদা কলামে।
+- টেস্ট: `BudgetApprovalTest::test_the_budget_report_counts_approved_budgets_and_adds_up_to_the_sheet` — ডিফল্টে শুধু Approved, যোগফল শিটের সাথে মেলে, Revise হলে সাথে সাথে বাদ।
+- Budget Report-এ CM, All Utilities (Net FOB − Total Cost − CM) আর CM + Other Utilities, প্রতিটার Net FOB-এর % সহ (ইউজার, ২০২৬-১১-২৯); ডিসকাউন্ট থাকলে Net FOB কলাম দেখায়।
+
+#### বাকি রিপোর্ট (as-built, ২০২৬-১১-২৯)
+
+- সব Pre-Budget → Reports ফোল্ডারে; API `ReportApiController` (`/pre-budget/reports/{yarn|purchase/short|purchase/excess|accessories|approval|monthly|audit}` + `/export`), Excel প্রক্সি `/api/pre-budget/report-export?report=`; ওয়েব `components/prebudget/more-reports.jsx`।
+- **Yarn Report** (`YarnReport`): সুতার লাইন রিকুইজিশনে Total Req-এর অংশে ভাগ → Yarn Count / Composition / Yarn Type / GSM / Fabric Type; Required, From Stock, Need, Purchase, Excess/Shortage ও %, Avg Price, Stock Use, Main (Need), PI Value, Excess, Short Purchase, PI Total।
+- **Short / Excess Purchase**: স্টক + কেনা < বা > Total Req এমন সুতা/ওভেন লাইন; Short-এ সিদ্ধান্ত (কেনা হবে/হবে না) আর মূল্য শুধু 'কেনা হবে' লাইনে।
+- **Accessories Report** (`AccessoryReport`): BOM লাইন → স্টাইল / আইটেম / সাপ্লায়ার / বায়ার, আর স্টাইল × আইটেম।
+- **Approval Report**: প্রতিটা Finalize একটা দফা — কে কবে পাঠাল, প্রতি ধাপে কে কবে সই করল, ফেরত কতবার, কতদিন; অনুমোদনকারী ধরে সংখ্যা ও গড় ঘণ্টা; মাসে মাসে। (স্ট্যাটাস ফিল্টার নেই — সব পাঠানো বাজেট।)
+- **Monthly Summary**: অনুমোদনের মাস ধরে Approved বাজেট (বছর বাছাই), বায়ার অনুযায়ী, FOB-এর বার চার্ট, অপেক্ষায় থাকা ও Draft কার্ড।
+- **Audit Log**: `pb_changes`-এর প্রতিটা সেভ (batch) — কখন, মডিউল, কাজ, নম্বর, বদলানো ঘর, কে; পাতায় ৫০; শুধু `prebudget.master.manage` (অ্যাডমিন)।
+- টেস্ট: `BudgetApprovalTest::test_the_yarn_purchase_accessories_approval_monthly_and_audit_reports`।
+
+#### ১ kg-র কম Excess/Shortage = গোল করার পার্থক্য (২০২৬-১১-২৯)
+
+- Total Req পূর্ণ kg-তে দেখায় (308.269 → 308, দশমিক নেই — ইউজার ২০২৬-১১-২৯); Need to Purchase কাছের পূর্ণ kg-তে, ০.৫ হলে উপরে (`BudgetSheet::toWhole`; আগে সবসময় উপরে ছিল)। স্টক + PI আর Total Req-এর পার্থক্য দুই দিকেই ১ kg/yds-এর কম হলে Excess/Shortage = 0 (`BudgetSheet::ROUNDING`) — Purchase/Not Purchase প্রশ্ন আসে না, Short Value নেই, Short/Excess Purchase ও Yarn রিপোর্টে আসে না। আসল পার্থক্য API-তে `excess_exact`।
+- প্রভাব: Create Budget শিট (Excess/Shortage, Grand Total, প্রশ্ন), Budget Finalized, বাজেট প্রিন্ট, অ্যাপের Budget পেজ, Short/Excess Purchase, Yarn Report।
+- Stock Yarn Use-এর Full বোতাম আর 'Total Req-এর বেশি নয়' যাচাইও পূর্ণ kg ধরে (Total Req 308.269 → 308 পর্যন্ত স্টক)। ফলে স্টক 308 দিলে Need 0, Total Stock/Now Purchase 308, Excess 0।
+
+#### Norban-এর সাপ্লায়ার seeder (২০২৬-১১-২৯)
+
+- norbanlv-এর ১,৩৫০টা সাপ্লায়ার (একই মিল প্রতি ধরনে আলাদা সারি) → নাম ধরে ৮১৫টা, ধরনগুলো (Knit, Woven, Accessories, Trims) Goods / Service-এ একসাথে; বাংলাদেশ = LOCAL_NON_EPZ, অন্য দেশ = FOREIGN।
+- ডেটা `app/Modules/MaterialProcurement/Database/Data/norban_suppliers.json`, seed `NorbanSupplierSeed`, কমান্ড `php artisan erp:seed-norban-suppliers <কোম্পানি কোড>` — Supplier স্ক্রিনের নিয়মে, একই নাম থাকলে বাদ, বারবার চালানো নিরাপদ। erp:seed-masters-এ নেই (সব কোম্পানিতে যাবে না)।
+- dev-এ DAL-এ চালানো হয়েছে: ৮১৩টা নতুন (২টা নাম আগে থেকে ছিল), মোট ৮৩৮।

@@ -116,6 +116,145 @@ class BudgetApprovalTest extends TestCase
         $this->as()->patchJson('/api/v1/pre-budget/requisitions', ['rows' => [['id' => $req, 'version' => 1, 'values' => ['order_color' => 'Red']]]])->assertOk();
     }
 
+    /**
+     * The Budget Report (user, 2026-11-29): Approved budgets only unless
+     * asked; the sheet's costs added up again from the style rows; a revised
+     * budget leaves at once.
+     */
+    public function test_the_budget_report_counts_approved_budgets_and_adds_up_to_the_sheet(): void
+    {
+        [$no] = $this->readyBudget();
+        $this->assignSigners();
+        $report = fn (array $q = []) => $this->as()->getJson('/api/v1/pre-budget/reports/budget?'.http_build_query($q))->assertOk()->json('data');
+
+        // A draft is not counted unless Draft is asked for.
+        $this->assertSame(['APPROVED'], $report()['statuses']);
+        $this->assertSame(0, $report()['counts']['budgets']);
+        $this->assertSame(1, $report(['status' => ['DRAFT']])['counts']['budgets']);
+
+        $this->as()->postJson("/api/v1/pre-budget/budgets/{$no}/finalize")->assertOk();
+        foreach (BudgetApproval::STEPS as $step) {
+            $b = $this->asUser($this->signers[$step])->postJson("/api/v1/pre-budget/budgets/{$no}/decision", ['action' => 'approve'])->assertOk()->json('data');
+        }
+        $r = $report();
+        $this->assertSame(1, $r['counts']['budgets']);
+        $t = $r['totals'];
+        $this->assertEqualsWithDelta($b['fob']['gross'], $t['fob_value'], 0.01);
+        $this->assertEqualsWithDelta($b['costs']['yarn'], $t['yarn_value'], 0.01);
+        $this->assertEqualsWithDelta($b['costs']['knitting'], $t['knitting'], 0.01);
+        $this->assertEqualsWithDelta($b['costs']['dyeing'], $t['dyeing'], 0.01);
+        $this->assertEqualsWithDelta($b['costs']['accessories'], $t['accessories'], 0.01);
+        $this->assertEqualsWithDelta($b['costs']['cm'], $t['cm'], 0.01);
+        $this->assertEqualsWithDelta($b['costs']['total'], $t['total_cost'], 0.02);
+        // CM, All Utilities and the two together, as the sheet's last lines, with their % of the Net FOB.
+        $this->assertEqualsWithDelta($b['costs']['others'], $t['utilities'], 0.02);
+        $this->assertEqualsWithDelta(($b['costs']['cm'] + $b['costs']['others']) / $b['fob']['net'] * 100, $t['cm_utilities_pct'], 0.01);
+        $this->assertEqualsWithDelta($b['costs']['cm'] / $b['fob']['net'] * 100, $t['cm_pct'], 0.01);
+        $this->assertEqualsWithDelta($b['sections']['YARN']['totals']['total_req'], $t['required'], 0.01);
+        // Every view adds up to the same; the budget view names it, the factory view its factory.
+        foreach (['factory', 'budget', 'style', 'job', 'item'] as $v) {
+            $this->assertEqualsWithDelta($t['total_cost'], array_sum(array_column($r['views'][$v], 'total_cost')), 0.02, $v);
+        }
+        $this->assertSame($no, $r['views']['budget'][0]['budget_no']);
+        $this->assertSame('Norban Composite', $r['views']['factory'][0]['factory']);
+        $this->assertContains('C&A', $r['options']['buyer']);
+        $this->assertSame(0, $report(['buyer' => 'Nobody'])['counts']['budgets']);
+
+        // Excel, by style.
+        $this->as()->get('/api/v1/pre-budget/reports/budget/export?view=style')->assertOk();
+
+        // Revised: out at once, back only when approved again.
+        $this->as()->postJson("/api/v1/pre-budget/budgets/{$no}/revise")->assertCreated();
+        $this->assertSame(0, $report()['counts']['budgets']);
+    }
+
+    /**
+     * The other reports (user, 2026-11-29): Yarn, Short / Excess Purchase,
+     * Accessories, Approval, Monthly Summary and the Audit Log (admins only).
+     */
+    public function test_the_yarn_purchase_accessories_approval_monthly_and_audit_reports(): void
+    {
+        [$no] = $this->readyBudget();
+        $this->assignSigners();
+        $sheet = $this->as()->getJson("/api/v1/pre-budget/budgets/{$no}")->json('data');
+        $line = $sheet['sections']['YARN']['lines'][0];
+        // Bought 100 kg short, and the shortage bought later at $4.
+        $this->as()->patchJson("/api/v1/pre-budget/budgets/{$no}", ['version' => $sheet['version'], 'lines' => [
+            ['section' => 'YARN', 'key' => $line['key'], 'pi_qty' => $line['total_req'] - 100, 'price' => 4, 'shortage_action' => 'PURCHASE'],
+        ]])->assertOk();
+        $this->as()->postJson("/api/v1/pre-budget/budgets/{$no}/finalize")->assertOk();
+        foreach (BudgetApproval::STEPS as $step) {
+            $b = $this->asUser($this->signers[$step])->postJson("/api/v1/pre-budget/budgets/{$no}/decision", ['action' => 'approve'])->assertOk()->json('data');
+        }
+        $get = fn (string $path) => $this->as()->getJson("/api/v1/pre-budget/reports/{$path}")->assertOk()->json('data');
+
+        // Yarn: the line's figures, by yarn count.
+        $y = $get('yarn');
+        $this->assertEqualsWithDelta($b['sections']['YARN']['totals']['total_req'], $y['totals']['required'], 0.01);
+        $this->assertEqualsWithDelta(-100, round($y['totals']['diff']), 1);
+        $this->assertEqualsWithDelta(400, $y['totals']['short_value'], 0.01);
+        $this->assertCount(1, $y['views']['yarn_count']);
+
+        // Short Purchase lists the line; Excess Purchase does not.
+        $short = $get('purchase/short');
+        $this->assertCount(1, $short['rows']);
+        $this->assertSame(['PURCHASE', 400.0], [$short['rows'][0]['action'], (float) $short['rows'][0]['value']]);
+        $this->assertCount(0, $get('purchase/excess')['rows']);
+
+        // Accessories: the BOM's value, by item and in the style × item table.
+        $acc = $get('accessories');
+        $this->assertEqualsWithDelta($b['costs']['accessories'], $acc['totals']['value'], 0.01);
+        $this->assertSame('Care Label', $acc['views']['item'][0]['item']);
+        $this->assertSame(['Care Label'], $acc['matrix']['items']);
+
+        // Approval: one round, each step signed, no returns; each signer approved one.
+        $ap = $get('approval');
+        $this->assertSame(1, $ap['summary']['approved']);
+        $this->assertSame(BudgetApproval::STEPS, $ap['steps']);
+        $this->assertSame([$this->signers['Merchandising Head']->name, $this->signers['CFO']->name, $this->signers['MD']->name], array_column($ap['rows'][0]['steps'], 'by'));
+        $this->assertSame([1, 1, 1], array_column($ap['approvers'], 'approved'));
+
+        // Monthly Summary: the month it was approved.
+        $m = $get('monthly');
+        $this->assertSame(1, $m['totals']['budgets']);
+        $this->assertEqualsWithDelta($b['fob']['gross'], $m['totals']['fob_value'], 0.01);
+        $this->assertSame(1, collect($m['months'])->sum('budgets'));
+
+        // Excel for each.
+        foreach (['yarn/export?view=gsm', 'purchase/short/export', 'accessories/export?view=matrix', 'approval/export', 'monthly/export?view=buyer', 'audit/export'] as $x) {
+            $this->as()->get("/api/v1/pre-budget/reports/{$x}")->assertOk();
+        }
+
+        // The Audit Log: every save, for admins only.
+        $audit = $get('audit');
+        $this->assertContains('FINALIZE', array_column($audit['rows'], 'kind'));
+        $this->assertSame($no, collect($audit['rows'])->firstWhere('kind', 'FINALIZE')['ref']);
+        $this->asUser($this->signers['CFO'])->getJson('/api/v1/pre-budget/reports/audit')->assertForbidden();
+    }
+
+    /**
+     * The merchandising roles (user, 2026-11-29): Merchandiser creates, edits,
+     * prints and exports; the Merchandising Head also deletes and approves;
+     * neither holds Pre-Budget's setup. A Merchandiser cannot sign a budget.
+     */
+    public function test_merchandiser_and_head_hold_pre_budget_and_dev_sample_as_agreed(): void
+    {
+        $merch = TenantFixture::user($this->delta, 'MERCHANDISER', 'merch@delta.test');
+        $head = TenantFixture::user($this->delta, 'MERCHANDISING_HEAD', 'head@delta.test');
+        $grants = fn (User $u) => collect($this->asUser($u)->getJson('/api/v1/auth/permissions')->assertOk()->json('data.permissions'))
+            ->filter(fn ($p) => str_starts_with($p, 'prebudget.') || str_starts_with($p, 'devsample.'))->sort()->values()->all();
+        $this->assertEqualsCanonicalizing(['prebudget.view', 'prebudget.create', 'prebudget.update', 'prebudget.print', 'prebudget.export',
+            'devsample.view', 'devsample.create', 'devsample.update', 'devsample.report', 'devsample.print', 'devsample.export'], $grants($merch));
+        $this->assertEqualsCanonicalizing(['prebudget.view', 'prebudget.view_all', 'prebudget.create', 'prebudget.update', 'prebudget.delete', 'prebudget.approve', 'prebudget.print', 'prebudget.export',
+            'devsample.view', 'devsample.view_all', 'devsample.create', 'devsample.update', 'devsample.delete', 'devsample.report', 'devsample.print', 'devsample.export'], $grants($head));
+
+        // A Merchandiser cannot sign, even a budget waiting (refused, or not even shown when it is another team's buyer).
+        [$no] = $this->readyBudget();
+        $this->assignSigners();
+        $this->as()->postJson("/api/v1/pre-budget/budgets/{$no}/finalize")->assertOk();
+        $this->assertContains($this->asUser($merch)->postJson("/api/v1/pre-budget/budgets/{$no}/decision", ['action' => 'approve'])->status(), [403, 404]);
+    }
+
     public function test_the_phones_budget_list_shows_every_budget_as_a_card_with_its_counts_and_filters(): void
     {
         $id = $this->as()->postJson('/api/v1/pre-budget/requisitions', ['rows' => [['values' => $this->knit()]]])->json('data.rows.0.id');

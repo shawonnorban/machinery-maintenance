@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\PreBudget\Http\Controllers\Api\BomApiController;
 use App\Modules\PreBudget\Http\Controllers\Api\BomColumnApiController;
+use App\Modules\PreBudget\Http\Controllers\Api\ReportApiController;
 use App\Modules\PreBudget\Http\Controllers\Api\BudgetApiController;
 use App\Modules\PreBudget\Http\Controllers\Api\ColumnApiController;
 use App\Modules\PreBudget\Http\Controllers\Api\DashboardApiController;
@@ -44,6 +45,22 @@ Route::middleware(['api.auth', 'throttle:api'])->prefix('pre-budget')->name('pre
     Route::get('/budgets/finalized', [BudgetApiController::class, 'finalized'])->name('budgets.finalized');
     // The phone's Budget List: every budget reached, as cards.
     Route::get('/budgets/cards', [BudgetApiController::class, 'cards'])->name('budgets.cards');
+    Route::get('/budgets/overviews', [BudgetApiController::class, 'overviews'])->name('budgets.overviews');
+    // Reports (user, 2026-11-29).
+    Route::get('/reports/budget', [ReportApiController::class, 'budget'])->name('reports.budget');
+    Route::get('/reports/budget/export', [ReportApiController::class, 'budgetExport'])->name('reports.budget.export');
+    Route::get('/reports/yarn', [ReportApiController::class, 'yarn'])->name('reports.yarn');
+    Route::get('/reports/yarn/export', [ReportApiController::class, 'yarnExport'])->name('reports.yarn.export');
+    Route::get('/reports/purchase/{kind}', [ReportApiController::class, 'purchases'])->whereIn('kind', ['short', 'excess'])->name('reports.purchase');
+    Route::get('/reports/purchase/{kind}/export', [ReportApiController::class, 'purchasesExport'])->whereIn('kind', ['short', 'excess'])->name('reports.purchase.export');
+    Route::get('/reports/accessories', [ReportApiController::class, 'accessories'])->name('reports.accessories');
+    Route::get('/reports/accessories/export', [ReportApiController::class, 'accessoriesExport'])->name('reports.accessories.export');
+    Route::get('/reports/approval', [ReportApiController::class, 'approval'])->name('reports.approval');
+    Route::get('/reports/approval/export', [ReportApiController::class, 'approvalExport'])->name('reports.approval.export');
+    Route::get('/reports/monthly', [ReportApiController::class, 'monthly'])->name('reports.monthly');
+    Route::get('/reports/monthly/export', [ReportApiController::class, 'monthlyExport'])->name('reports.monthly.export');
+    Route::get('/reports/audit', [ReportApiController::class, 'audit'])->name('reports.audit');
+    Route::get('/reports/audit/export', [ReportApiController::class, 'auditExport'])->name('reports.audit.export');
     Route::post('/budgets/{no}/finalize', [BudgetApiController::class, 'finalize'])->name('budgets.finalize');
     Route::post('/budgets/{no}/withdraw', [BudgetApiController::class, 'withdraw'])->name('budgets.withdraw');
     Route::post('/budgets/{no}/decision', [BudgetApiController::class, 'decide'])->name('budgets.decision');

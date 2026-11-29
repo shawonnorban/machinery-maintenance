@@ -129,6 +129,11 @@ class BudgetTest extends TestCase
         $this->assertEquals(array_sum(array_column($o['rows'], 'fob_value')), $o['totals']['fob_value']);
         $this->as()->getJson('/api/v1/pre-budget/budgets/PB-NOPE-0000-0001/overview')->assertNotFound();
 
+        // The Overview index (user, 2026-11-29): the budget as one line, its orders added up once.
+        $line = collect($this->as()->getJson('/api/v1/pre-budget/budgets/overviews')->assertOk()->json('data'))->firstWhere('budget_no', $no);
+        $this->assertSame(['C&A', 'Clockhouse', 'Norban Composite'], [$line['buyer'], $line['brand'], $line['factory']]);
+        $this->assertEquals([$o['totals']['order_qty'], $o['totals']['fob_value']], [$line['order_qty'], $line['fob_value']]);
+
         // Excel: the title over the table, a line per style, the totals.
         $file = $this->as()->get("/api/v1/pre-budget/budgets/{$no}/overview/export")->assertOk();
         $path = tempnam(sys_get_temp_dir(), 'ov').'.xlsx';
@@ -229,6 +234,12 @@ class BudgetTest extends TestCase
             ->assertOk()->assertJsonPath('data.sections.YARN.lines.0.value', 6480);
         $this->as()->patchJson("/api/v1/pre-budget/budgets/{$no}", ['version' => $saved['version'], 'contract_no' => 'x'])->assertStatus(409);
         $this->assertSame(3, DB::table('pb_changes')->where('subject', 'BUDGET')->distinct('batch')->count('batch')); // created, two edits
+
+        // Under a whole kg either way is the rounding, not a shortage (user, 2026-11-29): no Purchase asked, nothing bought short.
+        $version = $this->as()->getJson("/api/v1/pre-budget/budgets/{$no}")->json('data.version');
+        $line = $this->as()->patchJson("/api/v1/pre-budget/budgets/{$no}", ['version' => $version, 'lines' => [['section' => 'YARN', 'key' => $key, 'pi_qty' => 1810.5, 'price' => 3.6, 'shortage_action' => 'PURCHASE']]])
+            ->assertOk()->json('data.sections.YARN.lines.0');
+        $this->assertEquals([0, -0.5, 0, null], [$line['excess'], $line['excess_exact'], $line['short_value'], $line['shortage_action']]);
     }
 
     public function test_styles_come_and_go_a_requisition_in_a_budget_stays_and_a_draft_budget_is_deleted(): void

@@ -187,6 +187,7 @@
         }
     },
     "btn": {
+        "excel": "Excel",
         "add_new": "Add New Sample",
         "report": "Pivot Report",
         "print": "Print",
@@ -230,6 +231,7 @@
         "columns_hint": "Choose the columns the list and print show."
     },
     "report": {
+        "title": "Running Development Sample Summary",
         "summary": "STYLE NAME/NUMBER",
         "detail": "STYLE NAME/NUMBER (Detail by Buyer)",
         "show_in_report": "Show in report:",
@@ -374,5 +376,9 @@
             "RECALC": "Recalculated",
             "RESTORE": "Restored"
         }
+    },
+    "print": {
+        "title": "Development Samples",
+        "forbidden": "You may not print development samples."
     }
 }

@@ -1,5 +1,8 @@
 import { dmy, nf, rate, usd } from "./format";
 
+// Kg shown whole, as on the sheet (user, 2026-11-29).
+const qd = (v) => nf(v);
+
 /*
  * Budget Print — Norban's "Pre-Budget Approval : <factory>" PDF: the header
  * with the Item Wise Summary on its right, the Knit Yarn and Woven Fabric
@@ -49,9 +52,11 @@ function Requisition({ section, data }) {
   const px = [...w.fixed, ...suppliers.map(() => 123), ...w.tail, ...(remarks ? [174] : [])];
   const sum = px.reduce((a, b) => a + b, 0);
   const pct = (p) => `${((p / sum) * 100).toFixed(3)}%`;
-  const short = lines.some((l) => Math.round(l.excess ?? 0) < 0 && l.shortage_action !== "NOT_PURCHASE");
+  // The sheet's excess is already 0 under a whole kg / yd (BudgetSheet::ROUNDING); quantities keep their decimals.
+  const qn = (v) => nf(v);
+  const short = lines.some((l) => (l.excess ?? 0) < 0 && l.shortage_action !== "NOT_PURCHASE");
   const price = (l) => l.price ?? l.lowest_price;
-  const excess = (v) => `${Math.round(v ?? 0) > 0 ? "+" : ""}${nf(v)} ${unit}`;
+  const excess = (v) => `${(v ?? 0) > 0 ? "+" : ""}${qn(v)} ${unit}`;
   const stock = (qty, value, has) => (has ? (<><span>{nf(qty)} {unit}</span><span className="stock-sep">{usd(value)}</span></>) : "—");
 
   return (
@@ -84,12 +89,12 @@ function Requisition({ section, data }) {
               ) : (
                 <><td className="c">{l.style}</td><td className="c">{l.composition}</td><td className="c">{l.fabrication}</td></>
               )}
-              <td className="c">{nf(l.total_req)} {unit}</td>
+              <td className="c">{qn(l.total_req)} {unit}</td>
               <td className={`c${l.stock_qty ? " bold" : ""}`}>{stock(l.stock_qty, l.stock_value, (l.stock_qty ?? 0) > 0)}</td>
               <td className="c nw">{nf(l.need_to_purchase)} {unit}</td>
               <td className="c nw tint">{nf(l.pi_qty)} {unit}</td>
-              <td className="c tint">{nf(l.stock_purchase)} {unit}</td>
-              <td className={`c${Math.round(l.excess ?? 0) !== 0 ? " bold" : ""}`}>{excess(l.excess)}</td>
+              <td className="c tint">{qn(l.stock_purchase)} {unit}</td>
+              <td className={`c${(l.excess ?? 0) !== 0 ? " bold" : ""}`}>{excess(l.excess)}</td>
               {suppliers.map((s) => <td key={s} className="c nw">{rate(l.supplier_prices?.[s])}</td>)}
               <td className="c nw tint">{rate(price(l))}</td>
               <td className="c tint">{usd(l.value)}</td>
@@ -98,11 +103,11 @@ function Requisition({ section, data }) {
           ))}
           <tr className="b">
             <td colSpan={yarn ? 3 : 4} className="r">Grand Total</td>
-            <td className="c">{nf(totals.total_req)} {unit}</td>
+            <td className="c">{qn(totals.total_req)} {unit}</td>
             <td className="c">{stock(totals.stock_qty, totals.stock_value, true)}</td>
             <td className="c">{nf(totals.need_to_purchase)} {unit}</td>
             <td className="c tint">{nf(totals.pi_qty)} {unit}</td>
-            <td className="c tint">{nf(totals.stock_purchase)} {unit}</td>
+            <td className="c tint">{qn(totals.stock_purchase)} {unit}</td>
             <td className="c">{excess(totals.excess)}</td>
             {suppliers.map((s) => <td key={s} />)}
             <td className="tint" />
@@ -258,16 +263,16 @@ export function BudgetPrint({ b, byFabrication = false }) {
             <td>
               <Summary
                 head={[byFabrication ? "Fabrication" : "Fabric Type", "Order Qty (Pcs)", "Total Yarn (Kg)"]}
-                rows={yarnSum.rows.map((r) => [(byFabrication ? r.fabrication : r.fabric_type) || "Unknown", `${nf(r.order_qty)} pcs`, `${nf(r.total_req)} kg`])}
-                total={["Total", `${nf(yarnSum.total.order_qty)} pcs`, `${nf(yarnSum.total.total_req)} kg`]}
+                rows={yarnSum.rows.map((r) => [(byFabrication ? r.fabrication : r.fabric_type) || "Unknown", `${nf(r.order_qty)} pcs`, `${qd(r.total_req)} kg`])}
+                total={["Total", `${nf(yarnSum.total.order_qty)} pcs`, `${qd(yarnSum.total.total_req)} kg`]}
               />
             </td>
             <td />
             <td>
               <Summary
                 head={["Delivery Date", "Total No of Style", "Total Order Qty", "Total Order Value", "Total Req Yarn (Kg)"]}
-                rows={b.delivery_summary.rows.map((r) => [dmy(r.delivery_date), nf(r.no_of_style), `${nf(r.order_qty)} pcs`, usd(r.fob_value), `${nf(r.total_req)} kg`])}
-                total={["Grand Total", nf(b.delivery_summary.total.no_of_style), `${nf(b.delivery_summary.total.order_qty)} pcs`, usd(b.delivery_summary.total.fob_value), `${nf(b.delivery_summary.total.total_req)} kg`]}
+                rows={b.delivery_summary.rows.map((r) => [dmy(r.delivery_date), nf(r.no_of_style), `${nf(r.order_qty)} pcs`, usd(r.fob_value), `${qd(r.total_req)} kg`])}
+                total={["Grand Total", nf(b.delivery_summary.total.no_of_style), `${nf(b.delivery_summary.total.order_qty)} pcs`, usd(b.delivery_summary.total.fob_value), `${qd(b.delivery_summary.total.total_req)} kg`]}
               />
             </td>
             <td />
@@ -285,16 +290,16 @@ export function BudgetPrint({ b, byFabrication = false }) {
                 <td>
                   <Summary
                     head={["Fabrication", "Orders", "Total Fabric (yds)"]}
-                    rows={wovenFab.map((r) => [r.fabrication, nf(r.n), `${nf(r.req)} yds`])}
-                    total={["Total", nf(wovenFab.reduce((a, r) => a + r.n, 0)), `${nf(wovenFab.reduce((a, r) => a + r.req, 0))} yds`]}
+                    rows={wovenFab.map((r) => [r.fabrication, nf(r.n), `${qd(r.req)} yds`])}
+                    total={["Total", nf(wovenFab.reduce((a, r) => a + r.n, 0)), `${qd(wovenFab.reduce((a, r) => a + r.req, 0))} yds`]}
                   />
                 </td>
                 <td />
                 <td>
                   <Summary
                     head={["Delivery Date", "Total No of Style", "Total Order Qty", "Total Order Value", "Total Req Fabric (Yds)"]}
-                    rows={wovenDelivery.rows.map((r) => [dmy(r.delivery_date), nf(r.no_of_style), `${nf(r.order_qty)} pcs`, usd(r.fob_value), `${nf(r.total_req)} yds`])}
-                    total={["Grand Total", nf(wovenDelivery.total.no_of_style), `${nf(wovenDelivery.total.order_qty)} pcs`, usd(wovenDelivery.total.fob_value), `${nf(wovenDelivery.total.total_req)} yds`]}
+                    rows={wovenDelivery.rows.map((r) => [dmy(r.delivery_date), nf(r.no_of_style), `${nf(r.order_qty)} pcs`, usd(r.fob_value), `${qd(r.total_req)} yds`])}
+                    total={["Grand Total", nf(wovenDelivery.total.no_of_style), `${nf(wovenDelivery.total.order_qty)} pcs`, usd(wovenDelivery.total.fob_value), `${qd(wovenDelivery.total.total_req)} yds`]}
                   />
                 </td>
                 <td />

@@ -366,6 +366,23 @@ class DevSampleTest extends TestCase
         ], $over);
     }
 
+    /**
+     * Print and Excel by their own grants (user, 2026-11-29): the list's Excel
+     * (shown columns, ticked rows) and the Pivot Report's; the merchandiser of
+     * this test (no print / export) is refused, and the list tells the page.
+     */
+    public function test_the_list_and_pivot_report_export_to_excel_only_with_the_export_grant(): void
+    {
+        $id = $this->api($this->owner)->postJson('/api/v1/dev-sample/samples', ['rows' => [['values' => $this->sample()]]])->assertCreated()->json('data.rows.0.id');
+        $this->api($this->owner)->getJson('/api/v1/dev-sample/meta')->assertOk()->assertJsonPath('data.can.print', true)->assertJsonPath('data.can.export', true);
+        $file = $this->api($this->owner)->get("/api/v1/dev-sample/samples/export?cols=buyer,styling&ids[]={$id}")->assertOk();
+        $this->assertStringContainsString('spreadsheetml', (string) $file->headers->get('Content-Type'));
+        $this->api($this->owner)->get('/api/v1/dev-sample/report/export')->assertOk();
+
+        $this->api($this->merchant)->getJson('/api/v1/dev-sample/meta')->assertOk()->assertJsonPath('data.can.export', false);
+        $this->api($this->merchant)->get('/api/v1/dev-sample/samples/export')->assertForbidden();
+    }
+
     private function api(User $user): static
     {
         $this->flushHeaders();

@@ -103,7 +103,8 @@ final class BudgetApproval
             'history' => $history->map(fn (ApprovalAction $a) => ['action' => $a->action, 'step' => $a->step, 'by' => $names[$a->approver_id] ?? null, 'at' => $a->acted_at?->toIso8601String(), 'comment' => $a->comment])->all(),
             'submitted_at' => $b->submitted_at?->toIso8601String(), 'submitted_by' => $names[$b->submitted_by] ?? null,
             'approved_at' => $b->approved_at?->toIso8601String(), 'approved_by' => $names[$b->approved_by] ?? null,
-            'can_act' => $request !== null && $user !== null && app(DecideApproval::class)->canAct($request, $user),
+            // Signing also takes Pre-Budget's Approve or the Approval Center's (BudgetApiController::decide, user 2026-11-29).
+            'can_act' => $request !== null && $user !== null && ($user->can('prebudget.approve') || $user->can('approval.request.approve')) && app(DecideApproval::class)->canAct($request, $user),
         ];
     }
 

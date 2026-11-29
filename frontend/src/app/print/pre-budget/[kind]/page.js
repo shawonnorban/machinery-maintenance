@@ -55,6 +55,10 @@ export default async function PreBudgetPrint({ params, searchParams }) {
   const k = KINDS[kind];
   if (!k) notFound();
   const t = await getT("prebudget");
+  // Print is prebudget.print's (user, 2026-11-29); Store prints its stock papers, a signer the budget it signs.
+  const granted = (await apiFetch("/auth/permissions").catch(() => ({ permissions: [] }))).permissions ?? [];
+  const may = granted.includes("prebudget.print") || granted.includes("approval.request.approve") || (["declaration", "stock-use"].includes(kind) && granted.includes("prebudget.stock"));
+  if (!may) return <p style={{ padding: 24, fontFamily: "Segoe UI, Arial, sans-serif" }}>{t("print.forbidden")}</p>;
 
   if (kind === "requisitions") {
     try {

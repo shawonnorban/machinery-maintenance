@@ -162,19 +162,7 @@ function ErpSidebar({ modules, collapsed = false, moduleCount = 0 }) {
         })}
       </nav>
 
-      {!collapsed ? (
-        <div className="m-3 rounded-md border border-border bg-surface p-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-foreground">{t("system_status")}</span>
-            <span className="inline-flex items-center gap-1 rounded-full bg-success-subtle px-2 py-0.5 text-[10px] font-semibold tracking-wide text-success uppercase">
-              <span className="size-1.5 rounded-full bg-success" aria-hidden />
-              {t("system_live")}
-            </span>
-          </div>
-          <p className="mt-1.5 text-xs text-success">{t("all_systems_operational")}</p>
-          <p className="mt-0.5 text-[11px] font-medium text-foreground">{t("modules_count", { count: moduleCount })}</p>
-        </div>
-      ) : null}
+      {/* No System Status card (user, 2026-11-29). */}
     </div>
   );
 }

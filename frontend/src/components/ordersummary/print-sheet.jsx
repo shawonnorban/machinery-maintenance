@@ -24,9 +24,10 @@ const toneBg = (tone) => {
 
 const widthOf = (c) => Math.max(36, Math.round((Number(c.width) || 90) * 0.8));
 
-export function OrderSummaryPrint({ rows, columns, groups, totals }) {
+export function OrderSummaryPrint({ rows, columns, groups, totals, heading = "BUYER RUNNING ORDER SUMMARY" }) {
   const buyers = [...new Set(rows.map((r) => r.values?.buyer).filter(Boolean))].sort();
-  const title = `${buyers.length ? `${buyers.slice(0, 3).join(", ").toUpperCase()}${buyers.length > 3 ? " …" : ""} ` : ""}BUYER RUNNING ORDER SUMMARY`;
+  // The sheet's own heading after the buyers (Dev Sample: "BUYER DEVELOPMENT SAMPLE STATUS", user 2026-11-29).
+  const title = `${buyers.length ? `${buyers.slice(0, 3).join(", ").toUpperCase()}${buyers.length > 3 ? " …" : ""} ` : ""}${heading}`;
   const summed = columns.filter((c) => totals?.[c.key] !== undefined && totals[c.key] !== null);
   // The group row: runs of neighbouring columns of one group.
   const runs = [];

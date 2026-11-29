@@ -142,7 +142,7 @@
 .nbp-stock table.g th.h-import { background: #fbf0e1; }
 .nbp-stock table.g th.h-local { background: #eaf1fb; }
 .nbp-stock table.g th.h-grand { background: #e4f3ef; }
-.nbp-stock .summary { width: 57%; margin: 0 0 6px auto; }
+.nbp-stock table.g.summary { width: 57%; margin: 0 0 6px auto; }
 .nbp-stock .block { margin-bottom: 6px; }
 /* Use from Stock: the store's own lighter look (rounded card, light lines) */
 .nbp-store .card { border: 1px solid #e1e4e8; border-radius: 4px; padding: 14px; }
@@ -152,7 +152,8 @@
 .nbp-store table.g th.h-import { background: #fbf0e1; color: #b45309; }
 .nbp-store table.g th.h-local { background: #eaf1fb; color: #2b5fad; }
 .nbp-store table.g th.h-grand { background: #e4f3ef; color: #0b5548; }
-.nbp-store .summary { width: 100%; }
+/* The summary sits small on the right, as on the declaration (user, 2026-11-29). */
+.nbp-store table.g.summary { width: 57%; margin: 0 0 6px auto; }
 .nbp-store .sub-card { border: 1px solid #e1e4e8; border-radius: 4px; margin-top: 14px; }
 .nbp-store .sub-card .nbp-ttl { padding: 11px 14px; border-bottom: 1px solid #e1e4e8; }
 

@@ -38,6 +38,39 @@ final class BudgetOverview
     ];
 
     /** @return array<string, mixed> */
+    /**
+     * One budget as a line of the Budget Overview index (user, 2026-11-29:
+     * pick the budget from a list, not by its number): factories, buyer,
+     * brands, job numbers, Order Qty, FOB Price (the one price, else the
+     * average), FOB Value and the PO-wise RFI/SD dates — each order counted once.
+     *
+     * @param  Collection<string, string>  $factories  code => name
+     * @return array<string, mixed>
+     */
+    public static function summary(PbBudget $b, Collection $factories): array
+    {
+        $vals = OrderLink::countOnce($b->requisitions->sortBy('serial_no')->values())->map(fn (PbRequisition $r) => $r->values ?? []);
+        $num = fn ($v) => is_numeric($v) ? (float) $v : null;
+        $text = fn ($v) => trim((string) (is_array($v) ? implode(', ', $v) : ($v ?? '')));
+        $join = fn (Collection $list, string $sep = ' / ') => $list->map($text)->filter(fn ($v) => $v !== '')->unique()->implode($sep) ?: null;
+        $qty = $vals->sum(fn ($v) => $num($v['order_qty'] ?? null) ?? 0);
+        $value = $vals->sum(fn ($v) => $num($v['fob_value'] ?? null) ?? 0);
+        $prices = $vals->map(fn ($v) => $num($v['fob_price'] ?? null))->filter(fn ($p) => $p !== null)->unique()->values();
+
+        return [
+            'budget_no' => $b->label(), 'status' => $b->status,
+            'factory' => $join($vals->pluck('factory')->map(fn ($code) => $factories[$text($code)] ?? $code)),
+            'buyer' => $b->buyer_name ?: $join($vals->pluck('buyer')),
+            'brand' => $join($vals->pluck('brand')),
+            'job_no' => $join($vals->pluck('job_no'), ', '),
+            'order_qty' => round($qty, 2),
+            'fob_price' => $prices->count() === 1 ? $prices[0] : ($qty > 0 && $prices->count() > 1 ? round($value / $qty, 4) : null),
+            'fob_value' => round($value, 2),
+            'rfi_sd_dates' => $vals->map(fn ($v) => $v['po_wise_rfi_sd_date'] ?? null)->filter(fn ($d) => is_string($d) && $d !== '')->map(fn ($d) => substr($d, 0, 10))->unique()->sort()->values()->all(),
+            'updated_at' => $b->updated_at?->toIso8601String(),
+        ];
+    }
+
     public static function data(PbBudget $b): array
     {
         $sheet = new RequisitionSheet($b->company_id);

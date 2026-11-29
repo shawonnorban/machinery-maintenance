@@ -64,10 +64,11 @@ function SampleSheet({ mode, meta, data, queryString, act }) {
       companions: { last_price_quote_date: "last_price_quote_by" },
       // Job No in the company's form (26NCL00001); no factory column here, so the dialog picks the factory.
       jobNo: { column: "job_no", factory: null, url: "/api/job-numbers?module=ds" },
-      excelUrl: null, // Order Summary's book-layout Excel is not the samples'.
-      printUrl: null,
+      // Print and Excel of what the list shows, each by its own grant (user, 2026-11-29).
+      excelUrl: meta.can?.export ? "/api/dev-sample/export?kind=list" : null,
+      printUrl: meta.can?.print ? "/print/dev-sample" : null,
     }),
-    [],
+    [meta.can?.export, meta.can?.print],
   );
 
   // The summary cards live on the Dashboard (user, 2026-11-21); the sheet stands alone, like Order Summary's.

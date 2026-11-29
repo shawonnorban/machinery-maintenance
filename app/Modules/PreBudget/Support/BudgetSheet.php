@@ -20,7 +20,7 @@ use Illuminate\Support\Collection;
  *  - Knit Yarn lines: the Knit requisitions by Yarn Count + Composition;
  *    Woven lines: the Woven requisitions by Style + Composition + Fabrication
  *    (user, 2026-11-19). Total Req is their Total Req, in kg / yds.
- *  - Need to Purchase = Total Req − Use from Stock, up to a whole kg / yd
+ *  - Need to Purchase = Total Req − Use from Stock, to the nearest whole kg / yd
  *    (changeable); PI Qty = what is bought now (the Need unless typed);
  *    Total Stock/Now Purchase = stock + PI Qty; Excess/Shortage = that − Total
  *    Req; a shortage marked Purchase is bought short (its value counted).
@@ -41,6 +41,13 @@ use Illuminate\Support\Collection;
  */
 final class BudgetSheet
 {
+    /**
+     * Less than one whole kg / yd either way is the need's rounding up, not an
+     * excess or a shortage (user, 2026-11-29: 308.269 kg needed, 309 bought,
+     * showed "+1 kg"; 308 bought asked Purchase / Not Purchase for 0.27 kg).
+     */
+    public const ROUNDING = 1.0;
+
     public const SECTIONS = ['YARN', 'WOVEN'];
 
     /** What a requisition's line stands for in its section, or null when it has none (no yarn count yet …). */
@@ -247,7 +254,7 @@ final class BudgetSheet
         // Use from Stock: the line's stock lots (Stock Yarn Use).
         $stockQty = round($lots->sum('qty'), 3);
         $stockValue = round($lots->sum(fn (PbStockLot $l) => $l->qty * ($l->price ?? 0)), 2);
-        $needWorked = self::upToWhole(max($totalReq - $stockQty, 0));
+        $needWorked = self::toWhole(max($totalReq - $stockQty, 0));
         $need = $typed?->need_to_purchase ?? $needWorked;
         $pi = $typed?->pi_qty ?? $need;
         $prices = [];
@@ -259,7 +266,8 @@ final class BudgetSheet
         $lowest = $offered === [] ? null : min($offered);
         $price = $typed?->price ?? $lowest;
         $stockPurchase = round($stockQty + $pi, 3);
-        $diff = round($stockPurchase - $totalReq, 3);
+        $exact = round($stockPurchase - $totalReq, 3);
+        $diff = abs($exact) < self::ROUNDING ? 0.0 : $exact;
         $action = $typed?->shortage_action;
         $value = $price === null ? 0.0 : round($pi * $price, 2);
         $short = $diff < 0 && $action === 'PURCHASE' && $price !== null ? round(-$diff * $price, 2) : 0.0;
@@ -273,7 +281,7 @@ final class BudgetSheet
             'total_req' => $totalReq, 'stock_qty' => $stockQty, 'stock_value' => $stockValue,
             'need_to_purchase' => $need, 'need_worked' => $needWorked, 'need_typed' => $typed?->need_to_purchase !== null,
             'pi_qty' => $pi, 'pi_typed' => $typed?->pi_qty !== null,
-            'stock_purchase' => $stockPurchase, 'excess' => $diff, 'shortage_action' => $action,
+            'stock_purchase' => $stockPurchase, 'excess' => $diff, 'excess_exact' => $exact, 'shortage_action' => $diff < 0 ? $action : null,
             'supplier_prices' => $prices, 'lowest_price' => $lowest, 'price' => $price, 'price_typed' => $typed?->price !== null,
             'value' => $value, 'short_value' => $short, 'remarks' => $typed?->remarks,
             'no_stock' => (bool) $typed?->no_stock,
@@ -296,10 +304,15 @@ final class BudgetSheet
         ];
     }
 
-    /** Up to a whole kg / yd (user, 2026-11-19), float noise aside. */
-    public static function upToWhole(float $qty): float
+    /**
+     * The nearest whole kg / yd, half up, float noise aside (user, 2026-11-29:
+     * was always up — 308.269 kg asked 309 to buy, and 0.269 left after 308
+     * from stock asked 1). What is left either way is under 1 kg / yd, which
+     * the sheet counts as no excess or shortage (ROUNDING).
+     */
+    public static function toWhole(float $qty): float
     {
-        return (float) ceil(round($qty, 6) - 1e-9);
+        return (float) round(round($qty, 6), 0, PHP_ROUND_HALF_UP);
     }
 
     /**

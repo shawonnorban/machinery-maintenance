@@ -3,12 +3,13 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ArrowLeft, RotateCcw, Search } from "lucide-react";
+import { ArrowLeft, FileSpreadsheet, Printer, RotateCcw, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useT } from "@/lib/i18n";
+import { printDocument } from "@/lib/print-document";
 
 /*
  * Dev Sample Status → Pivot Report (AnnotechERP 31/01), Norban's "Running
@@ -41,6 +42,47 @@ function PivotReport({ data, lookups, query }) {
   const status = label("sample_status");
   const nodeLabel = (n) => (n.label === BLANK ? t("report.blank") : n.level === "sample_type" ? label("sample_type")(n.label) : n.label);
   const { summary, detail } = data;
+  // Print and Excel, each by its own grant (user, 2026-11-29): the report as shown — summary, then the detail tree.
+  const reportQuery = () => {
+    const p = new URLSearchParams();
+    if (query.season) p.set("season", query.season);
+    if (query.buyer) p.set("buyer", query.buyer);
+    for (const l of query.levels ?? []) p.append("levels[]", l);
+    return p;
+  };
+  const excelHref = () => {
+    const p = reportQuery();
+    p.set("kind", "report");
+    return `/api/dev-sample/export?${p}`;
+  };
+  const flat = (nodes, depth = 0) => nodes.flatMap((n) => [[n, depth], ...flat(n.children ?? [], depth + 1)]);
+  const print = () =>
+    printDocument({
+      title: t("report.title"),
+      orientation: "landscape",
+      meta: [
+        [t("f.season"), query.season || t("report.all_seasons")],
+        [t("f.buyer"), lookups.buyers.find((b) => b.value === query.buyer)?.label ?? t("report.all_buyers")],
+      ],
+      sections: [
+        {
+          title: t("report.summary"),
+          columns: [{ label: t("report.buyer") }, ...summary.columns.map((c) => ({ label: confirmation(c), align: "center" })), { label: t("report.grand_total"), align: "center" }],
+          rows: summary.rows.map((r) => [r.buyer === BLANK ? t("report.blank") : r.buyer, ...summary.columns.map((c) => r.cells[c] ?? ""), r.total]),
+          foot: [[{ v: t("report.grand_total"), bold: true }, ...summary.columns.map((c) => ({ v: summary.totals[c] ?? "", bold: true })), { v: summary.grand, bold: true }]],
+          empty: t("report.empty"),
+          dense: true,
+        },
+        {
+          title: t("report.detail"),
+          columns: [{ label: t("report.row_labels") }, ...detail.columns.map((c) => ({ label: status(c), align: "center" })), { label: t("report.grand_total"), align: "center" }],
+          rows: flat(detail.tree).map(([n, depth]) => [{ v: `${"    ".repeat(depth)}${nodeLabel(n)}`, bold: depth === 0 }, ...detail.columns.map((c) => n.counts[c] ?? ""), n.counts.total]),
+          foot: [[{ v: t("report.grand_total"), bold: true }, ...detail.columns.map((c) => ({ v: detail.totals[c] ?? "", bold: true })), { v: detail.totals.total, bold: true }]],
+          empty: t("report.empty"),
+          dense: true,
+        },
+      ],
+    });
 
   return (
     <div className="flex flex-col gap-5">
@@ -66,9 +108,21 @@ function PivotReport({ data, lookups, query }) {
           <Button type="button" variant="outline" onClick={() => go({ levels: query.levels })}>
             <RotateCcw /> {t("btn.reset_default")}
           </Button>
-          <Link href="/dev-sample-status/list" className={cn(buttonVariants({ variant: "outline" }), "ml-auto")}>
-            <ArrowLeft /> {t("btn.view_all")}
-          </Link>
+          <span className="ml-auto flex gap-2">
+            {data.can?.export ? (
+              <a href={excelHref()} className={buttonVariants({ variant: "outline" })}>
+                <FileSpreadsheet /> {t("btn.excel")}
+              </a>
+            ) : null}
+            {data.can?.print ? (
+              <Button type="button" variant="outline" onClick={print}>
+                <Printer /> {t("btn.print")}
+              </Button>
+            ) : null}
+            <Link href="/dev-sample-status/list" className={buttonVariants({ variant: "outline" })}>
+              <ArrowLeft /> {t("btn.view_all")}
+            </Link>
+          </span>
         </form>
       </section>
 

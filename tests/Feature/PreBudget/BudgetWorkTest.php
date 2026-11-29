@@ -147,6 +147,10 @@ class BudgetWorkTest extends TestCase
         // Lots passing the Total Req are refused.
         $this->as()->putJson("/api/v1/pre-budget/budgets/{$no}/stock", ['complete' => true, 'lines' => [['section' => 'YARN', 'key' => $yarn, 'lots' => [['qty' => 2000] + $lot]], ['section' => 'WOVEN', 'key' => $woven, 'no_stock' => true, 'lots' => []]]])
             ->assertUnprocessable();
+        // All the yarn bought (user, 2026-11-29): a No stock line keeps no lots sent with it, and needs its whole Total Req.
+        $this->as()->putJson("/api/v1/pre-budget/budgets/{$no}/stock", ['lines' => [['section' => 'YARN', 'key' => $yarn, 'no_stock' => true, 'lots' => [$lot]], ['section' => 'WOVEN', 'key' => $woven, 'no_stock' => true, 'lots' => []]]])->assertOk();
+        $line = $this->as()->getJson("/api/v1/pre-budget/budgets/{$no}")->json('data.sections.YARN.lines.0');
+        $this->assertEquals([0, 1811], [$line['stock_qty'], $line['need_to_purchase']]);
 
         // Store fills it.
         $store = app(IssueApiToken::class)->forUser(TenantFixture::user($this->delta, 'STOREKEEPER', 'store@delta.test'), $this->delta->id, 'Test')['plain'];

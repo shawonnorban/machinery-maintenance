@@ -30,6 +30,8 @@ import { PrintLinks } from "./print/print-links";
  */
 
 /** A figure as it is, to three places at most (the real Total Req behind a rounded one). */
+// A line's Total Req in whole kg / yd, as the budget sheet counts it (BudgetSheet::toWhole, user 2026-11-29).
+const whole = (v) => Math.round(Math.round(Number(v ?? 0) * 1e6) / 1e6);
 const exact = (v) => (v === null || v === undefined || Number.isNaN(Number(v)) ? "" : Number(v).toLocaleString("en-US", { maximumFractionDigits: 3 }));
 const n = (v, d = 0) => (v === null || v === undefined || v === "" || Number.isNaN(Number(v)) ? "" : Number(v).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }));
 const money = (v, d = 2) => (v === null || v === undefined || v === "" ? "" : `${Number(v) < 0 ? "-" : ""}$${n(Math.abs(Number(v)), d)}`);
@@ -392,9 +394,21 @@ function StockForm({ data, act }) {
     change(l.id, (x) => {
       const i = at ?? Math.max(0, x.lots.findIndex((lot) => (num(lot.qty) ?? 0) === 0));
       const others = x.lots.reduce((a, lot, j) => (j === i ? a : a + (num(lot.qty) ?? 0)), 0);
-      const left = Math.max(0, Math.round((Number(l.total_req ?? 0) - others) * 1000) / 1000);
+      const left = Math.max(0, Math.round((whole(l.total_req) - others) * 1000) / 1000);
       return { ...x, no_stock: false, lots: x.lots.map((y, j) => (j === i ? { ...y, qty: String(left) } : y)) };
     });
+
+  // Every line of a section at once (user, 2026-11-29: a budget may buy all its yarn), from the head of
+  // its table: tick No stock on all of them, or, when all are ticked, take the ticks off again.
+  const allNoStock = (mine) => mine.length > 0 && mine.every((l) => state[l.id].no_stock);
+  const toggleAll = (mine) => {
+    const on = !allNoStock(mine);
+    const typed = on && mine.some((l) => !state[l.id].no_stock && state[l.id].lots.some((lot) => (num(lot.qty) ?? 0) > 0));
+    if (typed && !window.confirm(t("stock.all_no_stock_confirm"))) return;
+    const ids = new Set(mine.map((l) => l.id));
+    setState((all) => Object.fromEntries(Object.entries(all).map(([id, x]) => [id, ids.has(id) ? { ...x, no_stock: on } : x])));
+    setDirty(true);
+  };
 
   const save = (complete) =>
     start(async () => {
@@ -402,7 +416,8 @@ function StockForm({ data, act }) {
         complete,
         lines: lines.map((l) => ({
           section: l.section, key: l.key, no_stock: state[l.id].no_stock,
-          lots: state[l.id].lots.map((lot) => ({ ...Object.fromEntries(LOT_FIELDS.map((f) => [f, lot[f] === "" ? null : lot[f]])), qty: num(lot.qty), price: num(lot.price) })),
+          // A No stock line sends no lots (its typed ones stay on screen until saved, in case it is unticked).
+          lots: state[l.id].no_stock ? [] : state[l.id].lots.map((lot) => ({ ...Object.fromEntries(LOT_FIELDS.map((f) => [f, lot[f] === "" ? null : lot[f]])), qty: num(lot.qty), price: num(lot.price) })),
         })),
       };
       const res = await act("saveStock", data.budget_no, body);
@@ -430,14 +445,20 @@ function StockForm({ data, act }) {
                     <th className={cell}>#</th>
                     {LOT_FIELDS.map((f) => <th key={f} className={cell}>{t(`stock.f.${f}`, { unit })}</th>)}
                     <th className={cell}>{t("stock.f.value")}</th>
-                    <th className={cell} />
+                    <th className={cn(cell, "whitespace-nowrap")}>
+                      {editable ? (
+                        <button type="button" onClick={() => toggleAll(mine)} disabled={pending} className="rounded border border-border-strong bg-surface px-2 py-0.5 text-[11px] font-semibold text-foreground hover:bg-surface-muted">
+                          {allNoStock(mine) ? t("stock.clear_no_stock") : t("stock.all_no_stock")}
+                        </button>
+                      ) : null}
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   {mine.map((l, li) => {
                     const st = state[l.id];
                     const allocated = st.lots.reduce((a, lot) => a + (num(lot.qty) ?? 0), 0);
-                    const over = allocated > l.total_req + 0.005;
+                    const over = allocated > whole(l.total_req) + 0.005;
                     return [
                       <tr key={`${l.id}-h`} className="bg-[#f2f2f2]">
                         <td className={cn(cell, "font-semibold")}>{li + 1}.</td>
@@ -456,7 +477,7 @@ function StockForm({ data, act }) {
                           )}
                           {/* Allocated rounded, no ".000" (user, 2026-11-28). */}
                           <div className={cn("font-semibold", over && "text-danger")}>{t("stock.allocated")}: {n(allocated)} {unit}</div>
-                          {over ? <div className="text-[11px] font-semibold text-danger">{t("stock.over", { req: exact(l.total_req) })}</div> : null}
+                          {over ? <div className="text-[11px] font-semibold text-danger">{t("stock.over", { req: exact(whole(l.total_req)) })}</div> : null}
                         </td>
                         <td className={cell} colSpan={LOT_FIELDS.length - QTY_AT} />
                         <td className={cn(cell, "whitespace-nowrap")}>

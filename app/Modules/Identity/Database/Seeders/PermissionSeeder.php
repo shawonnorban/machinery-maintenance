@@ -464,6 +464,9 @@ class PermissionSeeder extends Seeder
                 'devsample.update' => ['Edit development samples, a whole sample or one field from the list'],
                 'devsample.delete' => ['Delete development samples'],
                 'devsample.report' => ['Run the development sample Pivot Report'],
+                // Print and Excel of the list and the Pivot Report (user, 2026-11-29).
+                'devsample.print' => ['Print development samples and the Pivot Report'],
+                'devsample.export' => ['Export development samples and the Pivot Report to Excel'],
                 'devsample.columns.manage' => ['Dev Sample Column Setup: columns, formulas, colour rules and who sees each column'],
             ],
             // Export Statement (AnnotechERP 35, from Norban's MD Sir Export Status).
@@ -517,6 +520,10 @@ class PermissionSeeder extends Seeder
                 'prebudget.create' => ['Add requisitions and create pre-budgets'],
                 'prebudget.update' => ['Edit requisitions and pre-budgets: costing, stock yarn use, BOMs, finalize and revise'],
                 'prebudget.delete' => ['Delete draft requisitions and draft pre-budgets'],
+                // Merchandiser: create, edit, print, export; Merchandising Head also delete and approve (user, 2026-11-29).
+                'prebudget.approve' => ['Sign pre-budgets in their approval chain (Merchandising Head → CFO → MD)'],
+                'prebudget.print' => ['Print requisitions, budgets, BOMs, overviews and reports'],
+                'prebudget.export' => ['Export overviews and reports to Excel'],
                 'prebudget.stock' => ['Store: fill Stock Yarn Use and see the Stock Yarn Declaration'],
                 'prebudget.columns.manage' => ['Requisition Column Setup: columns, formulas, colour rules and who sees each column'],
                 'prebudget.master.view' => ['View Pre-Budget master data'],

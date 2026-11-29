@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { OrderSheet } from "@/components/ordersummary/sheet";
 import { useT } from "@/lib/i18n";
 import { OrderPicker } from "./order-picker";
+import { usePbPerms } from "./perms";
 
 /*
  * Pre-Budget → All / Add Requisition (AnnotechERP 33/34): Order Summary's
@@ -28,6 +29,7 @@ const applies = (column, row) => !column.applies_to || !TYPE[row.values?.entry_t
 
 function RequisitionSheet({ mode, meta, data, queryString, act, draft = null, orders = null }) {
   const t = useT("prebudget");
+  const canPrint = usePbPerms().print;
   const config = useMemo(
     () => ({
       // ".v2": a view saved before the default columns were set starts again from them.
@@ -52,7 +54,7 @@ function RequisitionSheet({ mode, meta, data, queryString, act, draft = null, or
       printUrl: null, // the requisition has its own Print (Norban's layout), below.
       // Norban's Print: the filtered rows (only the ticked ones when some are), the shown columns.
       print:
-        mode === "list"
+        mode === "list" && canPrint
           ? {
               label: t("print.btn.print"),
               title: t("print.title.requisitions"),
@@ -93,7 +95,7 @@ function RequisitionSheet({ mode, meta, data, queryString, act, draft = null, or
             }
           : null,
     }),
-    [mode, draft, t, meta.can.create, meta.order_keys, orders, act],
+    [mode, draft, t, meta.can.create, meta.order_keys, orders, act, canPrint],
   );
 
   return <OrderSheet mode={mode} meta={meta} data={data} queryString={queryString} act={act} config={config} />;

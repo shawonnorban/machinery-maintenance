@@ -1,6 +1,6 @@
 /*
  * One printed document for every Print button (AnnotechERP): an A4 sheet —
- * the company's logo and name, the document's title and number, its facts in
+ * the company's logo (its name only when there is no logo), the document's title and number, its facts in
  * a box grid, one or more tables (the heading repeats on every page, a row
  * never splits), totals, notes, signature lines, and "Printed by … · Page n
  * of m" at the foot of each page. It opens as a preview in its own window
@@ -165,6 +165,9 @@ function printDocument(doc) {
       : "en";
   const w = WORDS[lang];
   const ctx = context();
+  // The logo alone when there is one (user, 2026-11-29: the name beside it said it twice); the name without one.
+  // A heading the document names itself (a voucher's) still shows.
+  const orgName = doc.company || (ctx.logo ? "" : ctx.company || "");
   const win = window.open("", "_blank", "width=1100,height=900");
   if (!win) return null;
   const landscape = doc.orientation === "landscape";
@@ -233,7 +236,7 @@ thead{display:table-header-group}tfoot{display:table-footer-group}tr{break-insid
 </style></head><body>
 <div class="bar"><button onclick="window.close()">${w.close}</button><button class="primary" onclick="window.print()">${w.print}</button></div>
 <div class="sheet">
-<header><div class="org">${ctx.logo ? `<img src="${esc(ctx.logo)}" alt="">` : ""}<div><div class="name">${esc(doc.company || ctx.company || "")}</div>${doc.unit ? `<div class="sub">${esc(doc.unit)}</div>` : ""}</div></div>
+<header><div class="org">${ctx.logo ? `<img src="${esc(ctx.logo)}" alt="${esc(ctx.company || "")}">` : ""}<div>${orgName ? `<div class="name">${esc(orgName)}</div>` : ""}${doc.unit ? `<div class="sub">${esc(doc.unit)}</div>` : ""}</div></div>
 <div class="doc"><div class="t">${esc(doc.title)}</div>${doc.docNo ? `<div class="no">${esc(doc.docNo)}</div>` : ""}${doc.subtitle ? `<div class="s">${esc(doc.subtitle)}</div>` : ""}</div></header>
 ${metaHtml}
 ${(doc.blocks ?? []).map((b) => `<div class="block">${b.title ? `<h3>${esc(b.title)}</h3>` : ""}${b.html}</div>`).join("")}

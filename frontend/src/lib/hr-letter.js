@@ -194,8 +194,13 @@ function header(head) {
   const initials = String(head.company ?? "").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
   return `<header style="padding:20px 32px 0">
   <div style="display:flex;align-items:center;gap:16px">
-    <span style="width:92px;height:92px;flex-shrink:0;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;background:${TINT};color:${NAVY};font:900 34px 'Times New Roman',serif">${head.logo ? `<img src="${esc(head.logo)}" alt="" style="width:100%;height:100%;object-fit:cover">` : esc(initials)}</span>
-    <div style="flex:1;min-width:0;font-family:'Times New Roman',Times,serif"><p style="margin:0;font-size:40px;line-height:1;font-weight:900;letter-spacing:-0.5px;color:${NAVY}">${esc(head.company)}</p></div>
+    ${
+      // The logo alone when there is one (user, 2026-11-29); without it, the initials and the name.
+      head.logo
+        ? `<div style="flex:1;min-width:0"><img src="${esc(head.logo)}" alt="${esc(head.company)}" style="height:84px;width:auto;max-width:360px;object-fit:contain"></div>`
+        : `<span style="width:92px;height:92px;flex-shrink:0;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;background:${TINT};color:${NAVY};font:900 34px 'Times New Roman',serif">${esc(initials)}</span>
+    <div style="flex:1;min-width:0;font-family:'Times New Roman',Times,serif"><p style="margin:0;font-size:40px;line-height:1;font-weight:900;letter-spacing:-0.5px;color:${NAVY}">${esc(head.company)}</p></div>`
+    }
     ${contacts.length ? `<ul style="list-style:none;margin:0;padding:0 0 0 16px;border-left:2px solid ${NAVY};color:${INK_NAVY};font:12px Arial,sans-serif;display:flex;flex-direction:column;gap:4px">${contacts.map(([i, v]) => `<li style="display:flex;align-items:center;gap:8px"><span style="width:18px;height:18px;border:1px solid ${NAVY};border-radius:2px;display:flex;align-items:center;justify-content:center">${svg(i, 11, NAVY)}</span>${esc(v)}</li>`).join("")}</ul>` : ""}
   </div>
   <div style="margin-top:12px;height:3px;background:${NAVY}"></div><div style="margin-top:2px;height:2px;background:${GOLD}"></div>

@@ -49,11 +49,16 @@ class PlatformTenantAccountApiController extends Controller
             'logo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:512'],
         ]);
 
+        $path = $data['logo']->store('company-logos', 'public');
+        if ($path === false) {
+            // The disk does not throw (filesystems.php): a storage folder the server cannot write to would
+            // otherwise save a blank logo and report success (user, 2026-11-29).
+            throw \Illuminate\Validation\ValidationException::withMessages(['logo' => __('file.upload_failed')]);
+        }
+        // The old one goes only once the new one is safely stored.
         if ($company->logo_path !== null) {
             Storage::disk('public')->delete($company->logo_path);
         }
-
-        $path = $data['logo']->store('company-logos', 'public');
 
         $company->forceFill(['logo_path' => $path])->save();
 

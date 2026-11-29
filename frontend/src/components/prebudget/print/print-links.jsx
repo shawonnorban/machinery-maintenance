@@ -3,6 +3,7 @@
 import { FileText, Printer } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { useT } from "@/lib/i18n";
+import { usePbPerms } from "../perms";
 
 /*
  * The Print buttons of a Pre-Budget screen — each opens its print (laid out
@@ -22,7 +23,10 @@ const LABEL = { budget: "budget", portrait: "portrait", cost: "cost", accessorie
 
 export function PrintLinks({ budgetNo, kinds, extra = {}, size = "sm", variant = "outline" }) {
   const t = useT("prebudget");
-  return kinds.map((k) => (
+  const perms = usePbPerms();
+  // Print is prebudget.print's; Store prints its own stock papers (user, 2026-11-29).
+  const allowed = kinds.filter((k) => perms.print || (perms.stockPrint && (k === "declaration" || k === "stock-use")));
+  return allowed.map((k) => (
     <a key={k} href={printHref(k, budgetNo, extra)} target="_blank" rel="noopener" className={buttonVariants({ size, variant })} aria-label={`${t(`print.btn.${LABEL[k]}`)} ${budgetNo}`}>
       {k === "portrait" ? <FileText /> : <Printer />} {t(`print.btn.${LABEL[k]}`)}
     </a>

@@ -337,8 +337,9 @@ function SupplierPi({ b, section }) {
   if (!s?.lines?.length) return null;
   const unit = UNIT[section];
   const tot = s.totals;
-  const shortage = Math.max(0, (tot.total_req ?? 0) - (tot.stock_qty ?? 0) - (tot.pi_qty ?? 0));
-  const action = s.lines.find((l) => l.shortage_action)?.shortage_action ?? null;
+  // The lines' own shortage, already 0 under a whole kg / yd (user, 2026-11-29).
+  const shortage = s.lines.reduce((a, l) => a + Math.max(0, -(l.excess ?? 0)), 0);
+  const action = s.lines.find((l) => (l.excess ?? 0) < 0 && l.shortage_action)?.shortage_action ?? null;
   const radio = (on, label) => (
     <View style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
       <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: on ? colors.brand : colors.borderStrong, alignItems: "center", justifyContent: "center" }}>

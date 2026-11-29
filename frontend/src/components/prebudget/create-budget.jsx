@@ -30,10 +30,15 @@ import { PrintLinks } from "./print/print-links";
  */
 
 const PICK = ["buyer", "brand", "style", "item", "job_no"];
+// Less than a whole kg / yd either way is the need's rounding, not an excess or a shortage (user, 2026-11-29).
+const ROUNDING = 1;
+// Kg shown whole everywhere (user, 2026-11-29: "৩০৮ ই হবে দসমিক থাকবে না") — Total Req 308.269 shows 308 kg.
+const q = (v) => n(v);
 const n = (v, d = 0) => (v === null || v === undefined || v === "" || Number.isNaN(Number(v)) ? "" : Number(v).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }));
 const money = (v, d = 0) => (v === null || v === undefined || v === "" ? "" : `${Number(v) < 0 ? "-" : ""}$${n(Math.abs(Number(v)), d)}`);
 const num = (v) => (v === null || v === undefined || String(v).trim() === "" || Number.isNaN(Number(v)) ? null : Number(v));
-const upToWhole = (q) => Math.ceil(Math.round(q * 1e6) / 1e6 - 1e-9);
+// The nearest whole kg / yd, half up — as BudgetSheet::toWhole (user, 2026-11-29).
+const toWhole = (q) => Math.round(Math.round(q * 1e6) / 1e6);
 
 function CreateBudget({ budgets, budget, candidates, query, act }) {
   return budget ? <BudgetPage key={`${budget.budget_no}|${budget.version}`} budgets={budgets} budget={budget} act={act} /> : <BudgetPicker budgets={budgets} candidates={candidates} query={query} act={act} />;
@@ -158,7 +163,7 @@ function BudgetPicker({ budgets, candidates, query, act }) {
                       <td className="border-b border-[#e5e7eb] px-2 py-1 text-center">{r.job_no}</td>
                       <td className="border-b border-[#e5e7eb] px-2 py-1">{r.fabrication}</td>
                       <td className="border-b border-[#e5e7eb] px-2 py-1 text-right tabular-nums">{n(r.order_qty)}</td>
-                      <td className="border-b border-[#e5e7eb] px-2 py-1 text-right tabular-nums">{n(r.total_req, 2)} {r.entry_type === "WOVEN" ? "yds" : "kg"}</td>
+                      <td className="border-b border-[#e5e7eb] px-2 py-1 text-right tabular-nums">{n(r.total_req, r.entry_type === "WOVEN" ? 2 : 0)} {r.entry_type === "WOVEN" ? "yds" : "kg"}</td>
                     </tr>
                   );
                 })}
@@ -268,14 +273,15 @@ function BudgetPage({ budgets, budget, act, embedded = false }) {
     for (const s of ["YARN", "WOVEN"]) {
       const lines = budget.sections[s].lines.map((l) => {
         const tp = typed[`${s}|${l.key}`] ?? {};
-        const need = num(tp.need_to_purchase) ?? upToWhole(Math.max(l.total_req - l.stock_qty, 0));
+        const need = num(tp.need_to_purchase) ?? toWhole(Math.max(l.total_req - l.stock_qty, 0));
         const pi = num(tp.pi_qty) ?? need;
         const prices = Object.fromEntries(suppliers[s].map((name) => [name, num(tp.supplier_prices?.[name])]));
         const offered = Object.values(prices).filter((p) => p !== null && p > 0);
         const lowest = offered.length ? Math.min(...offered) : null;
         const price = num(tp.price) ?? lowest;
         const stockPurchase = Math.round((l.stock_qty + pi) * 1000) / 1000;
-        const excess = Math.round((stockPurchase - l.total_req) * 1000) / 1000;
+        const exact = Math.round((stockPurchase - l.total_req) * 1000) / 1000;
+        const excess = Math.abs(exact) < ROUNDING ? 0 : exact;
         const value = price === null ? 0 : Math.round(pi * price * 100) / 100;
         const short = excess < 0 && tp.shortage_action === "PURCHASE" && price !== null ? Math.round(-excess * price * 100) / 100 : 0;
         return { ...l, need, pi, lowest, price, stockPurchase, excess, value, short, tp };
@@ -452,7 +458,7 @@ function BudgetPage({ budgets, budget, act, embedded = false }) {
               ))}
             </div>
           </div>
-          <PlainTable heads={[t(`budget.f.${summaryBy}`), t("budget.f.order_qty"), t("budget.f.total_yarn")]} rows={summary.rows.map((r) => [r[summaryBy] || "—", `${n(r.order_qty)} pcs`, `${n(r.total_req)} kg`])} total={[t("budget.total"), `${n(summary.total.order_qty)} pcs`, `${n(summary.total.total_req)} kg`]} />
+          <PlainTable heads={[t(`budget.f.${summaryBy}`), t("budget.f.order_qty"), t("budget.f.total_yarn")]} rows={summary.rows.map((r) => [r[summaryBy] || "—", `${n(r.order_qty)} pcs`, `${q(r.total_req)} kg`])} total={[t("budget.total"), `${n(summary.total.order_qty)} pcs`, `${q(summary.total.total_req)} kg`]} />
         </section>
         ) : null}
         {hasWoven ? (
@@ -475,8 +481,8 @@ function BudgetPage({ budgets, budget, act, embedded = false }) {
           <h3 className="mb-2 font-semibold">{t("budget.delivery_summary")}</h3>
           <PlainTable
             heads={[t("budget.f.delivery_date"), t("budget.f.no_of_style"), t("budget.f.order_qty"), t("budget.f.order_value"), t("budget.f.total_yarn")]}
-            rows={budget.delivery_summary.rows.map((r) => [r.delivery_date || "—", n(r.no_of_style), `${n(r.order_qty)} pcs`, money(r.fob_value), `${n(r.total_req)} kg`])}
-            total={[t("budget.grand_total"), n(budget.delivery_summary.total.no_of_style), `${n(budget.delivery_summary.total.order_qty)} pcs`, money(budget.delivery_summary.total.fob_value), `${n(budget.delivery_summary.total.total_req)} kg`]}
+            rows={budget.delivery_summary.rows.map((r) => [r.delivery_date || "—", n(r.no_of_style), `${n(r.order_qty)} pcs`, money(r.fob_value), `${q(r.total_req)} kg`])}
+            total={[t("budget.grand_total"), n(budget.delivery_summary.total.no_of_style), `${n(budget.delivery_summary.total.order_qty)} pcs`, money(budget.delivery_summary.total.fob_value), `${q(budget.delivery_summary.total.total_req)} kg`]}
           />
         </section>
         ) : null}
@@ -562,7 +568,7 @@ function BudgetPage({ budgets, budget, act, embedded = false }) {
       <SummaryTable
         title={t("budget.styles_in", { n: styleRows.length, r: budget.requisitions.length })}
         heads={[t("budget.f.style"), t("budget.f.entry_type"), t("budget.requisitions_col"), t("budget.f.item"), t("budget.f.order_qty"), t("budget.f.total_req")]}
-        rows={styleRows.map((g) => [g.style || "—", g.entry_type === "WOVEN" ? "Woven" : "Knit", g.serials.join(", "), [...g.items].join(", "), n(g.order_qty), `${n(g.total_req, 2)} ${g.entry_type === "WOVEN" ? "yds" : "kg"}`])}
+        rows={styleRows.map((g) => [g.style || "—", g.entry_type === "WOVEN" ? "Woven" : "Knit", g.serials.join(", "), [...g.items].join(", "), n(g.order_qty), `${n(g.total_req, g.entry_type === "WOVEN" ? 2 : 0)} ${g.entry_type === "WOVEN" ? "yds" : "kg"}`])}
       />
 
       {styleModal ? <StyleModal mode={styleModal} budget={budget} act={act} t={t} onClose={() => setStyleModal(null)} onDone={() => { setStyleModal(null); router.refresh(); }} /> : null}
@@ -761,13 +767,13 @@ function LineTable({ section, t, editable, lines, totals, suppliers, options, on
                     <td className={cell}>{l.fabrication}</td>
                   </>
                 )}
-                <td className={cn(cell, "text-right tabular-nums")}>{n(l.total_req)} {unit}</td>
+                <td className={cn(cell, "text-right tabular-nums")}>{q(l.total_req)} {unit}</td>
                 <td className={cn(cell, "text-center text-foreground-subtle")}>{l.stock_qty ? `${n(l.stock_qty)} ${unit} | ${money(l.stock_value)}` : "—"}</td>
-                <td className={cell}><input className={cn(input, "bg-[#f2f2f2]")} disabled={!editable} value={l.tp.need_to_purchase} placeholder={String(upToWhole(Math.max(l.total_req - l.stock_qty, 0)))} onChange={(e) => onEdit(l.key, { need_to_purchase: e.target.value })} aria-label={t("budget.f.need", { unit })} /></td>
+                <td className={cell}><input className={cn(input, "bg-[#f2f2f2]")} disabled={!editable} value={l.tp.need_to_purchase} placeholder={String(toWhole(Math.max(l.total_req - l.stock_qty, 0)))} onChange={(e) => onEdit(l.key, { need_to_purchase: e.target.value })} aria-label={t("budget.f.need", { unit })} /></td>
                 <td className={cn(cell, "bg-[#dceaf7]")}><input className={input} disabled={!editable} value={l.tp.pi_qty} placeholder={String(l.need)} onChange={(e) => onEdit(l.key, { pi_qty: e.target.value })} aria-label={t("budget.f.pi_qty", { unit })} /></td>
-                <td className={cn(cell, "bg-[#dceaf7] text-right tabular-nums")}>{n(l.stockPurchase)} {unit}</td>
+                <td className={cn(cell, "bg-[#dceaf7] text-right tabular-nums")}>{q(l.stockPurchase)} {unit}</td>
                 <td className={cn(cell, "text-center tabular-nums")}>
-                  <span className={cn("font-semibold", l.excess < 0 ? "text-danger" : l.excess > 0 ? "text-success" : "")}>{l.excess > 0 ? "+" : ""}{n(l.excess)} {unit}</span>
+                  <span className={cn("font-semibold", l.excess < 0 ? "text-danger" : l.excess > 0 ? "text-success" : "")}>{l.excess > 0 ? "+" : ""}{q(l.excess)} {unit}</span>
                   {l.excess < 0 ? (
                     <span className="mt-0.5 flex flex-col items-start gap-0.5 text-[10px]">
                       {["PURCHASE", "NOT_PURCHASE"].map((a) => (
@@ -790,12 +796,12 @@ function LineTable({ section, t, editable, lines, totals, suppliers, options, on
             ))}
             <tr className="bg-[#f2f2f2] font-bold">
               <td className={cn(cell, "text-right")} colSpan={section === "YARN" ? 3 : 4}>{t("budget.grand_total")}</td>
-              <td className={cn(cell, "text-right tabular-nums")}>{n(totals.total_req)} {unit}</td>
+              <td className={cn(cell, "text-right tabular-nums")}>{q(totals.total_req)} {unit}</td>
               <td className={cn(cell, "text-center tabular-nums")}>{totals.stock_qty ? `${n(totals.stock_qty)} ${unit} | ${money(totals.stock_value)}` : "—"}</td>
               <td className={cn(cell, "text-right tabular-nums")}>{n(totals.need)} {unit}</td>
               <td className={cn(cell, "text-right tabular-nums")}>{n(totals.pi)} {unit}</td>
-              <td className={cn(cell, "text-right tabular-nums")}>{n(totals.stockPurchase)} {unit}</td>
-              <td className={cn(cell, "text-center tabular-nums")}>{totals.excess > 0 ? "+" : ""}{n(totals.excess)} {unit}</td>
+              <td className={cn(cell, "text-right tabular-nums")}>{q(totals.stockPurchase)} {unit}</td>
+              <td className={cn(cell, "text-center tabular-nums")}>{totals.excess > 0 ? "+" : ""}{q(totals.excess)} {unit}</td>
               {suppliers.map((s) => <td key={s} className={cell} />)}
               <td className={cell} />
               <td className={cn(cell, "text-right tabular-nums")}>{money(totals.value)}</td>

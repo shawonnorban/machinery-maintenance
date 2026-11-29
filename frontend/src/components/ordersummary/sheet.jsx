@@ -565,9 +565,9 @@ function Sheet({ mode, meta, data, queryString, act, config }) {
       ticked.forEach((id) => q.append("ids[]", id));
       // Only the columns shown (Column View).
       q.set("cols", shown.map((c) => c.key).join(","));
-      const res = await fetch(`${cfg.excelUrl}?${q.toString()}`);
+      const res = await fetch(`${cfg.excelUrl}${cfg.excelUrl.includes("?") ? "&" : "?"}${q.toString()}`);
       if (!res.ok) throw new Error((await res.json().catch(() => null))?.message ?? res.statusText);
-      const name = /filename="?([^";]+)"?/.exec(res.headers.get("Content-Disposition") ?? "")?.[1] ?? "Order-Summary.xlsx";
+      const name = /filename="?([^";]+)"?/.exec(res.headers.get("Content-Disposition") ?? "")?.[1] ?? "Export.xlsx";
       const url = URL.createObjectURL(await res.blob());
       const a = document.createElement("a");
       a.href = url;

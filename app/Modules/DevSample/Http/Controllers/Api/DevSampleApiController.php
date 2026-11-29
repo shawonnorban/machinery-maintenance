@@ -24,6 +24,11 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Dev Sample Status (AnnotechERP 31, from Norban; Column Setup 2026-11-21):
@@ -89,6 +94,7 @@ class DevSampleApiController extends ApiController
             'can' => [
                 'create' => $this->caller()->can('devsample.create'), 'update' => $this->caller()->can('devsample.update'),
                 'delete' => $this->caller()->can('devsample.delete'), 'columns' => $this->caller()->can('devsample.columns.manage'),
+                'print' => $this->caller()->can('devsample.print'), 'export' => $this->caller()->can('devsample.export'),
             ],
         ]);
     }
@@ -382,7 +388,122 @@ class DevSampleApiController extends ApiController
             'summary' => DevSampleReport::summary($rows),
             'detail' => DevSampleReport::detail($rows, $f['levels'] ?? []),
             'levels' => array_values(array_intersect(DevSampleReport::LEVELS, $f['levels'] ?? [])),
+            'can' => ['print' => $this->caller()->can('devsample.print'), 'export' => $this->caller()->can('devsample.export')],
         ]);
+    }
+
+    /* ── Excel (user, 2026-11-29) ───────────────────────────────────── */
+
+    /**
+     * The list as an Excel book: the filtered samples (only the ticked ones
+     * when `selected` names some), the shown columns (`cols`), in the list's
+     * order — what the person sees, nothing the column access hides.
+     */
+    public function export(Request $request): StreamedResponse
+    {
+        $this->allow('devsample.view');
+        $this->allow('devsample.export');
+        $request->validate(['cols' => ['nullable', 'string', 'max:8000'], 'selected' => ['nullable', 'string', 'max:40000'], 'ids' => ['nullable', 'array', 'max:5000'], 'ids.*' => ['string', 'size:26'], 'q' => ['nullable', 'string', 'max:120']]);
+        $sheet = $this->sheet();
+        $visible = $sheet->visible()->filter(fn (DsColumn $c) => $sheet->access($c) !== 'none' && $c->type !== 'image')->keyBy('key');
+        $want = array_values(array_filter(explode(',', (string) $request->input('cols', ''))));
+        $cols = $want === [] ? $visible->values() : collect($want)->map(fn ($k) => $visible->get($k))->filter()->values();
+        $query = $this->filtered($request, $sheet)->orderByDesc('serial_no');
+        // The ticked rows: the sheet's Excel sends ids[], a print link `selected`.
+        $ids = array_values(array_filter([...explode(',', (string) $request->input('selected', '')), ...(array) $request->input('ids', [])]));
+        if ($ids !== []) {
+            $query->whereIn('id', $ids);
+        }
+        $rows = $query->limit(20000)->get()->map(fn (DevSample $s) => ['serial_no' => $s->serial_no] + $sheet->read($s));
+
+        $book = new Spreadsheet;
+        $ws = $book->getActiveSheet();
+        $ws->setTitle('Dev Samples');
+        $ws->setCellValue([1, 1], 'SL');
+        foreach ($cols as $i => $c) {
+            $ws->setCellValue([$i + 2, 1], $c->label);
+        }
+        $last = Coordinate::stringFromColumnIndex($cols->count() + 1);
+        $head = $ws->getStyle("A1:{$last}1");
+        $head->getFont()->setBold(true)->getColor()->setARGB('FFFFFFFF');
+        $head->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB('FF1E3A5F');
+        $head->getAlignment()->setWrapText(true);
+        foreach ($rows->values() as $r => $row) {
+            $ws->setCellValue([1, $r + 2], $r + 1);
+            foreach ($cols as $i => $c) {
+                $ws->setCellValue([$i + 2, $r + 2], self::excelText($row[$c->key] ?? null));
+            }
+        }
+        foreach ($cols as $i => $c) {
+            $ws->getColumnDimension(Coordinate::stringFromColumnIndex($i + 2))->setWidth(max(10, min(40, (int) round(($c->width ?? 120) / 7))));
+        }
+        $ws->freezePane('B2');
+
+        return response()->streamDownload(fn () => (new Xlsx($book))->save('php://output'), 'Dev-Samples.xlsx', ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
+    }
+
+    /** The Pivot Report as an Excel book: the summary (buyers by order confirmation), then the detail tree (by sample status). */
+    public function reportExport(Request $request): StreamedResponse
+    {
+        $this->allow('devsample.report');
+        $this->allow('devsample.export');
+        $data = $this->report($request)->getData(true)['data'];
+        $label = fn (string $list, ?string $code) => $code === '(Blank)' || $code === null ? '(Blank)' : DevSampleOptions::label($list, $code);
+        $book = new Spreadsheet;
+        $ws = $book->getActiveSheet();
+        $ws->setTitle('Pivot Report');
+        $r = 1;
+        $table = function (array $headings, array $lines) use ($ws, &$r): void {
+            foreach ($headings as $i => $h) {
+                $ws->setCellValue([$i + 1, $r], $h);
+            }
+            $last = Coordinate::stringFromColumnIndex(count($headings));
+            $style = $ws->getStyle("A{$r}:{$last}{$r}");
+            $style->getFont()->setBold(true)->getColor()->setARGB('FFFFFFFF');
+            $style->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB('FF1E3A5F');
+            $r++;
+            foreach ($lines as [$cells, $bold]) {
+                foreach ($cells as $i => $v) {
+                    $ws->setCellValue([$i + 1, $r], $v);
+                }
+                if ($bold) {
+                    $ws->getStyle("A{$r}:{$last}{$r}")->getFont()->setBold(true);
+                }
+                $r++;
+            }
+            $r++;
+        };
+        $sum = $data['summary'];
+        $ws->setCellValue([1, $r++], __('devsample.report.summary'));
+        $summaryLines = array_map(fn ($row) => [[$row['buyer'], ...array_map(fn ($c) => $row['cells'][$c] ?? null, $sum['columns']), $row['total']], false], $sum['rows']);
+        $summaryLines[] = [[__('devsample.report.grand_total'), ...array_map(fn ($c) => $sum['totals'][$c] ?? null, $sum['columns']), $sum['grand']], true];
+        $table([__('devsample.report.buyer'), ...array_map(fn ($c) => $label('order_confirmation', $c), $sum['columns']), __('devsample.report.grand_total')], $summaryLines);
+        $det = $data['detail'];
+        $lines = [];
+        $walk = function (array $nodes, int $depth) use (&$walk, &$lines, $det, $label): void {
+            foreach ($nodes as $n) {
+                $name = ($n['level'] ?? null) === 'sample_type' ? $label('sample_type', $n['label']) : $n['label'];
+                $lines[] = [[str_repeat('    ', $depth).$name, ...array_map(fn ($c) => $n['counts'][$c] ?? null, $det['columns']), $n['counts']['total'] ?? null], $depth === 0];
+                $walk($n['children'] ?? [], $depth + 1);
+            }
+        };
+        $walk($det['tree'], 0);
+        $lines[] = [[__('devsample.report.grand_total'), ...array_map(fn ($c) => $det['totals'][$c] ?? null, $det['columns']), $det['totals']['total'] ?? null], true];
+        $ws->setCellValue([1, $r++], __('devsample.report.detail'));
+        $table([__('devsample.report.row_labels'), ...array_map(fn ($c) => $label('sample_status', $c), $det['columns']), __('devsample.report.grand_total')], $lines);
+        $ws->getColumnDimension('A')->setWidth(40);
+
+        return response()->streamDownload(fn () => (new Xlsx($book))->save('php://output'), 'Dev-Sample-Pivot-Report.xlsx', ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
+    }
+
+    /** A cell as text for Excel: a list joined, a pairs column's lines "name: number". */
+    public static function excelText(mixed $v): mixed
+    {
+        if (is_array($v)) {
+            return implode(', ', array_map(fn ($x) => is_array($x) ? trim(($x['label'] ?? '').(isset($x['value']) && $x['value'] !== '' ? ': '.$x['value'] : '')) : (string) $x, $v));
+        }
+
+        return $v;
     }
 
     /* ── Helpers ────────────────────────────────────────────────────── */

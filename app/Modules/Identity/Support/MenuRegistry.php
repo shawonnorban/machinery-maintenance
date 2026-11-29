@@ -257,6 +257,7 @@ final class MenuRegistry
             'PRE_BUDGET.REQUISITION' => ['PRE_BUDGET', 'prebudget.folders.requisition', 'List', null],
             'PRE_BUDGET.BUDGET' => ['PRE_BUDGET', 'prebudget.folders.budget', 'Calculator', null],
             'PRE_BUDGET.ACCESSORIES' => ['PRE_BUDGET', 'prebudget.folders.accessories', 'PackagePlus', null],
+            'PRE_BUDGET.REPORTS' => ['PRE_BUDGET', 'prebudget.folders.reports', 'FileBarChart', null],
             'PRE_BUDGET.SETUP' => ['PRE_BUDGET', 'prebudget.folders.setup', 'Settings2', null],
             'DEV_SAMPLE.SAMPLES' => ['DEV_SAMPLE', 'devsample.folders.samples', 'FlaskConical', null],
             'DEV_SAMPLE.REPORTS' => ['DEV_SAMPLE', 'devsample.folders.reports', 'FileBarChart', null],
@@ -814,6 +815,16 @@ final class MenuRegistry
             ['PRE_BUDGET.BUDGET_OVERVIEW', 'PRE_BUDGET', 'PRE_BUDGET.BUDGET', 'prebudget.screens.budget-overview', '/pre-budget/budget-overview', 'Presentation', ['prebudget.view', 'prebudget.create'], [], true],
             ['PRE_BUDGET.ACCESSORIES_BUDGET_PENDING', 'PRE_BUDGET', 'PRE_BUDGET.ACCESSORIES', 'prebudget.screens.accessories-budget-pending', '/pre-budget/accessories-budget-pending', 'PackagePlus', ['prebudget.view'], ['prebudget'], true],
             ['PRE_BUDGET.BOM_LIST', 'PRE_BUDGET', 'PRE_BUDGET.ACCESSORIES', 'prebudget.screens.bom-list', '/pre-budget/bom-list', 'ListChecks', ['prebudget.view'], ['prebudget'], true],
+            // Reports (user, 2026-11-29): Approved budgets unless others are chosen.
+            ['PRE_BUDGET.BUDGET_REPORT', 'PRE_BUDGET', 'PRE_BUDGET.REPORTS', 'prebudget.screens.budget-report', '/pre-budget/budget-report', 'FileBarChart', ['prebudget.view', 'prebudget.create'], [], true],
+            ['PRE_BUDGET.YARN_REPORT', 'PRE_BUDGET', 'PRE_BUDGET.REPORTS', 'prebudget.screens.yarn-report', '/pre-budget/yarn-report', 'Spool', ['prebudget.view', 'prebudget.create'], [], true],
+            ['PRE_BUDGET.SHORT_PURCHASE', 'PRE_BUDGET', 'PRE_BUDGET.REPORTS', 'prebudget.screens.short-purchase', '/pre-budget/short-purchase', 'TrendingDown', ['prebudget.view', 'prebudget.create'], [], true],
+            ['PRE_BUDGET.EXCESS_PURCHASE', 'PRE_BUDGET', 'PRE_BUDGET.REPORTS', 'prebudget.screens.excess-purchase', '/pre-budget/excess-purchase', 'TrendingUp', ['prebudget.view', 'prebudget.create'], [], true],
+            ['PRE_BUDGET.ACCESSORIES_REPORT', 'PRE_BUDGET', 'PRE_BUDGET.REPORTS', 'prebudget.screens.accessories-report', '/pre-budget/accessories-report', 'PackageSearch', ['prebudget.view', 'prebudget.create'], [], true],
+            ['PRE_BUDGET.APPROVAL_REPORT', 'PRE_BUDGET', 'PRE_BUDGET.REPORTS', 'prebudget.screens.approval-report', '/pre-budget/approval-report', 'BadgeCheck', ['prebudget.view', 'prebudget.create'], [], true],
+            ['PRE_BUDGET.MONTHLY_SUMMARY', 'PRE_BUDGET', 'PRE_BUDGET.REPORTS', 'prebudget.screens.monthly-summary', '/pre-budget/monthly-summary', 'CalendarRange', ['prebudget.view', 'prebudget.create'], [], true],
+            // Admins only (user, 2026-11-29): gated by the admin-only master permission.
+            ['PRE_BUDGET.AUDIT_LOG', 'PRE_BUDGET', 'PRE_BUDGET.REPORTS', 'prebudget.screens.audit-log', '/pre-budget/audit-log', 'History', ['prebudget.master.manage'], [], true],
             // The masters keep their codes and addresses (/pre-budget-master/…), so role grants and bookmarks stay.
             ['PRE_BUDGET_MASTER.REQUISITION_COLUMN_SETUP', 'PRE_BUDGET', 'PRE_BUDGET.SETUP', 'prebudget.master.screens.requisition-column-setup', '/pre-budget-master/requisition-column-setup', 'Columns3', ['prebudget.columns.manage'], ['prebudget.columns'], true],
             ['PRE_BUDGET_MASTER.ACC_BUDGET_COLUMN_SETUP', 'PRE_BUDGET', 'PRE_BUDGET.SETUP', 'prebudget.master.screens.acc-budget-column-setup', '/pre-budget-master/acc-budget-column-setup', 'TableProperties', ['prebudget.columns.manage'], ['prebudget.columns'], true],

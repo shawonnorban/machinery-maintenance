@@ -126,7 +126,12 @@ class PreBudgetMasterTest extends TestCase
         $this->assertArrayNotHasKey('PRE_BUDGET_MASTER', $modules->all());
         $this->assertSame('PRE_BUDGET', $modules['PRE_BUDGET']['section']);
         $folders = collect($modules['PRE_BUDGET']['entries'])->keyBy('code');
-        $this->assertSame(['PRE_BUDGET.DASHBOARD', 'PRE_BUDGET.REQUISITION', 'PRE_BUDGET.BUDGET', 'PRE_BUDGET.ACCESSORIES', 'PRE_BUDGET.SETUP'], $folders->keys()->all());
+        // Reports before Setup (user, 2026-11-29).
+        $this->assertSame(['PRE_BUDGET.DASHBOARD', 'PRE_BUDGET.REQUISITION', 'PRE_BUDGET.BUDGET', 'PRE_BUDGET.ACCESSORIES', 'PRE_BUDGET.REPORTS', 'PRE_BUDGET.SETUP'], $folders->keys()->all());
+        $this->assertSame(
+            ['PRE_BUDGET.BUDGET_REPORT', 'PRE_BUDGET.YARN_REPORT', 'PRE_BUDGET.SHORT_PURCHASE', 'PRE_BUDGET.EXCESS_PURCHASE', 'PRE_BUDGET.ACCESSORIES_REPORT', 'PRE_BUDGET.APPROVAL_REPORT', 'PRE_BUDGET.MONTHLY_SUMMARY', 'PRE_BUDGET.AUDIT_LOG'],
+            collect($folders['PRE_BUDGET.REPORTS']['items'])->pluck('code')->all(),
+        );
         $this->assertSame('screen', $folders['PRE_BUDGET.DASHBOARD']['type']);
         $this->assertSame(
             ['PRE_BUDGET_MASTER.REQUISITION_COLUMN_SETUP', 'PRE_BUDGET_MASTER.ACC_BUDGET_COLUMN_SETUP', 'PRE_BUDGET_MASTER.MASTER_DATA'],

@@ -94,6 +94,7 @@ return [
     ],
 
     'btn' => [
+        'excel' => 'Excel',
         'add_new' => 'Add New Sample', 'report' => 'Pivot Report', 'print' => 'Print', 'raw_copy' => 'Raw Copy', 'columns' => 'Columns',
         'all' => 'All', 'none' => 'None', 'apply' => 'Apply', 'reset_default' => 'Reset', 'save' => 'Save Record', 'save_changes' => 'Save Changes',
         'cancel' => 'Cancel', 'back' => 'Back to List', 'add_colour' => 'Add Color & Qty', 'add_level' => 'Add (Label – $)', 'remove' => 'Remove',
@@ -110,6 +111,7 @@ return [
     ],
 
     'report' => [
+        'title' => 'Running Development Sample Summary',
         'summary' => 'STYLE NAME/NUMBER', 'detail' => 'STYLE NAME/NUMBER (Detail by Buyer)', 'show_in_report' => 'Show in report:',
         'buyer' => 'Buyer', 'row_labels' => 'Row Labels', 'grand_total' => 'Grand Total', 'blank' => '(Blank)', 'empty' => 'No samples for these filters.',
         'levels' => ['sample_type' => 'Sample Type', 'item' => 'Item', 'styling' => 'Styling', 'job_no' => 'Job No.', 'color' => 'Color', 'fabrication' => 'Fabrication'],
@@ -168,4 +170,5 @@ return [
         'from' => 'From', 'to' => 'To', 'action' => 'Action', 'user' => 'User', 'search' => 'Style, job, buyer…', 'empty' => 'No changes found.',
         'kind' => ['CREATE' => 'Created', 'EDIT' => 'Updated', 'DELETE' => 'Deleted', 'RECALC' => 'Recalculated', 'RESTORE' => 'Restored'],
     ],
+    'print' => ['title' => 'Development Samples', 'forbidden' => 'You may not print development samples.'],
 ];

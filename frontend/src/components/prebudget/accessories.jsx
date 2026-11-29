@@ -10,6 +10,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useToastManager } from "@/components/ui/toast";
 import { useT } from "@/lib/i18n";
 import { PrintLinks, printHref } from "./print/print-links";
+import { usePbPerms } from "./perms";
 
 /*
  * Pre-Budget → Accessories Budget Pending and BOM List (AnnotechERP 33/34,
@@ -132,6 +133,7 @@ function BomHead({ data, t, children, back, print = null }) {
 
 function BudgetBoms({ data, act }) {
   const t = useT("prebudget");
+  const perms = usePbPerms();
   const router = useRouter();
   const toast = useToastManager();
   const [pending, start] = useTransition();
@@ -195,7 +197,7 @@ function BudgetBoms({ data, act }) {
                   <td className="px-3 py-2"><Pill tone={STATUS_TONE[b.status]}>{t(`bom.status.${b.status}`)}</Pill></td>
                   <td className="px-3 py-2 text-right whitespace-nowrap">
                     <Link href={`${SCREEN}?bom=${encodeURIComponent(b.bom_no)}`} className={buttonVariants({ size: "sm", variant: "outline" })}><FolderOpen /> {t("bom.open")}</Link>
-                    <a href={printHref("bom", data.budget_no, { bom: b.bom_no })} target="_blank" rel="noopener" className={cn(buttonVariants({ size: "sm", variant: "ghost" }), "ml-1")} aria-label={`${t("print.btn.bom")} ${b.bom_no}`} title={t("print.btn.bom")}><Printer /></a>
+                    {perms.print ? <a href={printHref("bom", data.budget_no, { bom: b.bom_no })} target="_blank" rel="noopener" className={cn(buttonVariants({ size: "sm", variant: "ghost" }), "ml-1")} aria-label={`${t("print.btn.bom")} ${b.bom_no}`} title={t("print.btn.bom")}><Printer /></a> : null}
                     {data.editable && b.status === "DRAFT" && data.can_delete ? (
                       <Button type="button" size="sm" variant="ghost" className="ml-1 text-danger" onClick={() => setDeleting(b.bom_no)} aria-label={`${t("bom.delete")} ${b.bom_no}`}><Trash2 /></Button>
                     ) : null}

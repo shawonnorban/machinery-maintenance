@@ -430,7 +430,7 @@ class RoleSeeder extends Seeder
 
         // Dev Sample Status (AnnotechERP 31): the factory admin does everything;
         // the factory manager reads every sample and runs the Pivot Report.
-        foreach (['FACTORY_ADMIN' => ['devsample.view', 'devsample.view_all', 'devsample.create', 'devsample.update', 'devsample.delete', 'devsample.report', 'devsample.columns.manage'], 'FACTORY_MANAGER' => ['devsample.view', 'devsample.view_all', 'devsample.report']] as $code => $extra) {
+        foreach (['FACTORY_ADMIN' => ['devsample.view', 'devsample.view_all', 'devsample.create', 'devsample.update', 'devsample.delete', 'devsample.report', 'devsample.print', 'devsample.export', 'devsample.columns.manage'], 'FACTORY_MANAGER' => ['devsample.view', 'devsample.view_all', 'devsample.report', 'devsample.print', 'devsample.export']] as $code => $extra) {
             if (isset($matrix[$code]) && is_array($matrix[$code]['permissions'])) {
                 $matrix[$code]['permissions'] = array_values(array_unique([...$matrix[$code]['permissions'], ...$extra]));
             }
@@ -462,7 +462,7 @@ class RoleSeeder extends Seeder
 
         // Pre-Budget (AnnotechERP 33/34): the factory admin does everything; the
         // factory manager reads every budget; Store fills the stock yarn use.
-        foreach (['FACTORY_ADMIN' => ['prebudget.view', 'prebudget.view_all', 'prebudget.create', 'prebudget.update', 'prebudget.delete', 'prebudget.stock', 'prebudget.columns.manage', 'prebudget.master.view', 'prebudget.master.manage'], 'FACTORY_MANAGER' => ['prebudget.view', 'prebudget.view_all', 'prebudget.master.view'], 'STORE_MANAGER' => ['prebudget.stock'], 'STOREKEEPER' => ['prebudget.stock']] as $code => $extra) {
+        foreach (['FACTORY_ADMIN' => ['prebudget.view', 'prebudget.view_all', 'prebudget.create', 'prebudget.update', 'prebudget.delete', 'prebudget.approve', 'prebudget.print', 'prebudget.export', 'prebudget.stock', 'prebudget.columns.manage', 'prebudget.master.view', 'prebudget.master.manage'], 'FACTORY_MANAGER' => ['prebudget.view', 'prebudget.view_all', 'prebudget.print', 'prebudget.export', 'prebudget.master.view'], 'STORE_MANAGER' => ['prebudget.stock'], 'STOREKEEPER' => ['prebudget.stock']] as $code => $extra) {
             if (isset($matrix[$code]) && is_array($matrix[$code]['permissions'])) {
                 $matrix[$code]['permissions'] = array_values(array_unique([...$matrix[$code]['permissions'], ...$extra]));
             }

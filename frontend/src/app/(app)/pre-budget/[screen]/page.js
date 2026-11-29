@@ -5,6 +5,7 @@ import { ErpPageHeader } from "@/components/layout/erp-page-header";
 import { getT } from "@/lib/i18n-server";
 import { screenContext } from "@/lib/navigation";
 import { SCREENS } from "./screens";
+import { PbPerms } from "@/components/prebudget/perms";
 
 /**
  * Pre-Budget (AnnotechERP 33/34, from Norban's Knit Woven and Accessories
@@ -30,7 +31,8 @@ export default async function PreBudgetPage({ params, searchParams }) {
         moduleCode="PRE_BUDGET"
         locale={locale}
       />
-      {body}
+      {/* Print / Excel by the person's own grants (user, 2026-11-29); a signer of a budget's approval prints it too. */}
+      <PbPerms value={{ print: can("prebudget.print") || can("approval.request.approve"), export: can("prebudget.export"), stockPrint: can("prebudget.stock") }}>{body}</PbPerms>
     </>
   );
 }

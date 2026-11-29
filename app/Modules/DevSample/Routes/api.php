@@ -19,6 +19,8 @@ Route::middleware(['api.auth', 'throttle:api'])->prefix('dev-sample')->name('dev
     Route::get('/meta', [DevSampleApiController::class, 'meta'])->name('meta');
     Route::get('/job-numbers', [DevSampleApiController::class, 'jobNumbers'])->name('job-numbers');
     Route::get('/report', [DevSampleApiController::class, 'report'])->name('report');
+    Route::get('/report/export', [DevSampleApiController::class, 'reportExport'])->name('report.export');
+    Route::get('/samples/export', [DevSampleApiController::class, 'export'])->name('samples.export');
     Route::get('/dashboard', [DevSampleApiController::class, 'dashboard'])->name('dashboard');
     Route::get('/audit-log', [DsAuditApiController::class, 'index'])->name('audit');
     Route::post('/samples/image', [DevSampleApiController::class, 'image'])->name('samples.image');

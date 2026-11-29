@@ -144,6 +144,16 @@ class BudgetApiController extends ApiController
      * its colours and sizes all shown, quantities and values added up —
      * under "Order Overview of Buyer - Brand - Season - Factory" (BudgetOverview).
      */
+    /** The Budget Overview index: every budget reached, one line each, newest first (BudgetOverview::summary). */
+    public function overviews(): JsonResponse
+    {
+        $this->allowEither('prebudget.view', 'prebudget.create');
+        $factories = DB::table('factories')->where('company_id', $this->caller()->companyId)->pluck('name', 'code');
+
+        return ApiResponse::ok($this->scoped()->with('requisitions')->latest('updated_at')->limit(500)->get()
+            ->map(fn (PbBudget $b) => BudgetOverview::summary($b, $factories))->values()->all());
+    }
+
     public function overview(string $no): JsonResponse
     {
         $b = $this->readable($no, ['prebudget.view', 'prebudget.create']);
@@ -154,6 +164,7 @@ class BudgetApiController extends ApiController
     /** The Order Overview as an Excel book, the artwork in its cells. */
     public function overviewExport(string $no): StreamedResponse
     {
+        $this->allow('prebudget.export');
         $b = $this->readable($no, ['prebudget.view', 'prebudget.create']);
         $book = BudgetOverview::book(BudgetOverview::data($b));
 
@@ -341,6 +352,8 @@ class BudgetApiController extends ApiController
     public function decide(Request $request, string $no): JsonResponse
     {
         $b = $this->readable($no, ['prebudget.view', 'prebudget.update']);
+        // Signing takes Pre-Budget's Approve (the Merchandising Head) or the Approval Center's own (a CFO or MD outside merchandising).
+        $this->allowEither('prebudget.approve', 'approval.request.approve');
         $data = $request->validate(['action' => ['required', Rule::in(['approve', 'reject'])], 'comment' => ['nullable', 'string', 'max:2000']]);
         $approval = $b->approval_request_id ? ApprovalRequest::query()->find($b->approval_request_id) : null;
         $user = $this->caller()->user;
@@ -689,6 +702,10 @@ class BudgetApiController extends ApiController
             $b->stockLots()->delete();
             foreach ($data['lines'] as $line) {
                 PbBudgetLine::query()->updateOrCreate(['budget_id' => $b->id, 'section' => $line['section'], 'line_key' => $line['key']], ['no_stock' => (bool) ($line['no_stock'] ?? false)]);
+                // A No stock line uses no stock: lots sent with it are not kept (its Need to Purchase is the whole Total Req).
+                if (! empty($line['no_stock'])) {
+                    continue;
+                }
                 foreach (array_values($line['lots']) as $i => $lot) {
                     $filled = array_filter($lot, fn ($v) => $v !== null && $v !== '');
                     if ($filled === []) {
@@ -718,8 +735,9 @@ class BudgetApiController extends ApiController
                                 break;
                             }
                         }
-                        if ($l['stock_qty'] > $l['total_req'] + 0.005) {
-                            $problems[] = __('prebudget.stock.v.over', ['line' => $label, 'req' => $l['total_req']]);
+                        // Whole kg / yd, as the sheet counts the line (BudgetSheet::toWhole).
+                        if ($l['stock_qty'] > BudgetSheet::toWhole((float) $l['total_req']) + 0.005) {
+                            $problems[] = __('prebudget.stock.v.over', ['line' => $label, 'req' => BudgetSheet::toWhole((float) $l['total_req'])]);
                         }
                     }
                 }
