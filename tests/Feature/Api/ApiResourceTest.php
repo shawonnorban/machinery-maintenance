@@ -248,6 +248,7 @@ class ApiResourceTest extends TestCase
         $response = $this->withToken($this->token)
             ->postJson('/api/v1/breakdowns', [
                 'asset_id' => $this->machine->id,
+                'production_order_reference' => 'J-100',
                 'problem_description' => 'Needle bar seized, line 3 stopped',
             ])
             ->assertCreated()
@@ -268,6 +269,7 @@ class ApiResourceTest extends TestCase
     {
         $body = [
             'asset_id' => $this->machine->id,
+            'production_order_reference' => 'J-100',
             'problem_description' => 'Needle bar seized',
         ];
 
@@ -292,6 +294,7 @@ class ApiResourceTest extends TestCase
         $id = $this->withToken($this->token)
             ->postJson('/api/v1/breakdowns', [
                 'asset_id' => $this->machine->id,
+                'production_order_reference' => 'J-100',
                 'problem_description' => 'Needle bar seized',
             ])
             ->json('data.id');
@@ -317,6 +320,7 @@ class ApiResourceTest extends TestCase
         $id = $this->withToken($this->token)
             ->postJson('/api/v1/breakdowns', [
                 'asset_id' => $this->machine->id,
+                'production_order_reference' => 'J-100',
                 'problem_description' => 'Needle bar seized',
             ])
             ->json('data.id');
@@ -342,6 +346,7 @@ class ApiResourceTest extends TestCase
         $id = $this->withToken($this->token)
             ->postJson('/api/v1/breakdowns', [
                 'asset_id' => $this->machine->id,
+                'production_order_reference' => 'J-100',
                 'problem_description' => 'Needle bar seized',
             ])
             ->json('data.id');

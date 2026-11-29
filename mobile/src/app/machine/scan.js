@@ -14,6 +14,7 @@ import { t } from "../../lib/i18n";
 import { readLabel } from "../../lib/machines";
 import { useSession } from "../../lib/session";
 import { space } from "../../theme/tokens";
+import { PageHero } from "../../components/hero";
 
 export default function ScanMachine() {
   const { call } = useSession();
@@ -51,7 +52,7 @@ export default function ScanMachine() {
   };
 
   return (
-    <Screen header={<Header title={mt("scan")} onBack={() => router.back()} backLabel={t("mobile", "back")} />}>
+    <Screen bleed header={<PageHero title={mt("scan")} onBack={() => router.back()} backLabel={t("mobile", "back")} />}>
       <Text tone="foregroundMuted">{mt("scan_hint")}</Text>
       {error ? <Alert>{error}</Alert> : null}
       <Scanner onScan={scan} busy={busy} words={{ scan: mt("scan"), type: mt("type_code") }} />

@@ -251,6 +251,8 @@ class QualityTallyTest extends TestCase
         $this->assertSame(5, $xl['days_left']);
 
         // Plan yesterday in one go; nothing was passed then, so today shows the whole target as the shortfall.
+        // (The job's cutting counts as done before the system — opening pieces cover the order — so sewing may be planned: user, 2026-11-28.)
+        DB::table('qt_jobs')->where('id', $job)->update(['opening_cut' => 1000]);
         $yesterday = QtBook::now()->subDay()->toDateString();
         $this->api($this->owner)->postJson('/api/v1/quality-tally/targets/bulk', ['target_date' => $yesterday, 'section' => 'SEWING', 'rows' => [
             ['line_id' => $this->sewing2, 'job_id' => $job, 'working_hours' => 8, 'manpower' => 20, 'target_qty' => 400],
@@ -400,17 +402,19 @@ class QualityTallyTest extends TestCase
         $this->assertStringContainsString('target', $tap('SEWING', $this->sewing, 'RFT')->assertUnprocessable()->json('errors.job_id.0'));
     }
 
-    public function test_sewing_takes_a_job_only_once_cutting_has_finished_it_and_quality_only_once_sewing_has(): void
+    public function test_sewing_takes_a_job_only_once_cutting_has_finished_it_and_sent_it_on_a_challan_and_quality_only_once_sewing_has(): void
     {
         $this->enable();
         $this->setUpFloor();
         $quality = (string) Str::ulid();
         DB::table('production_lines')->insert(['id' => $quality, 'company_id' => $this->delta->id, 'name' => 'Final QC 1', 'code' => 'Q1', 'department_id' => DB::table('departments')->value('id'), 'line_type' => 'QUALITY', 'status' => 'ACTIVE', 'created_at' => now(), 'updated_at' => now()]);
-        $job = $this->api($this->owner)->postJson('/api/v1/quality-tally/jobs', ['job_no' => 'J-200', 'buyer_name' => 'Zara', 'style' => 'Polo', 'po_no' => 'PO-2', 'color' => 'Red', 'order_qty' => 2])->assertCreated()->json('data.id');
+        $job = $this->api($this->owner)->postJson('/api/v1/quality-tally/jobs', ['job_no' => 'J-200', 'buyer_name' => 'Zara', 'style' => 'Polo', 'po_no' => 'PO-2', 'color' => 'Red', 'order_qty' => 3])->assertCreated()->json('data.id');
         $target = fn (string $section, string $line) => $this->api($this->owner)->postJson('/api/v1/quality-tally/targets', ['target_date' => QtBook::today(), 'section' => $section, 'line_id' => $line, 'job_id' => $job, 'working_hours' => 8, 'target_qty' => 2]);
         $tap = fn (string $section, string $line, string $action, array $extra = []) => $this->api($this->qc)->postJson('/api/v1/quality-tally/tally', ['section' => $section, 'line_id' => $line, 'job_id' => $job, 'action' => $action] + $extra);
         $stage = fn () => collect($this->api($this->owner)->getJson('/api/v1/quality-tally/lookups')->assertOk()->json('data.jobs'))->firstWhere('value', $job);
         $pending = fn (string $section) => collect($this->api($this->owner)->getJson('/api/v1/quality-tally/targets/pending?section='.$section)->assertOk()->json('data.rows'))->firstWhere('id', $job);
+        $challans = fn () => $this->api($this->owner)->getJson('/api/v1/quality-tally/cut-challans')->assertOk()->json('data');
+        $defect = DB::table('qt_defect_types')->where('section', 'CUTTING')->value('id');
 
         // Nothing cut yet: sewing cannot have it, and sees it is still at cutting.
         $this->assertStringContainsString('0 of 0', $target('SEWING', $this->sewing2)->assertUnprocessable()->json('errors.job_id.0'));
@@ -418,32 +422,63 @@ class QualityTallyTest extends TestCase
         $this->assertNotNull($pending('SEWING')['blocked']);
         $target('CUTTING', $this->cutting)->assertCreated();
 
-        // One bundle of two: every part checked, but a defect still open.
+        // A bundle of two of the three pieces: every part passes — one rejected and replaced (user, 2026-11-28).
         $bundle = $this->giveBundle($job, 'B-200', ['qty' => 2])->assertCreated()->json('data.id');
         $panels = DB::table('qt_panels')->where('garment_type', 'T-Shirt')->where('active', true)->pluck('per_piece', 'id');
-        $first = true;
+        $first = $panels->keys()->first();
         foreach ($panels as $panel => $per) {
             foreach (range(1, 2 * $per) as $n) {
-                $tap('CUTTING', $this->cutting, $first ? 'DEFECT' : 'RFT', ['cut_bundle_id' => $bundle, 'panel_id' => $panel, 'defects' => $first ? [DB::table('qt_defect_types')->where('section', 'CUTTING')->value('id')] : []])->assertCreated();
-                $first = false;
+                $rejected = $panel === $first && $n === 1;
+                $tap('CUTTING', $this->cutting, $rejected ? 'DEFECT' : 'RFT', ['cut_bundle_id' => $bundle, 'panel_id' => $panel, 'defects' => $rejected ? [$defect] : []])->assertCreated();
             }
         }
+        // The bundle is full; the rejected part frees a place for its replacement, and only one.
+        $tap('CUTTING', $this->cutting, 'RFT', ['cut_bundle_id' => $bundle, 'panel_id' => $first])->assertUnprocessable()->assertJsonValidationErrors('panel_id');
+        $tap('CUTTING', $this->cutting, 'REJECT', ['cut_bundle_id' => $bundle, 'panel_id' => $first])->assertCreated();
         $this->assertSame([1, 0], [$stage()['stage']['bundles'], $stage()['stage']['bundles_done']]);
-        $this->assertStringContainsString('0 of 1', $target('SEWING', $this->sewing2)->assertUnprocessable()->json('errors.job_id.0'));
+        $tap('CUTTING', $this->cutting, 'RFT', ['cut_bundle_id' => $bundle, 'panel_id' => $first])->assertCreated();
+        $tap('CUTTING', $this->cutting, 'RFT', ['cut_bundle_id' => $bundle, 'panel_id' => $first])->assertUnprocessable();
+        $this->assertSame(1, $stage()['stage']['bundles_done']);
 
-        // The defect rectified: cutting is done, sewing may have it; quality not yet.
-        $tap('CUTTING', $this->cutting, 'RECTIFY', ['cut_bundle_id' => $bundle, 'panel_id' => $panels->keys()->first()])->assertCreated();
-        $this->assertSame(['SEWING', 1], [$stage()['stage']['stage'], $stage()['stage']['bundles_done']]);
+        // Every part passed, but 2 of 3 pieces bundled: still cutting's, and no challan yet.
+        $this->assertStringContainsString('2 of 3', $target('SEWING', $this->sewing2)->assertUnprocessable()->json('errors.job_id.0'));
+        $this->assertSame([], $challans()['ready']);
+        $this->api($this->owner)->postJson('/api/v1/quality-tally/cut-challans', ['job_id' => $job])->assertUnprocessable()->assertJsonValidationErrors('job_id');
+
+        // The third piece bundled and passed: ready for the challan, but sewing still waits for it.
+        $last = $this->giveBundle($job, 'B-201', ['qty' => 1])->assertCreated()->json('data.id');
+        foreach ($panels as $panel => $per) {
+            foreach (range(1, $per) as $n) {
+                $tap('CUTTING', $this->cutting, 'RFT', ['cut_bundle_id' => $last, 'panel_id' => $panel])->assertCreated();
+            }
+        }
+        $this->assertSame('CHALLAN', $stage()['stage']['stage']);
+        $this->assertStringContainsString('challan', $target('SEWING', $this->sewing2)->assertUnprocessable()->json('errors.job_id.0'));
+        $this->assertSame([$job], array_column($challans()['ready'], 'job_id'));
+
+        // The challan: numbered by month, the whole order in it, the bundles held as they are.
+        // No line is picked on it (user, 2026-11-29): one sent anyway is ignored; the sewing manager's target names it.
+        $chal = $this->api($this->owner)->postJson('/api/v1/quality-tally/cut-challans', ['job_id' => $job, 'line_id' => $this->sewing2])->assertCreated()->json('data');
+        $this->assertMatchesRegularExpression('/^CC-\d{4}-0001$/', $chal['challan_no']);
+        $this->api($this->owner)->postJson('/api/v1/quality-tally/cut-challans', ['job_id' => $job])->assertUnprocessable();
+        $this->giveBundle($job, 'B-202', ['qty' => 1])->assertUnprocessable()->assertJsonValidationErrors('job_id');
+        $shown = $this->api($this->owner)->getJson('/api/v1/quality-tally/cut-challans/'.$chal['challan_no'])->assertOk()->json('data');
+        $this->assertSame([3, 2, 'J-200', null], [$shown['qty'], $shown['bundles'], $shown['job_no'], $shown['line']]);
+        $this->assertSame('SEWING', $stage()['stage']['stage']);
         $this->assertNull($pending('SEWING')['blocked']);
         $target('SEWING', $this->sewing)->assertCreated();
+        $this->assertStringContainsString('LINE01', (string) $this->api($this->owner)->getJson('/api/v1/quality-tally/cut-challans/'.$chal['challan_no'])->json('data.line'));
+        $this->assertStringContainsString('LINE01', (string) collect($challans()['challans'])->firstWhere('challan_no', $chal['challan_no'])['line']);
         $this->assertStringContainsString('Sewing has not finished', $target('QUALITY', $quality)->assertUnprocessable()->json('errors.job_id.0'));
         $this->assertNotNull($stage()['blocked']['QUALITY']);
 
-        // Sewing checks both pieces: quality may have it.
-        $tap('SEWING', $this->sewing, 'RFT')->assertCreated();
-        $tap('SEWING', $this->sewing, 'RFT')->assertCreated();
+        // Sewing checks all three: quality may have it, and the challan can no longer be taken back.
+        foreach (range(1, 3) as $n) {
+            $tap('SEWING', $this->sewing, 'RFT')->assertCreated();
+        }
         $this->assertSame('QUALITY', $stage()['stage']['stage']);
         $target('QUALITY', $quality)->assertCreated();
+        $this->api($this->owner)->deleteJson('/api/v1/quality-tally/cut-challans/'.$chal['id'])->assertUnprocessable();
     }
 
     public function test_each_section_has_its_own_manager_and_qc_who_see_their_own_menu_only(): void
@@ -457,7 +492,7 @@ class QualityTallyTest extends TestCase
         $menus = fn (User $u) => collect($this->api($u)->getJson('/api/v1/access/navigation')->assertOk()->json('data'))->where('code', 'QUALITY_TALLY')
             ->flatMap(fn ($m) => collect($m['entries'])->flatMap(fn ($e) => $e['type'] === 'folder' ? collect($e['items'])->pluck('code') : [$e['code']]))->values()->all();
 
-        $this->assertSame(['QUALITY_TALLY.CUTTING_DASHBOARD', 'QUALITY_TALLY.CUTTING_INPUT', 'QUALITY_TALLY.CUTTING_TARGET', 'QUALITY_TALLY.CUTTING_ATTENDANCE', 'QUALITY_TALLY.CUT_PANEL', 'QUALITY_TALLY.CUTTING_SHEET', 'QUALITY_TALLY.CUTTING_HISTORY', 'QUALITY_TALLY.CUTTING_REVIEW', 'QUALITY_TALLY.JOBS'], $menus($manager));
+        $this->assertSame(['QUALITY_TALLY.CUTTING_DASHBOARD', 'QUALITY_TALLY.CUTTING_INPUT', 'QUALITY_TALLY.CUTTING_CHALLAN', 'QUALITY_TALLY.CUTTING_TARGET', 'QUALITY_TALLY.CUTTING_ATTENDANCE', 'QUALITY_TALLY.CUT_PANEL', 'QUALITY_TALLY.CUTTING_SHEET', 'QUALITY_TALLY.CUTTING_HISTORY', 'QUALITY_TALLY.CUTTING_REVIEW', 'QUALITY_TALLY.JOBS'], $menus($manager));
         $this->assertSame(['QUALITY_TALLY.SEWING_DASHBOARD', 'QUALITY_TALLY.SEWING_TALLY', 'QUALITY_TALLY.SEWING_SHEET', 'QUALITY_TALLY.SEWING_HISTORY', 'QUALITY_TALLY.SEWING_REVIEW'], $menus($qc));
 
         // Reading: their own section, never another's, never all at once.
@@ -486,6 +521,8 @@ class QualityTallyTest extends TestCase
         // Writing: the manager their own section; the QC nothing but taps.
         $target = fn (User $u, string $section, string $line) => $this->api($u)->postJson('/api/v1/quality-tally/targets', ['target_date' => QtBook::today(), 'section' => $section, 'line_id' => $line, 'job_id' => $job, 'working_hours' => 8, 'target_qty' => 50]);
         $target($manager, 'CUTTING', $this->cutting)->assertCreated();
+        // (The job's cutting counts as done before the system — opening pieces cover the order — so sewing may be given it: user, 2026-11-28.)
+        DB::table('qt_jobs')->where('id', $job)->update(['opening_cut' => 1000]);
         $target($manager, 'SEWING', $this->sewing2)->assertForbidden();
         $target($qc, 'SEWING', $this->sewing2)->assertForbidden();
         $mine = $target($head, 'SEWING', $this->sewing2)->assertCreated()->json('data.id');
@@ -657,9 +694,10 @@ class QualityTallyTest extends TestCase
             }
         }
 
-        // Cutting has finished the bundle, so sewing may have the job (user, 2026-11-28).
-        $this->api($this->owner)->postJson('/api/v1/quality-tally/targets', ['target_date' => QtBook::today(), 'section' => 'SEWING', 'line_id' => $this->sewing, 'job_id' => $job, 'working_hours' => 8, 'manpower' => 20, 'target_qty' => 100])
-            ->assertCreated();
+        // The floor's sewing target, set straight in the table: 20 of 1,000 pieces are cut, so by the stage rule
+        // (bundled in full, then a challan — user, 2026-11-28) sewing could not be given it yet; that rule has its own test.
+        DB::table('qt_line_targets')->insert(['id' => (string) Str::ulid(), 'company_id' => $this->delta->id, 'target_date' => QtBook::today(), 'section' => 'SEWING', 'line_id' => $this->sewing, 'job_id' => $job,
+            'working_hours' => 8, 'manpower' => 20, 'target_qty' => 100, 'created_by' => $this->owner->id, 'updated_by' => $this->owner->id, 'created_at' => now(), 'updated_at' => now()]);
         // A sewing line is not a cutting line.
         $this->api($this->owner)->postJson('/api/v1/quality-tally/targets', ['target_date' => QtBook::today(), 'section' => 'CUTTING', 'line_id' => $this->sewing, 'job_id' => $job, 'working_hours' => 8, 'target_qty' => 100])
             ->assertUnprocessable()->assertJsonValidationErrors('line_id');

@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use App\Modules\Billing\Http\Middleware\EnforceSubscriptionState;
+use App\Modules\QualityTally\Http\Controllers\Api\QtChallanApiController;
+use App\Modules\QualityTally\Http\Controllers\Api\QtHourlyReportApiController;
 use App\Modules\QualityTally\Http\Controllers\Api\QtInputApiController;
 use App\Modules\QualityTally\Http\Controllers\Api\QtMobileApiController;
 use App\Modules\QualityTally\Http\Controllers\Api\QtPanelApiController;
@@ -82,9 +84,17 @@ Route::middleware(['api.auth', 'throttle:api'])->prefix('quality-tally')->name('
     Route::post('/cut-bundles', [QtInputApiController::class, 'saveBundle'])->name('cut-bundles.store');
     Route::delete('/cut-bundles/{id}', [QtInputApiController::class, 'deleteBundle'])->name('cut-bundles.destroy');
     Route::get('/flow', [QtInputApiController::class, 'flow'])->name('flow');
+    // Cutting's challan to sewing (user, 2026-11-28): sewing starts only after it.
+    Route::get('/cut-challans', [QtChallanApiController::class, 'index'])->name('cut-challans.index');
+    Route::get('/cut-challans/{no}', [QtChallanApiController::class, 'show'])->where('no', 'CC-[0-9]{4}-[0-9]{4}')->name('cut-challans.show');
+    Route::post('/cut-challans', [QtChallanApiController::class, 'store'])->name('cut-challans.store');
+    Route::delete('/cut-challans/{id}', [QtChallanApiController::class, 'destroy'])->name('cut-challans.destroy');
 
     Route::get('/dashboard', [QtReportApiController::class, 'dashboard'])->name('dashboard');
     Route::get('/sheet', [QtReportApiController::class, 'sheet'])->name('sheet');
+    // The hourly defect report of a line's day, viewed and exported to Excel (user, 2026-11-28).
+    Route::get('/reports/hourly', [QtHourlyReportApiController::class, 'show'])->name('reports.hourly');
+    Route::get('/reports/hourly/excel', [QtHourlyReportApiController::class, 'excel'])->name('reports.hourly.excel');
     Route::get('/history', [QtReportApiController::class, 'history'])->name('history');
     // Review: refused taps and taps kept with a Check mark (AnnotechERP 37, phase 3).
     Route::get('/review', [QtReviewApiController::class, 'index'])->name('review.index');

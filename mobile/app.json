@@ -2,14 +2,14 @@
   "expo": {
     "name": "Norban Group",
     "slug": "annotech-erp",
-    "version": "0.9.3",
+    "version": "0.10.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "annotecherp",
     "userInterfaceStyle": "automatic",
     "android": {
       "package": "com.annotech.erp",
-      "versionCode": 12,
+      "versionCode": 13,
       "adaptiveIcon": {
         "backgroundColor": "#ffffff",
         "foregroundImage": "./assets/android-icon-foreground.png",

@@ -12,6 +12,7 @@ import { timeOf } from "../lib/clock";
 import { t } from "../lib/i18n";
 import { clearRefused, refusedTaps, useTaps } from "../lib/taps";
 import { space } from "../theme/tokens";
+import { PageHero } from "../components/hero";
 
 const m = (key, params) => t("mobile", `tally.${key}`, params);
 
@@ -34,7 +35,7 @@ export default function Refused() {
     ]);
 
   return (
-    <Screen header={<Header title={m("refused_title")} onBack={() => router.back()} backLabel={t("mobile", "back")} />}>
+    <Screen bleed header={<PageHero title={m("refused_title")} onBack={() => router.back()} backLabel={t("mobile", "back")} />}>
       <Text tone="foregroundMuted">{m("refused_hint")}</Text>
       {rows.length === 0 ? <Alert tone="success">{m("refused_empty")}</Alert> : null}
       {rows.map((r) => (

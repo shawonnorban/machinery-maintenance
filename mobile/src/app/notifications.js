@@ -6,6 +6,7 @@ import { Alert, Button, Card, Header, Screen, Text } from "../components/ui";
 import { ActivityTimeline } from "../components/activity";
 import { t } from "../lib/i18n";
 import { useSession } from "../lib/session";
+import { PageHero } from "../components/hero";
 
 const at = (key, params) => t("mobile", `act.${key}`, params);
 
@@ -45,7 +46,7 @@ export default function Notifications() {
   };
 
   return (
-    <Screen header={<Header title={at("title")} onBack={() => router.back()} backLabel={t("mobile", "back")} />}>
+    <Screen bleed header={<PageHero title={at("title")} onBack={() => router.back()} backLabel={t("mobile", "back")} />}>
       {error && !pages ? <Alert>{error}</Alert> : null}
       {pages?.meta?.unread_count ? (
         <Button variant="outline" icon={CheckCheck} loading={busy} onPress={readAll}>

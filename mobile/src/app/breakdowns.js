@@ -16,6 +16,7 @@ import { factoryParam, useFactory } from "../lib/factory";
 import { dropReport, retryReport, sendReports, useReports } from "../lib/reports";
 import { useSession } from "../lib/session";
 import { space } from "../theme/tokens";
+import { PageHero } from "../components/hero";
 
 export default function Breakdowns() {
   const { kept } = useLocalSearchParams();
@@ -49,7 +50,7 @@ export default function Breakdowns() {
   };
 
   return (
-    <Screen header={<Header title={bt("breakdowns")} onBack={() => router.back()} backLabel={t("mobile", "back")} />}>
+    <Screen bleed header={<PageHero title={bt("breakdowns")} onBack={() => router.back()} backLabel={t("mobile", "back")} />}>
       {kept ? <Alert tone="warning">{bt("queued_offline")}</Alert> : null}
       {reports.length ? (
         <Card>

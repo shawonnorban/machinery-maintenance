@@ -15,6 +15,7 @@ return [
     'machines_here_plural' => ':count machines here',
     'what_would_you_like_to_do' => 'What would you like to do?',
     'view_asset' => 'View asset',
+    'view_open_breakdown' => 'Open breakdown :number',
     'report_breakdown' => 'Report breakdown',
     'log_meter_reading' => 'Log meter reading',
     'transfer' => 'Transfer',

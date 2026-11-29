@@ -11,6 +11,7 @@
 //   {click: "<selector>"}                Playwright selector, e.g. "role=button[name='Save lab dip program']"
 //   {fill: "<label>", text: "..."}       a text/date/number box by its label (or `sel` for a selector; `exact: true` for the whole label)
 //   {pick: "<label>", option: "..."}     open a select by its label and take the option containing the text
+//   {choose: "<label>", option: "..."}   a native <select> by its label: the option containing the text
 //   {upload: "<input selector>", file: "path"}   a file into a file input
 //   {chooser: "<button selector>", file: "path"} a file through the chooser the button opens
 //   {see: "<text>", as: "key"}           whether the text is on the page now
@@ -71,6 +72,15 @@ for (const step of plan) {
       // `exactOption`: the option whose whole text is this ("Finishing Department", not "Fabric Finishing Department").
       const want = step.exactOption ? new RegExp('^\\s*' + step.option.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*$') : step.option;
       await page.getByRole('option').filter({ hasText: want }).first().click({ timeout: 15000 });
+      await page.waitForTimeout(400);
+    }
+    // A native <select> by its label (or `sel`): the option whose text contains `option`.
+    if (step.choose) {
+      const el = step.sel ? page.locator(step.sel).first() : control(step.choose, step.exact);
+      const labels = (await el.locator('option').allTextContents()).map((l) => l.trim());
+      const hit = labels.find((l) => l.includes(step.option));
+      if (!hit) throw new Error(`no option "${step.option}" in ${labels.join(' | ')}`);
+      await el.selectOption({ label: hit });
       await page.waitForTimeout(400);
     }
     // A Print button's document (`printpdf`: the button, `as`: file name): its popup saved as a PDF on the page's own @page size, and a screenshot of the preview.

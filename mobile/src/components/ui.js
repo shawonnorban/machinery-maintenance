@@ -139,6 +139,46 @@ export function Input({ label, icon: Icon, error, hint, secure = false, inputRef
   );
 }
 
+/**
+ * A field that opens a pick list (user, 2026-11-29: "ইনপুট ফিল্ড এর চেয়ে
+ * ড্রপডাউন এর হাইট বড় দেখায়"): the very box of an Input — its height,
+ * border and font — with the choice (or the prompt, faint) and a chevron.
+ */
+export function Select({ label, value, placeholder, onPress, error, hint, style }) {
+  const colors = useColors();
+  const empty = value === null || value === undefined || value === "";
+
+  return (
+    <View style={[{ gap: space[1] }, style]}>
+      {label ? (
+        <Text variant="label" tone="foregroundMuted">
+          {label}
+        </Text>
+      ) : null}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        onPress={onPress}
+        style={({ pressed }) => ({ minHeight: 28, flexDirection: "row", alignItems: "center", gap: space[1.5], paddingLeft: space[2], paddingRight: space[1.5], borderRadius: radius.md, borderWidth: error ? 1.5 : 1, borderColor: error ? colors.danger : colors.borderStrong, backgroundColor: pressed ? colors.surfaceMuted : colors.surface })}
+      >
+        <Text style={{ flex: 1, paddingVertical: 4, color: empty ? colors.foregroundSubtle : colors.foreground, fontFamily: fonts.medium, fontSize: 13, lineHeight: 18 }} numberOfLines={1}>
+          {empty ? placeholder : value}
+        </Text>
+        <ChevronDown size={15} color={colors.foregroundMuted} />
+      </Pressable>
+      {error ? (
+        <Text variant="small" tone="danger">
+          {error}
+        </Text>
+      ) : hint ? (
+        <Text variant="small" tone="foregroundMuted">
+          {hint}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
 /** Six dots and a number pad: a PIN is tapped with a thumb, the keyboard never covers it. */
 export function PinPad({ value, onChange, disabled = false, deleteLabel, length = 6 }) {
   const colors = useColors();

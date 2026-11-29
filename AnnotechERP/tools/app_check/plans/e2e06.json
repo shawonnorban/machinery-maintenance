@@ -1,0 +1,9 @@
+[
+ {"goto": "/quality-tally/sewing-target"},
+ {"wait": 12000},
+ {"texts": "e2e_row", "of": "main tr:has-text('26DAL00104')"},
+ {"shot": "e2e06-sewing-before"},
+ {"goto": "/quality-tally/cutting-challan"},
+ {"wait": 12000},
+ {"shot": "e2e06-challan-ready"}
+]

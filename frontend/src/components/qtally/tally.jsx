@@ -252,7 +252,9 @@ function TallyEntry({ locale, section }) {
     if (!ready) return false;
     // Nothing left to check: said at once, not after a round trip (the server refuses it too).
     if (action === "RFT" || action === "DEFECT") {
-      const done = summary?.cutting?.panels?.[pick.panel]?.checked ?? 0;
+      // A rejected part is replaced (user, 2026-11-28): it frees a place for one more first check.
+      const n = summary?.cutting?.panels?.[pick.panel];
+      const done = (n?.checked ?? 0) - (n?.reject ?? 0);
       // A paired part (Sleeve) is checked twice a piece.
       const part = cutting ? ctx.garment_types?.find((g) => g.name === pick.bundle.garment_type)?.panels.find((x) => x.id === pick.panel) : null;
       const holds = cutting ? pick.bundle.qty * (part?.per_piece ?? 1) : 0;

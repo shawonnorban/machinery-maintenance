@@ -15,6 +15,7 @@ import { QtReports } from "@/components/qtally/reports";
 import { CutPanelInspection } from "@/components/qtally/cut-panel";
 import { Panels } from "@/components/qtally/panels";
 import { CutInput } from "@/components/qtally/cut-input";
+import { CutChallan } from "@/components/qtally/cut-challan";
 import { JobFlow } from "@/components/qtally/flow";
 import { qtAction } from "./actions";
 
@@ -37,6 +38,11 @@ const SCREENS = {
     const q = keep(query, ["date", "search"]);
     const [data, form] = await Promise.all([apiFetch(`/quality-tally/cut-bundles?${qs(q)}`), apiFetch("/quality-tally/panel-inspections/form")]);
     return <CutInput data={data} form={form} query={q} canManage={can("qtally.target.manage") || can("qtally.cutting.manage")} act={qtAction} />;
+  },
+  "cutting-challan": async function render({ query, can }) {
+    const q = keep(query, ["search"]);
+    const data = await apiFetch(`/quality-tally/cut-challans?${qs(q)}`);
+    return <CutChallan data={data} query={q} canManage={can("qtally.target.manage") || can("qtally.cutting.manage")} act={qtAction} />;
   },
   "job-flow": async function render({ query }) {
     const q = keep(query, ["status", "search"]);

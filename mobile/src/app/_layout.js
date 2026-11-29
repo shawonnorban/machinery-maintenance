@@ -1,7 +1,7 @@
 /** The root: fonts, the language, light or dark, who is signed in, and the stack of screens under the lock. */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
-import { Stack } from "expo-router";
+import { Stack, router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -53,6 +53,21 @@ function Screens() {
   const shut = session?.kind === "PIN" && locked;
 
   useEffect(() => onLocaleChange(setLocale), []);
+
+  // Signed out from any screen (More, Account, the tally's menu, Switch QC; user 2026-11-28): whatever is on
+  // top goes, and sign-in shows — a screen over the tabs would otherwise stay, blank.
+  const was = useRef(session);
+  useEffect(() => {
+    if (was.current && !session) {
+      try {
+        if (router.canDismiss()) router.dismissAll();
+      } catch {
+        // Nothing to dismiss.
+      }
+      router.replace("/sign-in");
+    }
+    was.current = session;
+  }, [session]);
 
   return (
     // Every touch counts as use: the lock comes only when the phone is left alone.

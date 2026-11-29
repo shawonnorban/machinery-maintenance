@@ -43,6 +43,9 @@ export default function More() {
     ...(pin ? [] : [{ key: "notes", label: m("act.title"), icon: Bell, image: "notification", color: accents.orange, href: "/notifications", badge: notes }]),
     { key: "account", label: m("acct.title"), icon: CircleUserRound, image: "account", color: accents.blue, href: "/account" },
     { key: "about", label: m("about.title"), icon: Info, image: "about", color: accents.purple, href: "/about" },
+    // Reports and Support (user, 2026-11-28).
+    ...(access.length ? [{ key: "reports", label: m("home.q_reports"), icon: Info, image: "review", color: accents.purple, href: "/reports" }] : []),
+    ...(pin ? [] : [{ key: "support", label: m("home.q_support"), icon: Info, image: "about", color: accents.teal, href: "/support" }]),
   ];
 
   // The modules that are not tabs.
@@ -113,11 +116,10 @@ export default function More() {
           </SectionCard>
         ))}
 
-        {pin ? null : (
-          <Button variant="danger" icon={LogOut} onPress={askSignOut}>
-            {m("home.sign_out")}
-          </Button>
-        )}
+        {/* Signed out from here by email or by PIN alike (user, 2026-11-28: a QC had no way out). */}
+        <Button variant="danger" icon={LogOut} onPress={askSignOut}>
+          {m("home.sign_out")}
+        </Button>
     </Screen>
   );
 }

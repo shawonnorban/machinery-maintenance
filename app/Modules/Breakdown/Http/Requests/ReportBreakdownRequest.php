@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Breakdown\Http\Requests;
 
 use App\Modules\Breakdown\Models\Breakdown;
+use App\Modules\Breakdown\Services\ReportGuard;
 use App\Shared\Concerns\ParsesLocalDateTimes;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -31,11 +32,31 @@ class ReportBreakdownRequest extends FormRequest
             'priority' => ['nullable', Rule::in(Breakdown::PRIORITIES)],
             'severity' => ['nullable', Rule::in(Breakdown::SEVERITIES)],
             'production_line_id' => ['nullable', 'string', 'size:26'],
-            'production_order_reference' => ['nullable', 'string', 'max:255'],
+            // The job or style the machine was running (user, 2026-11-28: always named).
+            'production_order_reference' => ReportGuard::JOB_RULES,
             'failure_category_id' => ['nullable', 'string', 'size:26'],
             'failure_code_id' => ['nullable', 'string', 'size:26'],
             'downtime_reason_code_id' => ['nullable', 'string', 'size:26'],
         ];
+    }
+
+    public function messages(): array
+    {
+        return ReportGuard::messages();
+    }
+
+    /** A machine with a breakdown still open takes no second report (user, 2026-11-28). */
+    public function after(): array
+    {
+        return [function ($validator): void {
+            if (! $validator->errors()->has('asset_id') && filled($this->input('asset_id'))) {
+                try {
+                    ReportGuard::assertNoneOpen((string) $this->input('asset_id'));
+                } catch (\Illuminate\Validation\ValidationException $e) {
+                    $validator->errors()->add('asset_id', $e->errors()['asset_id'][0]);
+                }
+            }
+        }];
     }
 
     /**

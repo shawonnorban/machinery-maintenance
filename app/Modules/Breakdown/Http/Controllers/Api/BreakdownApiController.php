@@ -7,6 +7,7 @@ namespace App\Modules\Breakdown\Http\Controllers\Api;
 use App\Modules\Asset\Models\Asset;
 use App\Modules\Breakdown\Actions\RaiseBreakdownWorkOrder;
 use App\Modules\Breakdown\Actions\ReportBreakdown;
+use App\Modules\Breakdown\Services\ReportGuard;
 use App\Modules\Breakdown\Actions\TransitionBreakdown;
 use App\Modules\Breakdown\Models\Breakdown;
 use App\Modules\Breakdown\Models\DowntimeReasonCode;
@@ -171,6 +172,13 @@ class BreakdownApiController extends ApiController
                 ->orderBy('name')->get(['id', 'name'])->all(),
             'reason_codes' => DowntimeReasonCode::availableTo($companyId)->where('active', true)
                 ->orderBy('name')->get(['id', 'name', 'downtime_class'])->all(),
+            // The jobs on the floor, to name the one the machine was running (user, 2026-11-28); another can be typed.
+            'jobs' => \Illuminate\Support\Facades\Schema::hasTable('qt_jobs') ? \Illuminate\Support\Facades\DB::table('qt_jobs')->where('company_id', $companyId)->where('status', 'OPEN')
+                ->orderByDesc('created_at')->limit(300)->get(['job_no', 'buyer_name', 'style', 'color', 'po_no'])
+                ->map(fn ($j) => ['job_no' => $j->job_no, 'style' => $j->style, 'label' => implode(' · ', array_filter([$j->buyer_name, $j->style, $j->color, $j->po_no ? 'PO '.$j->po_no : null]))])->values()->all() : [],
+            // Machines with a breakdown still open: no second report on them (user, 2026-11-28).
+            'open_breakdowns' => Breakdown::query()->whereIn('status', Breakdown::OPEN_STATUSES)->whereIn('asset_id', (clone $assets)->select('id'))
+                ->get(['asset_id', 'breakdown_number'])->pluck('breakdown_number', 'asset_id')->all(),
         ]);
     }
 
@@ -227,7 +235,8 @@ class BreakdownApiController extends ApiController
             'failure_code_other' => ['nullable', 'string', 'max:255'],
             'downtime_reason_code_id' => ['nullable', 'string', 'size:26'],
             'downtime_reason_other' => ['nullable', 'string', 'max:255'],
-            'production_order_reference' => ['nullable', 'string', 'max:255'],
+            // The job or style the machine was running (user, 2026-11-28: always named).
+            'production_order_reference' => ReportGuard::JOB_RULES,
             // A photo taken with the report, not uploaded separately — the
             // offline queue (frontend/src/lib/offline/queue.js) sends this
             // whole payload as one JSON body through `/api/offline-relay`,
@@ -238,7 +247,9 @@ class BreakdownApiController extends ApiController
             // path for anything added after the report exists.
             'photo_base64' => ['nullable', 'string'],
             'photo_filename' => ['nullable', 'string', 'max:255'],
-        ]);
+        ], ReportGuard::messages());
+        // A machine with a breakdown still open takes no second report (user, 2026-11-28).
+        ReportGuard::assertNoneOpen($data['asset_id']);
 
         // A caller sending a bare "2026-08-18T21:50" (no offset) means that
         // wall time on their own clock, not UTC — the same boundary

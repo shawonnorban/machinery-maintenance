@@ -10,7 +10,7 @@ import { CameraView, useCameraPermissions } from "expo-camera";
 import { File } from "expo-file-system";
 import { Camera, Check, CircleSlash, ImagePlus, RotateCcw, Search, ShieldAlert, X } from "lucide-react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Alert, Badge, Button, Card, Chip, Input, Text } from "./ui";
+import { Alert, Badge, Button, Card, Chip, Input, Select, Text } from "./ui";
 import { Option, Sheet } from "./tally";
 import { useLoad } from "./manage";
 import { t } from "../lib/i18n";
@@ -276,12 +276,13 @@ export function PickSheet({ open, onClose, title, items, onPick, selected }) {
 
   return (
     <Sheet open={open} onClose={onClose} title={title}>
-      {items.length > 6 ? <Input icon={Search} value={find} onChangeText={setFind} placeholder={mt("find")} autoCorrect={false} /> : null}
+      {items.length > 1 ? <Input icon={Search} value={find} onChangeText={setFind} placeholder={mt("find")} autoCorrect={false} /> : null}
       {shown.map((i) => (
         <Option
           key={i.id}
-          title={i.name}
+          title={i.title ?? i.name}
           sub={i.sub}
+          lead={i.lead}
           on={i.id === selected}
           onPress={() => {
             onPick(i);
@@ -296,18 +297,7 @@ export function PickSheet({ open, onClose, title, items, onPick, selected }) {
 
 /** A field that opens a PickSheet: its label, and the choice or a prompt. */
 export function PickField({ label, value, placeholder, onPress }) {
-  const colors = useColors();
-
-  return (
-    <View style={{ gap: space[1.5] }}>
-      <Text variant="label">{label}</Text>
-      <Pressable accessibilityRole="button" onPress={onPress} style={{ minHeight: touch, borderRadius: radius.md, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.surface, paddingHorizontal: space[3], justifyContent: "center" }}>
-        <Text tone={value ? "foreground" : "foregroundSubtle"} numberOfLines={2}>
-          {value ?? placeholder}
-        </Text>
-      </Pressable>
-    </View>
-  );
+  return <Select label={label} value={value} placeholder={placeholder} onPress={onPress} />;
 }
 
 const RESULT_TONE = { PASS: "success", FAIL: "danger", NA: "neutral" };

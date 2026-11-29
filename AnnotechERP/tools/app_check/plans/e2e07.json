@@ -1,0 +1,13 @@
+[
+ {"goto": "/quality-tally/cutting-challan"},
+ {"wait": 12000},
+ {"click": "main tr:has-text('26DAL00104') button:has-text('Make challan')", "after": 2500},
+ {"choose": "To sewing line", "option": "LINE01"},
+ {"fill": "Remarks", "text": "E2E test challan"},
+ {"shot": "e2e07-make"},
+ {"click": "[role=dialog] button:has-text('Make challan')", "after": 15000},
+ {"goto": "/quality-tally/cutting-challan"},
+ {"wait": 10000},
+ {"shot": "e2e07-made"},
+ {"printpdf": "main tr:has-text('26DAL00104') button:has-text('Print')", "as": "e2e07-challan", "until": 20000}
+]

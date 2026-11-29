@@ -98,7 +98,18 @@ class ScanResolver
         // `asset_id` preselects the machine on arrival — the technician
         // scanned it, so making them pick it again from a list is exactly
         // the one extra step this page exists to remove.
-        if ($gate->allows('breakdown.breakdown.create') && ! $asset->isTerminal()) {
+        // A breakdown still open on it (user, 2026-11-28): no second report — that one is followed up.
+        $open = \App\Modules\Breakdown\Models\Breakdown::query()->where('asset_id', $asset->id)
+            ->whereIn('status', \App\Modules\Breakdown\Models\Breakdown::OPEN_STATUSES)->orderByDesc('reported_at')->first(['id', 'breakdown_number', 'status']);
+        if ($open !== null && $gate->allows('breakdown.breakdown.view')) {
+            $actions[] = [
+                'key' => 'view_breakdown',
+                'label' => __('scan.view_open_breakdown', ['number' => $open->breakdown_number]),
+                'route' => '/breakdowns/'.$open->breakdown_number,
+                'tone' => 'danger',
+            ];
+        }
+        if ($open === null && $gate->allows('breakdown.breakdown.create') && ! $asset->isTerminal()) {
             $actions[] = [
                 'key' => 'report_breakdown',
                 'label' => __('scan.report_breakdown'),

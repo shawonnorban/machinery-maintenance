@@ -1,0 +1,17 @@
+[
+ {"goto": "/quality-tally/jobs"},
+ {"wait": 10000},
+ {"click": "main button:has-text('Add Job')", "after": 2500},
+ {"fill": "Job No", "text": "26DAL00104"},
+ {"fill": "Buyer", "text": "H&M"},
+ {"fill": "Style", "text": "E2E Test Tee"},
+ {"fill": "Colour", "text": "Black"},
+ {"fill": "Size", "text": "M"},
+ {"fill": "PO No", "text": "PO-E2E-1"},
+ {"fill": "Order quantity", "text": "2"},
+ {"fill": "SMV", "text": "10"},
+ {"click": "[role=dialog] button:has-text('Save')", "after": 20000},
+ {"goto": "/quality-tally/jobs"},
+ {"wait": 8000},
+ {"shot": "e2e02-jobs"}
+]

@@ -12,6 +12,7 @@ import { dateTimeOf } from "../../lib/clock";
 import { t } from "../../lib/i18n";
 import { useMachineAccess } from "../../lib/machines";
 import { space } from "../../theme/tokens";
+import { PageHero } from "../../components/hero";
 
 export default function Machine() {
   const { id } = useLocalSearchParams();
@@ -23,7 +24,7 @@ export default function Machine() {
   const terminal = ["RETIRED", "SCRAPPED", "LOST", "DRAFT"].includes(asset?.status);
 
   return (
-    <Screen header={<Header title={asset?.asset_code ?? mt("machine")} onBack={() => router.back()} backLabel={t("mobile", "back")} />}>
+    <Screen bleed header={<PageHero title={asset?.asset_code ?? mt("machine")} onBack={() => router.back()} backLabel={t("mobile", "back")} />}>
       <LoadState {...load} />
       {asset ? (
         <>
@@ -45,8 +46,27 @@ export default function Machine() {
             <DetailRow label={at("location")} value={asset.location?.name ?? "—"} />
           </Card>
 
-          {access.report && !terminal ? (
-            <Button variant="danger" icon={Siren} onPress={() => router.push({ pathname: "/breakdown/new", params: { asset: asset.id } })} >
+          {/* A breakdown still open (acknowledged, assigned, in repair…): no second report, that one is followed up (user, 2026-11-28). */}
+          {asset.open_breakdown ? (
+            <Card style={{ gap: space[2], borderWidth: 1, borderColor: "#FCA5A5", backgroundColor: "#FEF2F2" }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
+                <Siren size={18} color="#B91C1C" />
+                <Text variant="cardTitle" style={{ flex: 1, color: "#991B1B" }}>
+                  {asset.open_breakdown.breakdown_number}
+                </Text>
+                <BreakdownStatus status={asset.open_breakdown.status} />
+              </View>
+              <Text variant="small" style={{ color: "#991B1B" }}>
+                {mt("open_breakdown_hint")}
+              </Text>
+              {access.breakdowns ? (
+                <Button variant="outline" onPress={() => router.push({ pathname: "/breakdown/[id]", params: { id: asset.open_breakdown.id } })}>
+                  {mt("view_open_breakdown")}
+                </Button>
+              ) : null}
+            </Card>
+          ) : access.report && !terminal ? (
+            <Button variant="danger" icon={Siren} onPress={() => router.push({ pathname: "/breakdown/new", params: { asset: asset.id } })}>
               {bt("report_breakdown")}
             </Button>
           ) : null}

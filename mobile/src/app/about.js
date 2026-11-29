@@ -85,7 +85,7 @@ export default function About() {
             </Pressable>
           }
         />
-        <Line icon={Code} label={ab("developer")} value="Shawonoor Rahman" last />
+        <Line icon={Code} label={ab("developer")} value="Data State Team" last />
       </SectionCard>
 
       <SectionCard icon={Layers} title={ab("details")} bodyStyle={{ gap: 0 }}>

@@ -1,0 +1,1 @@
+[{"goto":"/quality-tally/cutting-challan"},{"wait":20000},{"shot":"chal02"},{"goto":"/quality-tally/sewing-target"},{"wait":15000},{"shot":"chal03"}]

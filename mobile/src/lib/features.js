@@ -5,7 +5,7 @@
  * their own (user, 2026-11-27); Machinery's follow the person's machinery
  * permissions (phase 4).
  */
-import { Boxes, ClipboardCheck, ClipboardList, FileClock, FlaskConical, History, LineChart, ListChecks, QrCode, ScanLine, Siren, Stamp, Target, Wrench } from "lucide-react-native";
+import { Boxes, ClipboardCheck, ClipboardList, FileClock, FlaskConical, History, LineChart, ListChecks, QrCode, ScanLine, Siren, Stamp, Target, Truck, Wrench } from "lucide-react-native";
 import { mm } from "../components/manage";
 import { t } from "./i18n";
 import { qcOf } from "./session";
@@ -21,6 +21,8 @@ export function tallyFeatures({ session, section }) {
     list.push({ key: "dashboard", label: mm("dashboard"), icon: LineChart, image: "production", color: accents.green, href: "/production" });
     if (section.manages) list.push({ key: "target", label: mm("target"), icon: Target, image: "line-target", color: accents.blue, href: { pathname: "/manage/targets", params: { section: s } } });
     if (section.manages && s === "CUTTING") list.push({ key: "input", label: mm("input"), icon: ScanLine, image: "scan-bundle", color: accents.teal, href: { pathname: "/manage/cut-input", params: { section: s } } });
+    // Cutting's challan to sewing (user, 2026-11-28): sewing starts only after it.
+    if (section.manages && s === "CUTTING") list.push({ key: "challan", label: mm("challan"), icon: Truck, image: "cutting", color: accents.orange, href: { pathname: "/manage/challan", params: { section: s } } });
     list.push({ key: "history", label: mm("history"), icon: History, image: "history", color: accents.orange, href: { pathname: "/manage/history", params: { section: s } } });
     list.push({ key: "review", label: mm("review"), icon: ListChecks, image: "review", color: accents.purple, href: { pathname: "/manage/review", params: { section: s } } });
   }
@@ -81,3 +83,23 @@ export function quickAccess({ session, access, machines }) {
   return list.slice(0, 8);
 }
 
+/**
+ * Home's further tiles, shown under the eight when More is tapped (user,
+ * 2026-11-28): the reports, support, the section manager's screens, the
+ * machine scan, notifications and the account — each with its permission.
+ */
+export function moreTiles({ session, access, machines }) {
+  const email = session?.kind === "EMAIL";
+  const managed = access.filter((a) => a.manages);
+  const cutting = managed.some((a) => a.section === "CUTTING");
+  return [
+    access.length ? { key: "reports", label: ht("q_reports"), image: "review", color: accents.purple, href: "/reports" } : null,
+    email ? { key: "support", label: ht("q_support"), image: "about", color: accents.teal, href: "/support" } : null,
+    managed.length ? { key: "target", label: ht("q_target"), image: "line-target", color: accents.blue, href: { pathname: "/manage/targets", params: { section: managed[0].section } } } : null,
+    cutting ? { key: "input", label: ht("q_input"), image: "scan-bundle", color: accents.teal, href: { pathname: "/manage/cut-input", params: { section: "CUTTING" } } } : null,
+    cutting ? { key: "challan", label: ht("q_challan"), image: "cutting", color: accents.orange, href: { pathname: "/manage/challan", params: { section: "CUTTING" } } } : null,
+    machines.sees ? { key: "scan", label: ht("q_scan"), image: "scan-machine", color: accents.teal, href: { pathname: "/machine/scan" } } : null,
+    email ? { key: "notifications", label: ht("q_notifications"), image: "notification", color: accents.orange, href: "/notifications" } : null,
+    { key: "account", label: ht("q_account"), image: "account", color: accents.blue, href: "/account" },
+  ].filter(Boolean);
+}

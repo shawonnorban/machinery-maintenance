@@ -15,6 +15,7 @@ import { clock12 } from "../../../../frontend/src/lib/clock";
 import { t } from "../../lib/i18n";
 import { useSession } from "../../lib/session";
 import { space } from "../../theme/tokens";
+import { PageHero } from "../../components/hero";
 
 const TONE = { RFT: "success", DEFECT: "warning", RECTIFY: "info", REJECT: "danger" };
 
@@ -44,7 +45,7 @@ export default function History() {
   }, [date]);
 
   return (
-    <Screen header={<Header title={q(`screens.${section.toLowerCase()}-history`)} onBack={() => router.back()} backLabel={t("mobile", "back")} />}>
+    <Screen bleed header={<PageHero title={q(`screens.${section.toLowerCase()}-history`)} onBack={() => router.back()} backLabel={t("mobile", "back")} />}>
       <DateBar value={date} onChange={setDate} />
       <LoadState data={pages} error={error} loading={loading} reload={() => read(1, null)} />
       {pages ? (

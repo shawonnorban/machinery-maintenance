@@ -82,8 +82,11 @@ final class QtTally
                 throw ValidationException::withMessages(['panel_id' => __('qtally.v.panel_needed_tap')]);
             }
             // No more new panels than the bundle holds — a paired part twice a piece (RFT and defect are first checks; rectify and reject are not).
+            // A rejected part is replaced (user, 2026-11-28), so each reject makes room for one more first check.
             if (in_array($d['action'], ['RFT', 'DEFECT'], true)) {
-                $done = QtEntry::query()->where('cut_bundle_id', $bundle->id)->where('panel_id', $panel->id)->whereIn('action', ['RFT', 'DEFECT'])->count();
+                $n = QtEntry::query()->where('cut_bundle_id', $bundle->id)->where('panel_id', $panel->id)->whereIn('action', ['RFT', 'DEFECT', 'REJECT'])
+                    ->select('action', DB::raw('count(*) as n'))->groupBy('action')->pluck('n', 'action');
+                $done = (int) ($n['RFT'] ?? 0) + (int) ($n['DEFECT'] ?? 0) - (int) ($n['REJECT'] ?? 0);
                 $holds = $bundle->qty * max(1, $panel->per_piece);
                 if ($done >= $holds) {
                     throw ValidationException::withMessages(['panel_id' => __('qtally.v.bundle_done', ['n' => $holds])]);

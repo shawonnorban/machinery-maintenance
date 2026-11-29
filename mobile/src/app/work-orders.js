@@ -13,6 +13,7 @@ import { t } from "../lib/i18n";
 import { factoryParam, useFactory } from "../lib/factory";
 import { useSession } from "../lib/session";
 import { space } from "../theme/tokens";
+import { PageHero } from "../components/hero";
 
 const PATHS = { mine: "/work-orders?assigned_to_me=true", open: "/work-orders?status=IN_PROGRESS", all: "/work-orders" };
 
@@ -29,7 +30,7 @@ export default function WorkOrders() {
   );
 
   return (
-    <Screen header={<Header title={wt("work_orders")} onBack={() => router.back()} backLabel={t("mobile", "back")} />}>
+    <Screen bleed header={<PageHero title={wt("work_orders")} onBack={() => router.back()} backLabel={t("mobile", "back")} />}>
       <Segmented
         value={show}
         onChange={setShow}

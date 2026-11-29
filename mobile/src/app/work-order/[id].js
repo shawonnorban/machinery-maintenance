@@ -17,6 +17,7 @@ import { useMachineAccess } from "../../lib/machines";
 import { useSession } from "../../lib/session";
 import { space } from "../../theme/tokens";
 import { useColors } from "../../theme/theme";
+import { PageHero } from "../../components/hero";
 
 const HOLD_REASONS = ["AWAITING_PARTS", "AWAITING_APPROVAL", "AWAITING_VENDOR", "PRODUCTION_RUNNING", "SHIFT_END", "OTHER"];
 
@@ -57,7 +58,7 @@ export default function WorkOrderScreen() {
   }
 
   return (
-    <Screen header={<Header title={w?.work_order_number ?? wt("work_order")} onBack={() => router.back()} backLabel={t("mobile", "back")} />}>
+    <Screen bleed header={<PageHero title={w?.work_order_number ?? wt("work_order")} onBack={() => router.back()} backLabel={t("mobile", "back")} />}>
       <LoadState {...load} />
       {w ? (
         <>

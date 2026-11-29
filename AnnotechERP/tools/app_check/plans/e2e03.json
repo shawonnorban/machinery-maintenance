@@ -1,0 +1,6 @@
+[
+ {"goto": "/quality-tally/cutting-input"},
+ {"wait": 10000},
+ {"click": "main button:has-text('Manual entry')", "after": 2500},
+ {"shot": "e2e03-form"}
+]

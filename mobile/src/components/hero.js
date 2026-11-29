@@ -13,7 +13,7 @@ import { Image, Pressable, View, useWindowDimensions } from "react-native";
 import { router, useFocusEffect, useIsFocused } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Svg, { Defs, LinearGradient, Path, Rect, Stop } from "react-native-svg";
+import Svg, { ClipPath, Defs, G, Image as SvgImage, LinearGradient, Mask, Path, Rect, Stop } from "react-native-svg";
 import { ArrowLeft, ArrowRight, Bell, CalendarDays, ChevronDown } from "lucide-react-native";
 import { Text } from "./ui";
 import { NotificationsPopup } from "./notify-popup";
@@ -44,62 +44,78 @@ export function longDay(iso) {
 }
 
 /** The blue of the header with the photo and the wave: Home's tall one, every page's short one. */
-export function HeroBackdrop({ height, imageWidth = "70%", wave = 34, fill, photo = "cover", top = 0 }) {
+export function HeroBackdrop({ height }) {
+  const insets = useSafeAreaInsets();
+
+  // Every page's header is Home's own picture (user, 2026-11-28: "হোম এর টপবার এর ইমেজ যেভাবে আছে ঠিক সেভাবেই সকল পেজ এ হবে").
+  return (
+    <View style={{ position: "absolute", top: 0, left: 0, right: 0, height }} pointerEvents="none">
+      <HomeArt height={height} top={insets.top} />
+    </View>
+  );
+}
+
+/**
+ * Home's header picture (the reference, 2026-11-27), for every header: the
+ * blue running pale to the right with a light streak, its lower edge higher on
+ * the left and curving down to the right, the factory standing on that curve
+ * at the right, its top and left melting into the blue. `top`: the status
+ * bar's part of `height`, which the building does not reach into.
+ */
+export function HomeArt({ height, top = 0 }) {
   const colors = useColors();
-  // The reference screens' bright corporate blue (#1D4ED8 → #2563EB → lighter), not navy.
-  const deep = colors.primaryDark;
-  const mid = colors.primary;
-  const light = "#5B9BF8";
-  // `fit` (Home): the building's part of the photo, as tall as the header from under the status bar (`top`)
-  // down to the wave — so it does not sink with blue above it (user, 2026-11-27) — and as wide as that makes it.
-  const { width: screen } = useWindowDimensions();
-  const fitHeight = height - top - wave * 0.55;
-  const fitWidth = Math.min(fitHeight * HOME_PHOTO_RATIO, (screen * parseFloat(imageWidth)) / 100);
+  const { width } = useWindowDimensions();
+  const body = Math.max(40, height - top);
+  const photoH = Math.round(body * 0.82);
+  const photoW = Math.min(photoH * HOME_PHOTO_RATIO, width * 0.6);
+  const photoX = width - photoW;
+  const photoY = height - photoH;
+  const dip = Math.min(34, Math.round(body * 0.22));
+  const edge = `M0 ${height - dip} C ${width * 0.45} ${height - dip * 0.42}, ${width * 0.75} ${height - dip * 0.12}, ${width} ${height}`;
+  const shape = `M0 0 H${width} V${height} C ${width * 0.75} ${height - dip * 0.12}, ${width * 0.45} ${height - dip * 0.42}, 0 ${height - dip} Z`;
 
   return (
-    <View style={{ position: "absolute", top: 0, left: 0, right: 0, height, backgroundColor: deep, overflow: "hidden" }} pointerEvents="none">
-      {/* The factory (Norban's own photo, 2026-11-27) at its own proportions, anchored right. `fit` (Home, as its
-          reference): the whole building, smaller, standing on the wave; `cover`: the header's height, the building's side. */}
-      {photo === "fit" ? (
-        <View style={{ position: "absolute", right: 0, bottom: wave * 0.55, width: fitWidth, height: fitHeight }}>
-          <Image source={require("../../assets/factory-home.jpg")} style={{ width: "100%", height: "100%" }} resizeMode="cover" accessibilityIgnoresInvertColors />
-          {/* Its top and left edges melt into the blue, as the reference's photo does. */}
-          <Svg style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} width="100%" height="100%" preserveAspectRatio="none">
-            <Defs>
-              <LinearGradient id="photoLeft" x1="0" y1="0" x2="1" y2="0">
-                <Stop offset="0" stopColor={mid} stopOpacity="1" />
-                <Stop offset="0.38" stopColor={mid} stopOpacity="0" />
-              </LinearGradient>
-              <LinearGradient id="photoTop" x1="0" y1="0" x2="0" y2="1">
-                <Stop offset="0" stopColor={light} stopOpacity="0.9" />
-                <Stop offset="0.3" stopColor={light} stopOpacity="0" />
-              </LinearGradient>
-            </Defs>
-            <Rect x="0" y="0" width="100%" height="100%" fill="url(#photoTop)" />
-            <Rect x="0" y="0" width="100%" height="100%" fill="url(#photoLeft)" />
-          </Svg>
-        </View>
-      ) : (
-        <Image source={require("../../assets/factory.jpg")} style={{ position: "absolute", right: 0, top: 0, bottom: 0, aspectRatio: PHOTO_RATIO, minWidth: imageWidth }} resizeMode="cover" accessibilityIgnoresInvertColors />
-      )}
-      <Svg style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} width="100%" height="100%" preserveAspectRatio="none">
-        <Defs>
-          <LinearGradient id="heroFadeX" x1="0" y1="0" x2="1" y2="0">
-            <Stop offset="0" stopColor={deep} stopOpacity="1" />
-            <Stop offset={photo === "fit" ? "0.42" : "0.32"} stopColor={mid} stopOpacity="1" />
-            <Stop offset={photo === "fit" ? "0.6" : "0.6"} stopColor={light} stopOpacity={photo === "fit" ? "0.3" : "0.7"} />
-            <Stop offset="1" stopColor={light} stopOpacity={photo === "fit" ? "0" : "0.25"} />
-          </LinearGradient>
-          <LinearGradient id="heroFadeY" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor={deep} stopOpacity="0.5" />
-            <Stop offset="0.45" stopColor={deep} stopOpacity="0" />
-          </LinearGradient>
-        </Defs>
-        <Rect x="0" y="0" width="100%" height="100%" fill="url(#heroFadeX)" />
-        <Rect x="0" y="0" width="100%" height="100%" fill="url(#heroFadeY)" />
-      </Svg>
-      <Wave height={wave} fill={fill} />
-    </View>
+    <Svg style={{ position: "absolute", top: 0, left: 0 }} width={width} height={height} pointerEvents="none">
+      <Defs>
+        <LinearGradient id="homeBlue" x1="0" y1="0" x2="1" y2="0.35">
+          <Stop offset="0" stopColor={colors.primaryDark} />
+          <Stop offset="0.45" stopColor={colors.primary} />
+          <Stop offset="1" stopColor="#8DB6FB" />
+        </LinearGradient>
+        <LinearGradient id="homeStreak" x1="0" y1="0" x2="1" y2="1">
+          <Stop offset="0" stopColor="#ffffff" stopOpacity="0" />
+          <Stop offset="0.5" stopColor="#ffffff" stopOpacity="0.28" />
+          <Stop offset="1" stopColor="#ffffff" stopOpacity="0" />
+        </LinearGradient>
+        <LinearGradient id="homeFadeLeft" x1={photoX} y1="0" x2={photoX + photoW * 0.45} y2="0" gradientUnits="userSpaceOnUse">
+          <Stop offset="0" stopColor="#ffffff" stopOpacity="0" />
+          <Stop offset="1" stopColor="#ffffff" stopOpacity="1" />
+        </LinearGradient>
+        <LinearGradient id="homeFadeTop" x1="0" y1={photoY} x2="0" y2={photoY + photoH * 0.5} gradientUnits="userSpaceOnUse">
+          <Stop offset="0" stopColor="#ffffff" stopOpacity="0" />
+          <Stop offset="1" stopColor="#ffffff" stopOpacity="1" />
+        </LinearGradient>
+        <Mask id="homeMaskLeft" maskUnits="userSpaceOnUse" x="0" y="0" width={width} height={height}>
+          <Rect x={photoX} y={photoY} width={photoW} height={photoH} fill="url(#homeFadeLeft)" />
+        </Mask>
+        <Mask id="homeMaskTop" maskUnits="userSpaceOnUse" x="0" y="0" width={width} height={height}>
+          <Rect x={photoX} y={photoY} width={photoW} height={photoH} fill="url(#homeFadeTop)" />
+        </Mask>
+        <ClipPath id="homeShape">
+          <Path d={shape} />
+        </ClipPath>
+      </Defs>
+      <Path d={shape} fill="url(#homeBlue)" />
+      <Path d={`M${width * 0.55} 0 L${width * 0.75} 0 L${width} ${height * 0.42} L${width} ${height * 0.6} Z`} fill="url(#homeStreak)" />
+      <G clipPath="url(#homeShape)">
+        <G mask="url(#homeMaskLeft)">
+          <G mask="url(#homeMaskTop)">
+            <SvgImage href={require("../../assets/factory-home.jpg")} x={photoX} y={photoY} width={photoW} height={photoH} preserveAspectRatio="xMidYMid slice" />
+          </G>
+        </G>
+      </G>
+      <Path d={edge} fill="none" stroke="#ffffff" strokeOpacity={0.55} strokeWidth={1.5} />
+    </Svg>
   );
 }
 

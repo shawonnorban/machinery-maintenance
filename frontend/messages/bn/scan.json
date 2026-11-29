@@ -11,6 +11,7 @@
     "machines_here_plural": "এখানে :count টি মেশিন",
     "what_would_you_like_to_do": "আপনি কী করতে চান?",
     "view_asset": "মেশিন দেখুন",
+    "view_open_breakdown": "খোলা ব্রেকডাউন :number",
     "report_breakdown": "ব্রেকডাউন রিপোর্ট করুন",
     "log_meter_reading": "মিটার রিডিং দিন",
     "transfer": "স্থানান্তর",

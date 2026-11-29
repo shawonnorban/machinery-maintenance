@@ -75,6 +75,7 @@ final class QtFlow
         $bundles = DB::table('qt_cut_bundles')->where('company_id', $companyId)->whereIn('job_id', $jobIds)->get(['id', 'job_id', 'garment_type', 'panel_id', 'size', 'qty'])->groupBy('job_id');
         $panels = DB::table('qt_panels')->where('company_id', $companyId)->where('active', true)->get(['id', 'garment_type', 'per_piece'])->groupBy('garment_type');
         $openings = DB::table('qt_jobs')->where('company_id', $companyId)->whereIn('id', $jobIds)->get(['id', 'opening_cut', 'opening_sewing', 'opening_quality'])->keyBy('id');
+        $challans = DB::table('qt_cut_challans')->where('company_id', $companyId)->whereIn('job_id', $jobIds)->get(['id', 'job_id', 'challan_no', 'challan_date', 'qty'])->keyBy('job_id');
         $cut = $bundles->isEmpty() ? collect() : DB::table('qt_entries as e')->join('qt_cut_bundles as b', 'b.id', '=', 'e.cut_bundle_id')
             ->where('e.company_id', $companyId)->whereIn('b.job_id', $jobIds)->where('e.section', 'CUTTING')
             ->select('b.job_id', 'b.size', 'e.panel_id', 'e.action', DB::raw('count(*) as n'))->groupBy('b.job_id', 'b.size', 'e.panel_id', 'e.action')->get()
@@ -98,7 +99,10 @@ final class QtFlow
             $opening = ['CUTTING' => (int) $o?->opening_cut, 'SEWING' => (int) $o?->opening_sewing, 'QUALITY' => (int) $o?->opening_quality];
             // 'panels' = panels to check for one piece (a pair counts two).
             $done = $mine->filter(fn ($b) => self::bundleDone($b, $panels->get($b->garment_type, collect()), $byBundle))->count();
-            $row = ['opening' => $opening, 'pieces' => array_sum($bySize) + $opening['CUTTING'], 'pieces_by_size' => $bySize, 'bundles' => $mine->count(), 'bundles_done' => $done, 'bundle_qty' => (int) $mine->sum('qty'), 'panels' => (int) $parts->sum('per_piece')];
+            $ch = $challans->get($id);
+            $row = ['opening' => $opening, 'pieces' => array_sum($bySize) + $opening['CUTTING'], 'pieces_by_size' => $bySize, 'bundles' => $mine->count(), 'bundles_done' => $done, 'bundle_qty' => (int) $mine->sum('qty'),
+                'bundled_pieces' => self::bundledPieces($mine, $parts), 'panels' => (int) $parts->sum('per_piece'),
+                'challan' => $ch ? ['id' => $ch->id, 'no' => $ch->challan_no, 'date' => (string) $ch->challan_date, 'qty' => (int) $ch->qty] : null];
             foreach (QtBook::SECTIONS as $s) {
                 $row[$s] = self::count($taps->get($id.'|'.$s, collect()));
             }
@@ -125,34 +129,42 @@ final class QtFlow
     }
 
     /**
-     * Where a job is (user, 2026-11-28): CUTTING until every bundle's every part
-     * is checked with no defect open (or its opening pieces already cover the
-     * order), then SEWING until sewing has checked all that came and settled
-     * its defects, then QUALITY the same, then DONE.
+     * Where a job is (user, 2026-11-28):
+     *  - CUTTING until its bundles cover the order quantity and every part of
+     *    every bundle has passed, a rejected part replaced by one that passed;
+     *  - CHALLAN until cutting sends it to sewing on a challan;
+     *  - SEWING until sewing has checked all that came and settled its defects;
+     *  - QUALITY the same; then DONE.
+     * Opening pieces that already cover the order skip a section's checks (and,
+     * at cutting, the challan: they were sent before the system).
      *
      * @param  array<string, mixed>  $p
-     * @return array{stage: string, cutting_done: bool, sewing_done: bool, quality_done: bool, bundles: int, bundles_done: int}
+     * @return array<string, mixed>
      */
     public static function stage(array $p, int $orderQty): array
     {
         $open = fn (string $s) => $p[$s]['defect'] - $p[$s]['rectify'] - $p[$s]['reject'];
         $covers = fn (string $s) => $p['opening'][$s] > 0 && $p['opening'][$s] >= $orderQty;
-        $cut = ($p['bundles'] > 0 && $p['bundles_done'] === $p['bundles']) || $covers('CUTTING');
-        $sew = $covers('SEWING') || ($cut && self::passed($p, 'SEWING') > 0 && self::waiting($p, 'SEWING') === 0 && $open('SEWING') <= 0);
+        $parts = $p['bundles'] > 0 && $p['bundles_done'] === $p['bundles'];
+        $bundled = (int) ($p['bundled_pieces'] ?? $p['bundle_qty']) + $p['opening']['CUTTING'];
+        $full = $bundled >= $orderQty;
+        $cut = ($parts && $full) || $covers('CUTTING');
+        $sent = $covers('CUTTING') || ($cut && ($p['challan'] ?? null) !== null);
+        $sew = $covers('SEWING') || ($sent && self::passed($p, 'SEWING') > 0 && self::waiting($p, 'SEWING') === 0 && $open('SEWING') <= 0);
         $qual = $covers('QUALITY') || ($sew && self::passed($p, 'QUALITY') > 0 && self::waiting($p, 'QUALITY') === 0 && $open('QUALITY') <= 0);
 
         return [
-            'stage' => ! $cut ? 'CUTTING' : (! $sew ? 'SEWING' : (! $qual ? 'QUALITY' : 'DONE')),
-            'cutting_done' => $cut, 'sewing_done' => $sew, 'quality_done' => $qual,
-            'bundles' => $p['bundles'], 'bundles_done' => $p['bundles_done'],
+            'stage' => ! $cut ? 'CUTTING' : (! $sent ? 'CHALLAN' : (! $sew ? 'SEWING' : (! $qual ? 'QUALITY' : 'DONE'))),
+            'cutting_done' => $cut, 'challan' => $p['challan'] ?? null, 'challan_done' => $sent, 'sewing_done' => $sew, 'quality_done' => $qual,
+            'bundles' => $p['bundles'], 'bundles_done' => $p['bundles_done'], 'parts_done' => $parts, 'qty_full' => $full, 'bundled' => $bundled, 'order_qty' => $orderQty,
         ];
     }
 
-    /** Whether a section may be given this job's target: cutting always; sewing once cutting is done; quality once sewing is. */
+    /** Whether a section may be given this job's target: cutting always; sewing once cutting has sent it on a challan; quality once sewing is done. */
     public static function opensFor(array $stage, string $section): bool
     {
         return match ($section) {
-            'SEWING' => $stage['cutting_done'],
+            'SEWING' => $stage['challan_done'],
             'QUALITY' => $stage['sewing_done'],
             default => true,
         };
@@ -164,10 +176,36 @@ final class QtFlow
         if (self::opensFor($stage, $section)) {
             return null;
         }
+        if ($section === 'QUALITY') {
+            return __('qtally.v.stage_sewing');
+        }
 
-        return $section === 'SEWING'
-            ? __('qtally.v.stage_cutting', ['done' => $stage['bundles_done'], 'total' => $stage['bundles']])
-            : __('qtally.v.stage_sewing');
+        return match (true) {
+            ! $stage['parts_done'] => __('qtally.v.stage_cutting', ['done' => $stage['bundles_done'], 'total' => $stage['bundles']]),
+            ! $stage['qty_full'] => __('qtally.v.stage_cut_qty', ['qty' => $stage['bundled'], 'order' => $stage['order_qty']]),
+            default => __('qtally.v.stage_challan'),
+        };
+    }
+
+    /**
+     * Pieces the bundles hold (user, 2026-11-28: the order must be bundled in
+     * full): size by size, the fewest any panel is bundled for — a bundle of one
+     * panel counts for that panel only, a bundle of the whole garment for all.
+     *
+     * @param  Collection<int, object>  $bundles
+     * @param  Collection<int, object>  $parts
+     */
+    public static function bundledPieces(Collection $bundles, Collection $parts): int
+    {
+        if ($parts->isEmpty()) {
+            return (int) $bundles->sum('qty');
+        }
+        $total = 0;
+        foreach ($bundles->groupBy(fn ($b) => (string) $b->size) as $group) {
+            $total += (int) $parts->map(fn ($part) => $group->filter(fn ($b) => ! $b->panel_id || $b->panel_id === $part->id)->sum('qty'))->min();
+        }
+
+        return $total;
     }
 
     /** @param  Collection<int, object>  $parts  the garment's panels */
@@ -180,7 +218,8 @@ final class QtFlow
         foreach ($mine as $part) {
             $m = $byBundle->get($bundle->id.'|'.$part->id);
             $holds = (int) $bundle->qty * max(1, (int) $part->per_piece);
-            if ($m === null || $m['checked'] < $holds || $m['defect'] - $m['rectify'] - $m['reject'] > 0) {
+            // Passed in full (user, 2026-11-28: a rejected part is replaced and the replacement checked), nothing left to settle.
+            if ($m === null || $m['pass'] < $holds || $m['defect'] - $m['rectify'] - $m['reject'] > 0) {
                 return false;
             }
         }

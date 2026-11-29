@@ -10,12 +10,13 @@ import { useState } from "react";
 import { Alert as Ask, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { Lock, Pencil, Plus, Trash2, Truck } from "lucide-react-native";
-import { Alert, Badge, Button, Card, Header, Input, Screen, Segmented, Text } from "../../components/ui";
-import { Option, Sheet, Toast, num, pct } from "../../components/tally";
+import { Alert, Badge, Button, Card, Header, Input, Screen, Segmented, Select, Text } from "../../components/ui";
+import { JobOption, Option, Sheet, Toast, jobLine, num, pct } from "../../components/tally";
 import { DateBar, Figures, LoadState, mm, q, todayDhaka, useAccess, useLoad } from "../../components/manage";
 import { t } from "../../lib/i18n";
 import { useSession } from "../../lib/session";
 import { space } from "../../theme/tokens";
+import { PageHero } from "../../components/hero";
 
 const BEFORE = { SEWING: "CUTTING", QUALITY: "SEWING" };
 
@@ -93,7 +94,7 @@ export default function Targets() {
 
   return (
     <View style={{ flex: 1 }}>
-      <Screen header={<Header title={q(`screens.${section.toLowerCase()}-target`)} onBack={() => router.back()} backLabel={t("mobile", "back")} />}>
+      <Screen bleed header={<PageHero title={q(`screens.${section.toLowerCase()}-target`)} onBack={() => router.back()} backLabel={t("mobile", "back")} />}>
         <DateBar value={date} onChange={setDate} />
         <Segmented value={tab} onChange={setTab} options={[{ value: "given", label: mm("targets_given") }, { value: "pending", label: q("pend.title") }]} />
 
@@ -200,16 +201,8 @@ export default function Targets() {
       >
         {form ? (
           <View style={{ gap: space[3] }}>
-            <View style={{ gap: space[1] }}>
-              <Text variant="label">{q("f.line")}</Text>
-              <Option title={lineLabel ?? q("f.select_line")} on={Boolean(lineLabel)} onPress={() => setPick("line")} />
-              {err("line_id") ? <Text variant="small" tone="danger">{err("line_id")}</Text> : null}
-            </View>
-            <View style={{ gap: space[1] }}>
-              <Text variant="label">{q("f.job")}</Text>
-              <Option title={jobLabel ?? q("f.select_job")} on={Boolean(jobLabel)} onPress={() => setPick("job")} />
-              {err("job_id") ? <Text variant="small" tone="danger">{err("job_id")}</Text> : null}
-            </View>
+            <Select label={q("f.line")} value={lineLabel} placeholder={q("f.select_line")} error={err("line_id")} onPress={() => setPick("line")} />
+            <Select label={q("f.job")} value={jobLabel ? jobLine(jobLabel) : null} placeholder={q("f.select_job")} error={err("job_id")} onPress={() => setPick("job")} />
             <View style={{ flexDirection: "row", gap: space[3] }}>
               <Input label={q("f.target_qty")} value={form.target_qty} onChangeText={(v) => setForm({ ...form, target_qty: v.replace(/\D/g, "") })} keyboardType="number-pad" error={err("target_qty")} style={{ flex: 1 }} />
               <Input label={q("f.working_hours")} value={form.working_hours} onChangeText={(v) => setForm({ ...form, working_hours: v.replace(/[^\d.]/g, "") })} keyboardType="decimal-pad" error={err("working_hours")} style={{ flex: 1 }} />
@@ -225,15 +218,16 @@ export default function Targets() {
         ) : null}
       </Sheet>
 
-      <Sheet open={pick !== null} onClose={() => setPick(null)} title={pick === "line" ? q("f.select_line") : q("f.select_job")}>
+      <Sheet searchable open={pick !== null} onClose={() => setPick(null)} title={pick === "line" ? q("f.select_line") : q("f.select_job")}>
         {pick === "line" && lines.length === 0 ? <Alert tone="warning">{q("f.no_lines")}</Alert> : null}
         {(pick === "line" ? lines : jobs).map((o) => {
           const blocked = pick === "job" ? (o.blocked?.[section] ?? null) : null;
           return (
-            <View key={o.value} style={{ gap: 4, opacity: blocked ? 0.6 : 1 }}>
-              <Option
-                title={o.label}
-                sub={pick === "job" && o.stage ? stageText(o.stage) : undefined}
+            <View key={o.value} style={{ gap: 4 }}>
+              <Picker
+                kind={pick}
+                label={o.label}
+                badge={pick === "job" && o.stage ? { text: stageText(o.stage), tone: STAGE_TONE[o.stage.stage] ?? "neutral" } : undefined}
                 on={form?.[pick === "line" ? "line_id" : "job_id"] === o.value}
                 onPress={() => {
                   if (blocked) {
@@ -259,7 +253,14 @@ function stageText(stage) {
   return stage.stage === "CUTTING" ? `${where} · ${q("stage.bundles", { done: stage.bundles_done, total: stage.bundles })}` : where;
 }
 
+const STAGE_TONE = { CUTTING: "info", CHALLAN: "warning", SEWING: "brand", QUALITY: "warning", DONE: "success" };
+
+/** A line or a job in the picker: a job with its coloured mark and its stage. */
+function Picker({ kind, label, ...props }) {
+  return kind === "job" ? <JobOption label={label} {...props} /> : <Option title={label} {...props} />;
+}
+
 function StageBadge({ stage }) {
-  const tone = { CUTTING: "info", SEWING: "brand", QUALITY: "warning", DONE: "success" }[stage.stage] ?? "neutral";
+  const tone = STAGE_TONE[stage.stage] ?? "neutral";
   return <Badge tone={tone}>{stage.stage === "CUTTING" ? `${q("stage.CUTTING")} ${stage.bundles_done}/${stage.bundles}` : q(`stage.${stage.stage}`)}</Badge>;
 }

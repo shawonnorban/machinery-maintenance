@@ -35,6 +35,9 @@ const CALLS = {
   deletePanel: (id) => [`/quality-tally/panels/${id}`, json("DELETE")],
   standardPanels: () => ["/quality-tally/panels/standard", json("POST", {})],
   deleteBundle: (id) => [`/quality-tally/cut-bundles/${id}`, json("DELETE")],
+  makeChallan: (body) => ["/quality-tally/cut-challans", json("POST", body)],
+  cancelChallan: (id) => [`/quality-tally/cut-challans/${id}`, json("DELETE")],
+  challan: (no) => [`/quality-tally/cut-challans/${encodeURIComponent(no)}`, { method: "GET" }],
   panelLot: (key) => [`/quality-tally/panel-inspections/lot?${new URLSearchParams(Object.entries(key).filter(([, v]) => v !== null && v !== ""))}`, { method: "GET" }],
   inspectorOptions: () => ["/quality-tally/inspectors/options", { method: "GET" }],
   saveInspector: (body, id) => [id ? `/quality-tally/inspectors/${id}` : "/quality-tally/inspectors", json(id ? "PATCH" : "POST", body)],
@@ -48,7 +51,7 @@ const CALLS = {
   reviewSeen: (body) => ["/quality-tally/review/seen", json("POST", body)],
 };
 
-const READS = new Set(["inspectorOptions", "shortfall", "runReport", "panelLot"]);
+const READS = new Set(["inspectorOptions", "shortfall", "runReport", "panelLot", "challan"]);
 
 async function qtAction(name, ...args) {
   const call = CALLS[name];

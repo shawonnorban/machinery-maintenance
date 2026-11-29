@@ -15,6 +15,7 @@ import { t } from "../../lib/i18n";
 import { timeOf } from "../../lib/clock";
 import { useSession } from "../../lib/session";
 import { space } from "../../theme/tokens";
+import { PageHero } from "../../components/hero";
 
 const when = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)} ${timeOf(iso)}` : "—");
 
@@ -45,7 +46,7 @@ export default function Review() {
 
   return (
     <View style={{ flex: 1 }}>
-      <Screen header={<Header title={q(`screens.${section.toLowerCase()}-review`)} onBack={() => router.back()} backLabel={t("mobile", "back")} />}>
+      <Screen bleed header={<PageHero title={q(`screens.${section.toLowerCase()}-review`)} onBack={() => router.back()} backLabel={t("mobile", "back")} />}>
         <Text variant="small" tone="foregroundMuted">
           {q(`descriptions.${section.toLowerCase()}-review`)}
         </Text>

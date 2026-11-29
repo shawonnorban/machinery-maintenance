@@ -18,6 +18,7 @@ import { useMachineAccess } from "../../lib/machines";
 import { useSession } from "../../lib/session";
 import { space } from "../../theme/tokens";
 import { useColors } from "../../theme/theme";
+import { PageHero } from "../../components/hero";
 
 const CHAIN = ["failure_at", "reported_at", "acknowledged_at", "technician_arrival_at", "repair_started_at", "repair_completed_at", "production_resumed_at"];
 const WO_DONE = ["CLOSED", "CANCELLED"];
@@ -106,7 +107,7 @@ export default function BreakdownScreen() {
   const minutes = (n) => (n === null || n === undefined ? "—" : `${n} ${bt("minutes")}`);
 
   return (
-    <Screen header={<Header title={b?.breakdown_number ?? bt("breakdown")} onBack={() => router.back()} backLabel={t("mobile", "back")} />}>
+    <Screen bleed header={<PageHero title={b?.breakdown_number ?? bt("breakdown")} onBack={() => router.back()} backLabel={t("mobile", "back")} />}>
       {made ? <Alert tone="success">{bt("reported_message", { number: made })}</Alert> : null}
       <LoadState {...load} />
       {b ? (

@@ -186,6 +186,10 @@ class QtInputApiController extends ApiController
         if ($job === null || $job->status !== 'OPEN') {
             throw ValidationException::withMessages(['job_id' => __('qtally.v.job_open')]);
         }
+        // Sent to sewing on a challan (user, 2026-11-28): its bundles are what the challan says.
+        if (DB::table('qt_cut_challans')->where('job_id', $job->id)->exists()) {
+            throw ValidationException::withMessages(['job_id' => __('qtally.challan.bundles_locked')]);
+        }
         if (($d['panel_id'] ?? null) && ! QtPanel::query()->whereKey($d['panel_id'])->where('garment_type', $d['garment_type'])->exists()) {
             throw ValidationException::withMessages(['panel_id' => __('qtally.v.panel_type', ['row' => 1])]);
         }
@@ -212,6 +216,9 @@ class QtInputApiController extends ApiController
     {
         $this->allowManage('CUTTING');
         $row = QtCutBundle::query()->findOrFail($id);
+        if (DB::table('qt_cut_challans')->where('job_id', $row->job_id)->exists()) {
+            throw ValidationException::withMessages(['id' => __('qtally.challan.bundles_locked')]);
+        }
         if (DB::table('qt_entries')->where('cut_bundle_id', $row->id)->exists()) {
             throw ValidationException::withMessages(['id' => __('qtally.v.bundle_tapped')]);
         }

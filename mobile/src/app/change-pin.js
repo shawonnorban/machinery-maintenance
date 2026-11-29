@@ -6,6 +6,7 @@ import { Alert, Button, Header, PinPad, Screen, Text } from "../components/ui";
 import { t } from "../lib/i18n";
 import { useSession } from "../lib/session";
 import { space } from "../theme/tokens";
+import { PageHero } from "../components/hero";
 
 const m = (key, params) => t("mobile", key, params);
 const START = { step: "current", current: "", next: "", again: "" };
@@ -45,7 +46,7 @@ export default function ChangePin() {
   };
 
   return (
-    <Screen header={<Header title={m("pin.title")} onBack={() => router.back()} backLabel={m("back")} />}>
+    <Screen bleed header={<PageHero title={m("pin.title")} onBack={() => router.back()} backLabel={m("back")} />}>
       {done ? (
         <View style={{ gap: space[4] }}>
           <Alert tone="success">{m("pin.done")}</Alert>

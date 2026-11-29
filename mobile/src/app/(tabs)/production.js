@@ -10,7 +10,8 @@ import { Factory } from "lucide-react-native";
 import { Screen } from "../../components/ui";
 import { HeroPill, PageHero, longDay } from "../../components/hero";
 import { todayDhaka, useAccess } from "../../components/manage";
-import { DateSheet, QtDashboard } from "../../components/qt-dashboard";
+import { DateSheet } from "../../components/qt-dashboard";
+import { ProductionBoard } from "../../components/production-board";
 import { t } from "../../lib/i18n";
 
 export default function ProductionTab() {
@@ -31,7 +32,8 @@ export default function ProductionTab() {
         />
       }
     >
-      {access.length ? <QtDashboard date={date} /> : null}
+      {/* Redesigned (user, 2026-11-28; the demo picture agreed): flow, jobs, lines, top defects. */}
+      {access.length ? <ProductionBoard date={date} /> : null}
       <DateSheet open={picking} onClose={() => setPicking(false)} value={date} onChange={setDate} />
     </Screen>
   );

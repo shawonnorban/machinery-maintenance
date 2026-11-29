@@ -127,7 +127,8 @@ function CuttingPad({ ctx, line, pick, onPick, summary, ready, flash, onAction, 
             {panels.map((pn) => {
               const n = counts[pn.id] ?? {};
               const on = pick.panel === pn.id;
-              const full = (n.checked ?? 0) >= holds(pn);
+              // Rejected parts are replaced (user, 2026-11-28): full once the parts in hand, rejects left out, reach the bundle.
+              const full = (n.checked ?? 0) - (n.reject ?? 0) >= holds(pn);
               return (
                 <button
                   key={pn.id}

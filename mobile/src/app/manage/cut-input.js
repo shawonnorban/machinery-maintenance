@@ -11,13 +11,14 @@ import { useState } from "react";
 import { View } from "react-native";
 import { router } from "expo-router";
 import { Check, Keyboard, Plus } from "lucide-react-native";
-import { Alert, Button, Card, DetailRow, Header, Input, Screen, Text } from "../../components/ui";
+import { Alert, Button, Card, DetailRow, Header, Input, Screen, Select, Text } from "../../components/ui";
 import { Scanner } from "../../components/scanner";
-import { Option, Sheet, Toast, num } from "../../components/tally";
+import { JobOption, Option, Sheet, Toast, jobLine, num } from "../../components/tally";
 import { DateBar, Figures, LoadState, dayLabel, mm, q, todayDhaka, useLoad } from "../../components/manage";
 import { t } from "../../lib/i18n";
 import { useSession } from "../../lib/session";
 import { space } from "../../theme/tokens";
+import { PageHero } from "../../components/hero";
 
 const BLANK = { bundle_no: "", job_id: "", garment_type: "", panel_id: "", size: "", qty: "", serial_from: "", serial_to: "", cutting_no: "", batch_no: "" };
 
@@ -110,7 +111,7 @@ export default function CutInput() {
 
   return (
     <View style={{ flex: 1 }}>
-      <Screen header={<Header title={q("screens.cutting-input")} onBack={() => router.back()} backLabel={t("mobile", "back")} />}>
+      <Screen bleed header={<PageHero title={q("screens.cutting-input")} onBack={() => router.back()} backLabel={t("mobile", "back")} />}>
         {form.error ? <Alert>{form.error}</Alert> : null}
         <Card style={{ padding: space[4] }}>
           <Text variant="sectionTitle">{q("ci.qr_title")}</Text>
@@ -200,7 +201,7 @@ export default function CutInput() {
 
         {values ? (
           <View style={{ gap: space[3], marginTop: space[2] }}>
-            <Picked label={q("f.job")} value={jobsAll.find((j) => j.value === values.job_id)?.label} placeholder={q("f.select_job")} error={err("job_id")} onPress={() => setPick("job")} />
+            <Picked label={q("f.job")} value={(() => { const l = jobsAll.find((j) => j.value === values.job_id)?.label; return l ? jobLine(l) : null; })()} placeholder={q("f.select_job")} error={err("job_id")} onPress={() => setPick("job")} />
             <Picked label={q("f.garment_type")} value={values.garment_type || null} placeholder={q("f.select_garment")} error={err("garment_type")} onPress={() => setPick("garment")} />
             <Picked label={q("col.panel")} value={panels.find((x) => x.id === values.panel_id)?.name ?? q("ci.all_panels")} placeholder={q("ci.all_panels")} error={err("panel_id")} onPress={() => values.garment_type && setPick("panel")} />
             {err("barcode") && card ? <Text variant="small" tone="danger">{err("barcode")}</Text> : null}
@@ -208,12 +209,12 @@ export default function CutInput() {
         ) : null}
       </Sheet>
 
-      <Sheet open={pick !== null} onClose={() => setPick(null)} title={pick === "job" ? q("f.select_job") : pick === "garment" ? q("f.select_garment") : q("col.panel")}>
+      <Sheet searchable open={pick !== null} onClose={() => setPick(null)} title={pick === "job" ? q("f.select_job") : pick === "garment" ? q("f.select_garment") : q("col.panel")}>
         {pick === "job" ? (
           (card ? jobs : jobsAll).map((j) => (
-            <Option
+            <JobOption
               key={j.value}
-              title={j.label}
+              label={j.label}
               on={values?.job_id === j.value}
               onPress={() => {
                 // A job already cut is one garment: it comes with it.
@@ -265,15 +266,5 @@ export default function CutInput() {
 }
 
 function Picked({ label, value, placeholder, error, onPress }) {
-  return (
-    <View style={{ gap: space[1] }}>
-      <Text variant="label">{label}</Text>
-      <Option title={value ?? placeholder} on={Boolean(value)} onPress={onPress} />
-      {error ? (
-        <Text variant="small" tone="danger">
-          {error}
-        </Text>
-      ) : null}
-    </View>
-  );
+  return <Select label={label} value={value} placeholder={placeholder} error={error} onPress={onPress} />;
 }

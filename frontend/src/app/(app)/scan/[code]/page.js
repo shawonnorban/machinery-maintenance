@@ -13,7 +13,7 @@ import { getT } from "@/lib/i18n-server";
 
 const CRITICALITY_TONE = { CRITICAL: "danger", HIGH: "warning", MEDIUM: "info", LOW: "neutral" };
 
-const ACTION_ICON = { view: Eye, report_breakdown: AlertTriangle, log_meter: Gauge, transfer: ArrowLeftRight };
+const ACTION_ICON = { view: Eye, report_breakdown: AlertTriangle, view_breakdown: AlertTriangle, log_meter: Gauge, transfer: ArrowLeftRight };
 const ACTION_VARIANT = { primary: "primary", danger: "danger", secondary: "outline" };
 
 /**

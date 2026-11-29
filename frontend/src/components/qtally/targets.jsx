@@ -179,7 +179,7 @@ function LineTargets({ data, pendingOrders, lookups, query, section, canManage, 
   );
 }
 
-const STAGE_TONE = { CUTTING: "bg-info-subtle text-info", SEWING: "bg-brand-subtle text-brand", QUALITY: "bg-warning-subtle text-warning", DONE: "bg-success-subtle text-success" };
+const STAGE_TONE = { CUTTING: "bg-info-subtle text-info", CHALLAN: "bg-[#fef3c7] text-[#92400e]", SEWING: "bg-brand-subtle text-brand", QUALITY: "bg-warning-subtle text-warning", DONE: "bg-success-subtle text-success" };
 
 function TargetForm({ row, seed, section, lookups, act, onClose }) {
   const p = useQt();

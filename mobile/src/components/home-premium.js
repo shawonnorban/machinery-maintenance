@@ -16,7 +16,7 @@ import { ArrowRight, Check, ChevronDown, CircleCheck, Factory, Gauge, Target, Tr
 import { Alert, Text } from "./ui";
 import { Option, Sheet } from "./tally";
 import { ActivityTimeline } from "./activity";
-import { HeroBell } from "./hero";
+import { HeroBell, HomeArt } from "./hero";
 import { q, todayDhaka, useLoad } from "./manage";
 import { t } from "../lib/i18n";
 import { chooseFactory, useFactory } from "../lib/factory";
@@ -77,17 +77,6 @@ export function HomeHero() {
   const { session } = useSession();
   const { user, company } = session.me;
   const height = insets.top + HOME_HERO;
-  // The building a little smaller than the header, standing on the curve with sky above it (the reference).
-  const photoH = Math.round(HOME_HERO * 0.82);
-  const photoW = Math.min(photoH * HOME_PHOTO_RATIO, width * 0.6);
-  const photoX = width - photoW;
-  const photoY = height - photoH;
-  // The header's shape: its lower edge higher on the left, running down to the right (the reference).
-  const edge = `M0 ${height - 34} C ${width * 0.45} ${height - 14}, ${width * 0.75} ${height - 4}, ${width} ${height}`;
-  const shape = `M0 0 H${width} V${height} C ${width * 0.75} ${height - 4}, ${width * 0.45} ${height - 14}, 0 ${height - 34} Z`;
-  const deep = colors.primaryDark;
-  const mid = colors.primary;
-  const sky = "#8DB6FB";
 
   return (
     <View style={{ marginHorizontal: -space[4], marginTop: -space[4], height }}>
@@ -102,49 +91,8 @@ export function HomeHero() {
         <Rect x="0" y="0" width="100%" height="100%" fill="url(#homeTint)" />
       </Svg>
 
-      {/* The blue, its pale streak, the factory standing at the right cut along the same curve, and the curve's light edge. */}
-      <Svg style={{ position: "absolute", top: 0, left: 0 }} width={width} height={height} pointerEvents="none">
-        <Defs>
-          <LinearGradient id="homeBlue" x1="0" y1="0" x2="1" y2="0.35">
-            <Stop offset="0" stopColor={deep} />
-            <Stop offset="0.45" stopColor={mid} />
-            <Stop offset="1" stopColor={sky} />
-          </LinearGradient>
-          <LinearGradient id="homeStreak" x1="0" y1="0" x2="1" y2="1">
-            <Stop offset="0" stopColor="#ffffff" stopOpacity="0" />
-            <Stop offset="0.5" stopColor="#ffffff" stopOpacity="0.28" />
-            <Stop offset="1" stopColor="#ffffff" stopOpacity="0" />
-          </LinearGradient>
-          {/* Opaque at the building's foot on the right, fading out to the top and to the left. */}
-          <LinearGradient id="homeFadeLeft" x1={photoX} y1="0" x2={photoX + photoW * 0.45} y2="0" gradientUnits="userSpaceOnUse">
-            <Stop offset="0" stopColor="#ffffff" stopOpacity="0" />
-            <Stop offset="1" stopColor="#ffffff" stopOpacity="1" />
-          </LinearGradient>
-          <LinearGradient id="homeFadeTop" x1="0" y1={photoY} x2="0" y2={photoY + photoH * 0.5} gradientUnits="userSpaceOnUse">
-            <Stop offset="0" stopColor="#ffffff" stopOpacity="0" />
-            <Stop offset="1" stopColor="#ffffff" stopOpacity="1" />
-          </LinearGradient>
-          <Mask id="homeMaskLeft" maskUnits="userSpaceOnUse" x="0" y="0" width={width} height={height}>
-            <Rect x={photoX} y={photoY} width={photoW} height={photoH} fill="url(#homeFadeLeft)" />
-          </Mask>
-          <Mask id="homeMaskTop" maskUnits="userSpaceOnUse" x="0" y="0" width={width} height={height}>
-            <Rect x={photoX} y={photoY} width={photoW} height={photoH} fill="url(#homeFadeTop)" />
-          </Mask>
-          <ClipPath id="homeShape">
-            <Path d={shape} />
-          </ClipPath>
-        </Defs>
-        <Path d={shape} fill="url(#homeBlue)" />
-        <Path d={`M${width * 0.55} 0 L${width * 0.75} 0 L${width} ${height * 0.42} L${width} ${height * 0.6} Z`} fill="url(#homeStreak)" />
-        <G clipPath="url(#homeShape)">
-          <G mask="url(#homeMaskLeft)">
-            <G mask="url(#homeMaskTop)">
-              <SvgImage href={require("../../assets/factory-home.jpg")} x={photoX} y={photoY} width={photoW} height={photoH} preserveAspectRatio="xMidYMid slice" />
-            </G>
-          </G>
-        </G>
-        <Path d={edge} fill="none" stroke="#ffffff" strokeOpacity={0.55} strokeWidth={1.5} />
-      </Svg>
+      {/* The blue, its pale streak, the factory standing at the right on the curve (shared by every header). */}
+      <HomeArt height={height} top={insets.top} />
 
       <View style={{ paddingTop: insets.top + 22, paddingLeft: space[5], paddingRight: space[4], flexDirection: "row", alignItems: "flex-start" }}>
         <View style={{ flex: 1, maxWidth: "62%" }}>
@@ -194,7 +142,7 @@ export function FactoryCard() {
         </View>
         <ChevronDown size={20} color={colors.brand} />
       </Pressable>
-      <Sheet open={picking} onClose={() => setPicking(false)} title={hm("factory")} hint={hm("factory_hint")}>
+      <Sheet searchable open={picking} onClose={() => setPicking(false)} title={hm("factory")} hint={hm("factory_hint")}>
         {[{ id: null, name: hm("all_factories", { n: factories.length }) }, ...factories].map((f) => (
           <Option
             key={f.id ?? "all"}

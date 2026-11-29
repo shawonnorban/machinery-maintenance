@@ -5,7 +5,7 @@
  * PIN and the lock.
  */
 import { View } from "react-native";
-import { router } from "expo-router";
+import { Redirect, router } from "expo-router";
 import { BadgeInfo, Building2, CalendarCheck, CircleUserRound, Droplet, IdCard, KeyRound, Languages, Layers, Lock, Mail, MapPin, Moon, Palette, Phone, Smartphone, Sun, UserRoundCog } from "lucide-react-native";
 import { Avatar, Badge, Divider, ListRow, Screen, Segmented, Text } from "../components/ui";
 import { PageHero, SectionCard } from "../components/hero";
@@ -44,6 +44,8 @@ export default function Account() {
   const colors = useColors();
   const { session, lock, signOut } = useSession();
   const appearance = useAppearance();
+  // Signed out (Switch QC, Sign out) from this screen: it sits over the tabs, so it goes to sign-in itself.
+  if (!session) return <Redirect href="/sign-in" />;
   const pin = session.kind === "PIN";
   const qc = qcOf(session);
   const user = pin ? null : session.me.user;

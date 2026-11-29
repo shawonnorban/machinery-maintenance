@@ -404,6 +404,9 @@ class AssetApiController extends ApiController
             ],
             'created_at' => $asset->created_at?->toIso8601String(),
             'updated_at' => $asset->updated_at?->toIso8601String(),
+            // The breakdown still open on it, if any (user, 2026-11-28): no second report then — that one is followed up.
+            'open_breakdown' => \App\Modules\Breakdown\Models\Breakdown::query()->where('asset_id', $asset->id)
+                ->whereIn('status', \App\Modules\Breakdown\Models\Breakdown::OPEN_STATUSES)->orderByDesc('reported_at')->first(['id', 'breakdown_number', 'status'])?->only(['id', 'breakdown_number', 'status']),
             // Values only — the schema (labels, types, which are active) is
             // fetched once via `GET /custom-fields/values?fieldable_type=
             // asset&fieldable_id=...`, the same call a create/edit form

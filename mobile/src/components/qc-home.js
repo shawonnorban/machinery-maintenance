@@ -6,11 +6,11 @@
  * server, so it opens with no network too.
  */
 import { useCallback, useState } from "react";
-import { Pressable, View } from "react-native";
+import { Alert as Ask, Pressable, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
-import { ChevronRight, Clock, IdCard, KeyRound, Layers, Lock, LogIn, Play, Smartphone, UserRoundCog, Wifi, WifiOff } from "lucide-react-native";
+import { ChevronRight, Clock, IdCard, KeyRound, Layers, Lock, LogIn, LogOut, Play, Smartphone, UserRoundCog, Wifi, WifiOff } from "lucide-react-native";
 import { Alert, Button, Screen, Text } from "./ui";
 import { HeroBackdrop } from "./hero";
 import { SyncBar, num } from "./tally";
@@ -247,6 +247,19 @@ export function QcDashboard() {
           {m("home.switch")}
         </Button>
       </View>
+      {/* Signing out (user, 2026-11-28: "কিউসি লগইন করলে লগাউট বাটন নেই"). */}
+      <Button
+        variant="danger"
+        icon={LogOut}
+        onPress={() =>
+          Ask.alert(m("home.sign_out_ask"), undefined, [
+            { text: m("cancel"), style: "cancel" },
+            { text: m("home.sign_out"), style: "destructive", onPress: signOut },
+          ])
+        }
+      >
+        {m("home.sign_out")}
+      </Button>
     </Screen>
   );
 }

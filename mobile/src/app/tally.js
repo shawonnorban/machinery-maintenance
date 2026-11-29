@@ -22,9 +22,9 @@ import { ArrowLeftRight, Check, ChevronDown, EllipsisVertical, History, Layers, 
 import { ScrollView } from "react-native";
 import * as Crypto from "expo-crypto";
 import Storage from "expo-sqlite/kv-store";
-import { Alert, Badge, Button, Card, DetailRow, Header, Screen, Text } from "../components/ui";
+import { Alert, Badge, Button, Card, DetailRow, Header, Screen, Select, Text } from "../components/ui";
 import { Scanner } from "../components/scanner";
-import { ACTIONS, Option, Sheet, Stat, SyncBar, TapButton, Toast, num, pct } from "../components/tally";
+import { ACTIONS, JobOption, Option, jobLine, Sheet, Stat, SyncBar, TapButton, Toast, num, pct } from "../components/tally";
 import { serverNow, timeOf } from "../lib/clock";
 import { currentLocale, t } from "../lib/i18n";
 import { qcOf, useSession } from "../lib/session";
@@ -165,6 +165,8 @@ export default function TallyScreen() {
   }, [ctx, bundle]);
   const panel = panels.find((x) => x.id === pick.panel) ?? null;
   const holds = (pn) => (bundle?.qty ?? 0) * (pn?.per_piece ?? 1);
+  /** A panel's parts in hand: first checks less the rejected ones (each is replaced, user 2026-11-28). */
+  const counted = (n) => Math.max(0, (n?.checked ?? 0) - (n?.reject ?? 0));
   const before = cutting ? "" : q(`section.${line?.section === "SEWING" ? "CUTTING" : "SEWING"}`);
   const defects = line ? (ctx?.defects?.[line.section] ?? []) : [];
   const ready = Boolean(qc && line && job && (!cutting || (bundle && panel)));
@@ -174,7 +176,8 @@ export default function TallyScreen() {
     if (!ready) return false;
     if (action === "RFT" || action === "DEFECT") {
       if (cutting) {
-        const done = s?.cutting?.panels?.[panel.id]?.checked ?? 0;
+        // A rejected part is replaced (user, 2026-11-28): it frees a place for one more first check.
+        const done = counted(s?.cutting?.panels?.[panel.id]);
         if (done >= holds(panel)) {
           setNotice({ tone: "danger", text: q("v.bundle_done", { n: holds(panel) }) });
           Vibration.vibrate([0, 60, 80, 60]);
@@ -284,16 +287,17 @@ export default function TallyScreen() {
 
   const sheets = (
     <>
-      <Sheet open={jobOpen} onClose={() => setJobOpen(false)} title={m("pick_job")}>
+      <Sheet searchable open={jobOpen} onClose={() => setJobOpen(false)} title={m("pick_job")}>
         {jobs.length === 0 ? <Alert tone="warning">{m("no_jobs")}</Alert> : null}
         {jobs.map((j) => {
           const tg = targeted.find((x) => x.job_id === j.id);
           return (
-            <Option
+            <JobOption
               key={j.id}
               on={j.id === pick.job}
-              title={`${j.job_no} · ${j.style}`}
-              sub={[j.buyer_name, j.color, tg ? `${q("kpi.target")} ${num(tg.target_qty)}` : null].filter(Boolean).join(" · ")}
+              jobNo={j.job_no}
+              details={[j.buyer_name, j.style, j.color].filter(Boolean).join(" · ")}
+              badge={tg ? { text: `${q("kpi.target")} ${num(tg.target_qty)}`, tone: "brand" } : undefined}
               onPress={() => {
                 setPick({ job: j.id });
                 setJobOpen(false);
@@ -340,7 +344,7 @@ export default function TallyScreen() {
 
   // Cutting (user, 2026-11-28): the same full screen; the bundle and the panel are chosen on it.
   if (cutting) {
-    const left = panel ? Math.max(0, holds(panel) - (cur.checked ?? 0)) : null;
+    const left = panel ? Math.max(0, holds(panel) - counted(cur)) : null;
     return (
       <View style={{ flex: 1 }}>
         <FullTally
@@ -381,13 +385,13 @@ export default function TallyScreen() {
                     {panels.map((pn) => {
                       const n = s?.cutting?.panels?.[pn.id] ?? {};
                       const on = pick.panel === pn.id;
-                      const full = (n.checked ?? 0) >= holds(pn);
+                      const full = counted(n) >= holds(pn);
                       return (
                         <Pressable key={pn.id} onPress={() => setPick({ panel: pn.id })} style={{ minWidth: 92, paddingVertical: 6, paddingHorizontal: space[3], borderRadius: 12, borderWidth: on ? 2 : 1, borderColor: on ? "#2563EB" : full ? "#86EFAC" : "#E2E8F0", backgroundColor: on ? "#2563EB" : full ? "#F0FDF4" : "#ffffff" }}>
                           <Text style={{ fontFamily: fonts.semibold, fontSize: 13, color: on ? "#ffffff" : "#0F172A" }} numberOfLines={1}>
                             {`${pn.name}${pn.per_piece > 1 ? ` ×${pn.per_piece}` : ""}`}
                           </Text>
-                          <Text style={{ fontSize: 12, color: on ? "#DBEAFE" : full ? "#16A34A" : "#64748B" }}>{`${num(n.checked ?? 0)}/${num(holds(pn))}`}</Text>
+                          <Text style={{ fontSize: 12, color: on ? "#DBEAFE" : full ? "#16A34A" : "#64748B" }}>{`${num(counted(n))}/${num(holds(pn))}${n.reject ? ` · ${q("action.REJECT")} ${num(n.reject)}` : ""}`}</Text>
                         </Pressable>
                       );
                     })}
@@ -399,7 +403,7 @@ export default function TallyScreen() {
             </View>
           }
           foot={[
-            [q("cut.panel_checked"), panel ? `${num(cur.checked ?? 0)}/${num(holds(panel))}` : "—", "#2563EB"],
+            [q("cut.panel_checked"), panel ? `${num(counted(cur))}/${num(holds(panel))}` : "—", "#2563EB"],
             [q("kpi.pass"), num(cur.pass ?? 0), "#16A34A"],
             [m("left"), left === null ? "—" : num(left), "#3730A3"],
             [m("lot_reject"), num(s?.cutting?.lot_reject ?? 0), "#DC2626"],
@@ -493,11 +497,12 @@ export default function TallyScreen() {
           </Card>
         )
       ) : (
-        <Option
-          title={job ? `${job.job_no} · ${job.style}` : m("pick_job")}
-          sub={job ? [job.buyer_name, job.color].filter(Boolean).join(" · ") : jobs.length === 0 ? m("no_jobs") : null}
+        <Select
+          label={q("col.job")}
+          value={job ? jobLine([job.job_no, job.style, job.buyer_name, job.color].filter(Boolean).join(" · ")) : null}
+          placeholder={m("pick_job")}
+          hint={!job && jobs.length === 0 ? m("no_jobs") : null}
           onPress={() => setJobOpen(true)}
-          on={Boolean(job)}
         />
       )}
 
