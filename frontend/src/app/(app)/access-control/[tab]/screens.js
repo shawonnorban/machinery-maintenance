@@ -767,6 +767,7 @@ async function userAccount({ t, tu, te, tab, searchParams }) {
     field("email", tu("email"), "email", {
       required: !editing,
       readOnly: editing,
+      help: editing ? tu("email_change_hint") : undefined,
       placeholder: "name@company.com",
     }),
     field("employee_code", tu("employee_code"), "text", {

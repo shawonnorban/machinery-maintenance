@@ -41,6 +41,26 @@ async function updateTenantDetails(companyId, previousState, formData) {
   return ok();
 }
 
+/** The customer code — what phone users type to sign in (user, 2026-11-29). */
+async function changeTenantCode(companyId, formData) {
+  let company;
+  try {
+    company = await platformApiFetch(`/tenants/${companyId}/code`, {
+      method: "POST",
+      body: JSON.stringify({
+        code: formData.get("code"),
+        confirm_code: formData.get("confirm_code"),
+        reason: formData.get("reason"),
+      }),
+    });
+  } catch (error) {
+    return fail(error);
+  }
+  revalidatePath(`/platform/tenants/${companyId}`);
+  revalidatePath("/platform");
+  return ok({ code: company?.code });
+}
+
 async function suspendTenant(companyId, reason) {
   try {
     await platformApiFetch(`/tenants/${companyId}/suspend`, {
@@ -353,6 +373,7 @@ async function enterSupportGrant(grantId, userId) {
 
 export {
   updateTenantDetails,
+  changeTenantCode,
   suspendTenant,
   reactivateTenant,
   closeTenant,

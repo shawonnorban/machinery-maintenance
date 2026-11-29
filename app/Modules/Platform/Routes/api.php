@@ -58,6 +58,8 @@ Route::middleware(['platform.auth', 'throttle:api'])->prefix('platform')->name('
     Route::patch('/tenants/{company}', [PlatformTenantApiController::class, 'update'])->name('tenants.update');
     Route::post('/tenants/{company}/logo', [PlatformTenantAccountApiController::class, 'updateLogo'])
         ->name('tenants.logo');
+    Route::post('/tenants/{company}/code', [PlatformTenantApiController::class, 'changeCode'])
+        ->name('tenants.code');
     Route::post('/tenants/{company}/suspend', [PlatformTenantApiController::class, 'suspend'])
         ->name('tenants.suspend');
     Route::post('/tenants/{company}/reactivate', [PlatformTenantApiController::class, 'reactivate'])

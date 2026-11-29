@@ -24,6 +24,7 @@ export default async function TenantDetailPage({ params }) {
 
   const bound = {
     updateDetails: actions.updateTenantDetails.bind(null, companyId),
+    changeCode: actions.changeTenantCode.bind(null, companyId),
     suspend: actions.suspendTenant.bind(null, companyId),
     reactivate: actions.reactivateTenant.bind(null, companyId),
     close: actions.closeTenant.bind(null, companyId),

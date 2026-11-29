@@ -113,6 +113,7 @@ return [
     'account_section' => 'Account',
     'username' => 'User ID',
     'username_hint' => 'A second sign-in name besides the email, e.g. r.islam.',
+    'email_change_hint' => "The sign-in email is one person's across every company, so it changes in Platform → Companies → the company → Members → Email.",
     'user_type' => 'User Type',
     'user_types' => ['INTERNAL' => 'Internal', 'EXTERNAL' => 'External', 'GUEST' => 'Guest'],
     'employee_code' => 'Employee Code',

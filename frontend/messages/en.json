@@ -38872,6 +38872,10 @@
         "tenant_created": ":name has been created.",
         "owner_credentials_once": "Give these to the customer now. The password is shown once and cannot be retrieved again.",
         "code_taken": "That code is already in use, including by a deleted company.",
+        "code_same": "That is already the code of this company.",
+        "new_code": "New code",
+        "current_code": "Current code",
+        "notify_code_changed": ":name changed the code of :company from :old to :new",
         "owner_email_taken": "An account with this email already exists. Adding an existing person to a new company is a different operation — do it from the company's own user screen after a support grant.",
         "owner_phone": "Phone",
         "owner_email_verified": "Email verified",
@@ -51759,6 +51763,7 @@
         "account_section": "Account",
         "username": "User ID",
         "username_hint": "A second sign-in name besides the email, e.g. r.islam.",
+        "email_change_hint": "The sign-in email is one person's across every company, so it changes in Platform → Companies → the company → Members → Email.",
         "user_type": "User Type",
         "user_types": {
             "INTERNAL": "Internal",

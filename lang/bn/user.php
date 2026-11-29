@@ -113,6 +113,7 @@ return [
     'account_section' => 'অ্যাকাউন্ট',
     'username' => 'ইউজার আইডি',
     'username_hint' => 'ইমেইলের পাশাপাশি লগইনের আরেকটা নাম, যেমন r.islam।',
+    'email_change_hint' => 'লগইনের ইমেইল সব কোম্পানিতে একই মানুষের, তাই এটা বদলায় Platform → Companies → কোম্পানি → Members → Email থেকে।',
     'user_type' => 'ইউজারের ধরন',
     'user_types' => ['INTERNAL' => 'অভ্যন্তরীণ', 'EXTERNAL' => 'বাহ্যিক', 'GUEST' => 'অতিথি'],
     'employee_code' => 'কর্মী কোড',

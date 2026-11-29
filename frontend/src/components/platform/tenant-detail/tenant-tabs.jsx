@@ -68,6 +68,7 @@ function TenantTabs({ data, actions }) {
           company={data.company}
           members={data.members}
           updateDetailsAction={actions.updateDetails}
+          changeCodeAction={actions.changeCode}
           updateEmailAction={actions.updateEmail}
           resetPasswordAction={actions.resetPassword}
         />

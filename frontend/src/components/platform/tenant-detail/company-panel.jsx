@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
-import { ChevronLeft, ChevronRight, KeyRound, Mail, Search, ShieldCheck, Users } from "lucide-react";
+import { ChevronLeft, ChevronRight, Hash, KeyRound, Mail, Search, ShieldCheck, Users } from "lucide-react";
 import { FormSection, FormActions } from "@/components/ui/form-section";
 import { Panel, PTable } from "@/components/platform/ui";
 import { FormField } from "@/components/ui/form-field";
@@ -26,12 +26,89 @@ const LOCALE_OPTIONS = [
  * for the two credential-recovery acts a platform admin might need
  * (`TenantAccountController`).
  */
-function CompanyPanel({ company, members, updateDetailsAction, updateEmailAction, resetPasswordAction }) {
+function CompanyPanel({ company, members, updateDetailsAction, changeCodeAction, updateEmailAction, resetPasswordAction }) {
   return (
     <div className="flex flex-col gap-4">
+      <CodeCard company={company} action={changeCodeAction} />
       <DetailsForm company={company} action={updateDetailsAction} />
       <MembersCard members={members} updateEmailAction={updateEmailAction} resetPasswordAction={resetPasswordAction} />
     </div>
+  );
+}
+
+/**
+ * The customer code (user, 2026-11-29: the demo's "DAL" had to become the
+ * company's own): shown on its own, changed in a dialog with the current code
+ * typed back and a reason — phone users sign in with it.
+ */
+function CodeCard({ company, action }) {
+  const [open, setOpen] = useState(false);
+  const [errors, setErrors] = useState(null);
+  const [pending, startTransitionLocal] = useTransition();
+  const toastManager = useToastManager();
+
+  function submit(event) {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    startTransitionLocal(async () => {
+      const result = await action(formData);
+      if (result?.status === "error") {
+        setErrors(result.errors ?? { _: [result.message] });
+      } else {
+        toastManager.add({ title: `Customer code is now ${result.code}`, description: "Tell phone users to sign in with the new code.", type: "success" });
+        setErrors(null);
+        setOpen(false);
+      }
+    });
+  }
+
+  return (
+    <Panel
+      title="Customer code"
+      subtitle="Phone users type it to sign in; HR pay-period and letter numbers carry it. Job numbers use the factory code instead."
+      icon={Hash}
+      action={
+        <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+          Change code
+        </Button>
+      }
+    >
+      <div className="px-5 py-4">
+        <span className="rounded-md border border-border bg-surface-muted px-3 py-1.5 font-mono text-lg font-semibold tracking-wider">{company.code}</span>
+      </div>
+
+      <Modal
+        open={open}
+        onOpenChange={(v) => {
+          setOpen(v);
+          if (!v) setErrors(null);
+        }}
+        title={`Change the code of ${company.name}`}
+        description="Numbers already issued keep the old code; new ones carry the new one."
+      >
+        <form onSubmit={submit} className="flex flex-col gap-4">
+          <Alert variant="warning">Everyone who signs in on a phone must use the new code from now on. Phones already signed in keep working.</Alert>
+          {errors?._ ? <Alert variant="danger">{errors._[0]}</Alert> : null}
+          <FormField label="New code" required error={errors?.code?.[0]} helperText="Letters and digits, e.g. NGL.">
+            {(p) => <Input {...p} name="code" maxLength={32} required autoComplete="off" className="font-mono uppercase" />}
+          </FormField>
+          <FormField label={`Type the current code (${company.code}) to confirm`} required error={errors?.confirm_code?.[0]}>
+            {(p) => <Input {...p} name="confirm_code" maxLength={32} required autoComplete="off" className="font-mono uppercase" />}
+          </FormField>
+          <FormField label="Reason" required error={errors?.reason?.[0]} helperText="At least 10 characters — shown in the audit trail.">
+            {(p) => <Textarea {...p} name="reason" rows={2} minLength={10} maxLength={500} required />}
+          </FormField>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={pending}>
+              Change code
+            </Button>
+          </div>
+        </form>
+      </Modal>
+    </Panel>
   );
 }
 
