@@ -1,0 +1,486 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<title>মার্চেন্ডাইজার সেলফ গাইড — Order Summary ও Pre-Budget</title>
+<style>
+@page { size: A4; margin: 14mm 14mm 14mm; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: 'Nirmala UI', 'Segoe UI', Arial, sans-serif; color: #0f172a; font-size: 10.8pt; line-height: 1.6; }
+h1 { font-size: 22pt; margin: 0 0 4px; line-height: 1.3; }
+.sub { color: #475569; margin: 0 0 12px; }
+h2 { font-size: 15pt; margin: 0 0 8px; padding: 6px 12px; border-left: 6px solid #2563eb; background: #eff6ff; break-after: avoid; }
+h2.pb { border-color: #16a34a; background: #f0fdf4; }
+h2.gn { border-color: #ea580c; background: #fff7ed; }
+h3 { font-size: 12.5pt; margin: 14px 0 4px; color: #1e3a8a; break-after: avoid; }
+h3.pb { color: #166534; }
+.path { display: inline-block; font-size: 9pt; color: #475569; background: #f1f5f9; border-radius: 4px; padding: 0 6px; margin-left: 6px; font-weight: 400; vertical-align: middle; }
+p { margin: 4px 0; }
+ol, ul { margin: 4px 0 0; padding-left: 22px; }
+li { margin: 2px 0; }
+b { font-weight: 600; }
+.part { break-before: page; }
+.shot { position: relative; margin: 8px 0 4px; border: 1px solid #cbd5e1; border-radius: 6px; overflow: hidden; break-inside: avoid; }
+.shot img { display: block; width: 100%; }
+.shot .c { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: #dc2626; color: #fff; font: 700 12px/22px 'Nirmala UI', 'Segoe UI', Arial, sans-serif; text-align: center; box-shadow: 0 0 0 2px #fff, 0 1px 3px rgba(0,0,0,.35); }
+.cap { font-size: 9pt; color: #64748b; margin: 0 0 6px; text-align: center; }
+.n { display: inline-block; min-width: 18px; height: 18px; border-radius: 50%; background: #dc2626; color: #fff; font: 700 10.5px/18px 'Nirmala UI', 'Segoe UI', Arial, sans-serif; text-align: center; margin-right: 4px; vertical-align: 1px; }
+.tip, .warn, .ok { border-radius: 6px; padding: 6px 10px; margin: 8px 0; font-size: 10.2pt; break-inside: avoid; }
+.tip { border: 1px solid #fde68a; background: #fefce8; }
+.warn { border: 1px solid #fecaca; background: #fef2f2; }
+.ok { border: 1px solid #bbf7d0; background: #f0fdf4; }
+table { border-collapse: collapse; width: 100%; font-size: 10pt; margin-top: 6px; break-inside: auto; }
+tr { break-inside: avoid; }
+th, td { border: 1px solid #cbd5e1; padding: 4px 8px; text-align: left; vertical-align: top; }
+th { background: #f1f5f9; }
+td.c { text-align: center; }
+.toc { columns: 2; column-gap: 24px; font-size: 10.5pt; }
+.toc div { break-inside: avoid; margin: 2px 0; }
+.cover { border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 18px; background: linear-gradient(135deg, #eff6ff, #f0fdf4); margin-bottom: 12px; }
+.flow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; font-size: 10pt; }
+.flow span { border: 1.5px solid #2563eb; background: #dbeafe; border-radius: 6px; padding: 2px 8px; }
+.flow span.g { border-color: #16a34a; background: #dcfce7; }
+.flow span.o { border-color: #ea580c; background: #ffedd5; }
+.flow i { font-style: normal; color: #475569; }
+.keep { break-inside: avoid; }
+.foot { margin-top: 12px; color: #94a3b8; font-size: 9pt; text-align: center; }
+code { font-family: 'Segoe UI', Arial, sans-serif; background: #f1f5f9; border-radius: 3px; padding: 0 4px; font-size: 9.8pt; }
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <h1>মার্চেন্ডাইজার সেলফ গাইড<br>Order Summary ও Pre-Budget</h1>
+  <p class="sub">Annotech ERP · নিজে নিজে পড়ে, ধাপে ধাপে কাজ শেখার জন্য</p>
+  <p><b>কীভাবে পড়বেন:</b> প্রতিটা অংশে আসল স্ক্রিনের ছবি আছে। ছবির <span class="n">১</span> <span class="n">২</span> লাল নম্বর আর লেখার ধাপের নম্বর একই, তাই ছবি মিলিয়ে বোতাম খুঁজে নিন। স্ক্রিন, বোতাম আর বার্তার নাম ইংরেজিতে, সিস্টেমে যেমন দেখায়।</p>
+  <p>পুরো কাজ এক নজরে দেখতে মেইলের সাথে পাঠানো <b>Work Flow চার্ট</b> দুটো পাশে রাখুন।</p>
+</div>
+
+<h3 style="margin-top:4px">সূচি</h3>
+<div class="toc">
+  <div><b>অংশ ০</b> — শুরু করার আগে</div>
+  <div><b>অংশ ১</b> — Order Summary</div>
+  <div>&nbsp;&nbsp;১.১ নতুন অর্ডার (Create New)</div>
+  <div>&nbsp;&nbsp;১.২ অর্ডারের তালিকা (View All)</div>
+  <div>&nbsp;&nbsp;১.৩ অর্ডার বদলানো (Bulk Edit)</div>
+  <div>&nbsp;&nbsp;১.৪ রিপোর্ট ও ড্যাশবোর্ড</div>
+  <div><b>অংশ ২</b> — Pre-Budget</div>
+  <div>&nbsp;&nbsp;২.১ রিকুইজিশন (Add Requisition)</div>
+  <div>&nbsp;&nbsp;২.২ বাজেট তৈরি (Create Budget)</div>
+  <div>&nbsp;&nbsp;২.৩ বাজেটের পাতা ও হিসাব</div>
+  <div>&nbsp;&nbsp;২.৪ Knit/Dying Costing</div>
+  <div>&nbsp;&nbsp;২.৫ Stock Yarn Use</div>
+  <div>&nbsp;&nbsp;২.৬ Accessories BOM</div>
+  <div>&nbsp;&nbsp;২.৭ Finalize ও অনুমোদন</div>
+  <div>&nbsp;&nbsp;২.৮ Budget Overview ও রিপোর্ট</div>
+  <div>&nbsp;&nbsp;২.৯ Re-Order (একই স্টাইল আবার)</div>
+  <div><b>অংশ ৩</b> — স্ট্যাটাসের মানে</div>
+  <div><b>অংশ ৪</b> — শব্দের মানে</div>
+  <div><b>অংশ ৫</b> — সমস্যা ও সমাধান</div>
+  <div><b>অংশ ৬</b> — কে কী করতে পারেন · চেকলিস্ট</div>
+</div>
+
+<h2 style="margin-top:14px">অংশ ০ — শুরু করার আগে</h2>
+<ul>
+  <li><b>লগইন:</b> অফিসের দেওয়া ইমেইল আর পাসওয়ার্ড দিয়ে। পাসওয়ার্ড কাউকে বলবেন না।</li>
+  <li><b>মেনু:</b> বাঁ পাশের সাইডবারে <b>SALES &amp; MERCHANDISING → Order Summary</b> আর <b>PRE BUDGET → Pre-Budget</b>। উপরের <b>Search modules</b> ঘরে (Ctrl + K) স্ক্রিনের নাম লিখেও যাওয়া যায়।</li>
+  <li><b>ভাষা:</b> উপরে গ্লোব আইকনের (EN) মেনু থেকে বাংলা বা English বাছতে পারেন। এই গাইডের ছবি English-এ।</li>
+  <li><b>শুধু নিজের বায়ার:</b> যে বায়ারগুলো আপনাকে দেওয়া আছে, আপনি শুধু তাদের অর্ডার, রিকুইজিশন আর বাজেট দেখবেন ও সেভ করবেন। অন্য বায়ার বাছলে সেভ হয় না। কোনো বায়ার তালিকায় না পেলে Team Head-কে বলুন।</li>
+  <li><b>নোটিফিকেশন:</b> উপরের ঘণ্টা আইকনে নতুন খবর, যেমন অর্ডার বদল বা বাজেট অনুমোদন বা ফেরত।</li>
+  <li><b>তালিকার সাধারণ নিয়ম:</b> কলামের মাথার ফানেল আইকন <b>(ফিল্টার)</b>, <b>Column View</b> (কোন কলাম দেখাবে), নিচে <b>Per page</b> আর পাতার নম্বর। প্রায় সব তালিকায় এগুলো একই রকম।</li>
+</ul>
+<div class="tip"><b>পরামর্শ:</b> প্রথমবার একটা নমুনা অর্ডার দিয়ে পুরো ধারাটা একবার করে দেখুন: অর্ডার → রিকুইজিশন → বাজেট → Finalize।</div>
+
+<!-- ───────────── Order Summary ───────────── -->
+<section class="part">
+<h2>অংশ ১ — Order Summary</h2>
+<p>Order Summary হলো সব অর্ডারের একটা শিট, Excel-এর মতো। প্রতিটা সারি একটা অর্ডার বা PO, কলামগুলো গ্রুপে ভাগ করা (01. Style Detail, 02. PO Detail …)।</p>
+
+<h3>১.১ নতুন অর্ডার <span class="path">Order Summary → Create New</span></h3>
+<div class="shot"><img src="img/os-new.png">
+  <i class="c" style="left:3.2%;top:26.4%">১</i><i class="c" style="left:9.9%;top:26.4%">২</i><i class="c" style="left:86.8%;top:34%">৩</i>
+  <i class="c" style="left:2.3%;top:60%">৪</i><i class="c" style="left:53%;top:62%">৫</i><i class="c" style="left:85.6%;top:49%">৬</i>
+</div>
+<p class="cap">Create New — নতুন অর্ডারের খালি সারি</p>
+<ol>
+  <li><span class="n">১</span><b>Save</b> — সব ঘর পূরণ হলে চাপুন। <span class="n">২</span><b>Add Row</b> — আরও সারি যোগ করে একসাথে কয়েকটা অর্ডার দেওয়া যায়।</li>
+  <li><b>ঘরে ক্লিক করে লিখুন।</b> তালিকার ঘরে (Factory, Buyer, Department, Item …) ক্লিক করলে বাছাইয়ের তালিকা খোলে, উপরে সার্চ করা যায়। তারিখের ঘরে ক্যালেন্ডার আসে।</li>
+  <li>কলামের নামের পাশে <b style="color:#dc2626">লাল *</b> মানে বাধ্যতামূলক। একটাও বাকি থাকলে সেভ হবে না, বার্তায় সারির নম্বর আর বাকি কলামের নাম লেখা আসে।</li>
+  <li><b>Buyer:</b> শুধু নিজের বায়ার। <b>Factory আগে বাছুন</b>, কারণ JOB No-তে ফ্যাক্টরির কোড বসে।</li>
+  <li><span class="n">৬</span><b>JOB No:</b> ঘরে ক্লিক করলে ছোট ডায়ালগ খোলে। বছর আর ফ্যাক্টরি নিজে বসে, পরের খালি নম্বরও আগে থেকে দেওয়া থাকে (যেমন <b>26NCL00675</b> = 26 বছর + NCL ফ্যাক্টরি + 00675)। শুধু দরকার হলে নম্বর বদলান। নম্বরটা আগে অন্য অর্ডারে থাকলে সতর্কবার্তা আসে।</li>
+  <li><b>একাধিক মান</b> (কয়েকটা JOB, PO বা Shipment নম্বর): প্রতি লাইনে একটা মান। Enter চাপলে পরের লাইন আসে, Excel থেকে তালিকা পেস্ট করলে নিজে লাইনে ভাগ হয়।</li>
+  <li><b>Colors:</b> প্রতি রঙের জন্য একটা লাইন। রঙের নাম বাধ্যতামূলক, সাইজ এখন বা পরে টিক দেওয়া যায়।</li>
+  <li><span class="n">৫</span><b>Artwork:</b> আপলোড আইকনে চেপে স্টাইলের ছবি দিন।</li>
+  <li><b>নিজে হিসাব হওয়া ঘর</b> (Quantity (PCS), FOB Value, Days Left ইত্যাদি) লিখতে হয় না, অন্য ঘর থেকে নিজে আসে।</li>
+  <li><span class="n">৪</span><b>সারির কপি:</b> সারির বাঁয়ের কপি আইকনে চাপুন, তারপর অন্য সারির একটা ঘরে ক্লিক করে <b>Ctrl + V</b> চাপুন। ✕ আইকন সারিটা মুছে দেয় (শুধু এই খসড়া থেকে)।</li>
+  <li><b>Excel থেকে পেস্ট:</b> Excel-এ কয়েকটা সারি কপি করে প্রথম ঘরে ক্লিক করুন, তারপর Ctrl + V চাপুন।</li>
+  <li><span class="n">৩</span><b>Column View:</b> কাজের সুবিধামতো কিছু কলাম লুকিয়ে রাখা যায়। লুকানো বাধ্যতামূলক ঘরও পূরণ করতে হবে।</li>
+</ol>
+<div class="ok">সেভ হলে অর্ডারটা <b>View All</b>-এ চলে যায়, আর বায়ারের টিম নোটিফিকেশন পায়।</div>
+
+<h3>১.২ অর্ডারের তালিকা <span class="path">Order Summary → View All</span></h3>
+<div class="shot"><img src="img/os-list.png">
+  <i class="c" style="left:3.2%;top:16.4%">১</i><i class="c" style="left:11.8%;top:16.4%">২</i><i class="c" style="left:69.6%;top:16.4%">৩</i><i class="c" style="left:79.8%;top:16.4%">৪</i><i class="c" style="left:86.8%;top:16.4%">৫</i>
+  <i class="c" style="left:13.6%;top:32.9%">৬</i><i class="c" style="left:2.3%;top:38.3%">৭</i><i class="c" style="left:21.9%;top:92.5%">৮</i>
+</div>
+<p class="cap">View All — অর্ডারের শিট, উপরে বোতাম আর কলামে ফিল্টার</p>
+<ol>
+  <li><span class="n">৬</span><b>ফিল্টার:</b> কলামের মাথার ফানেলে চাপলে সেই কলামের মানগুলো আসে, টিক দিয়ে বাছুন। কয়েকটা কলামে একসাথে ফিল্টার চলে। <span class="n">৮</span><b>Clear filters</b> সব ফিল্টার তুলে দেয়।</li>
+  <li>নিচে লেখা থাকে কতগুলো রেকর্ড আর স্টাইল পাওয়া গেল। উপরের <b>Total</b> সারিতে পরিমাণ আর মূল্যের যোগফল।</li>
+  <li><span class="n">৭</span><b>সারি বাছাই:</b> বাঁয়ের টিক বক্স। মাথার বক্সে টিক দিলে পাতার সব সারি বাছাই হয়।</li>
+  <li><span class="n">১</span><b>Bulk Edit</b> — বাছাই করা সারি বদলানো (১.৩ দেখুন)। <span class="n">২</span><b>Copy Row</b> — বাছাই করা সারির কপি বানায়, একই স্টাইলের নতুন PO-র জন্য সুবিধা।</li>
+  <li><span class="n">৩</span><b>Export Excel</b> আর <span class="n">৪</span><b>Print</b>: স্ক্রিনে যে সারি (ফিল্টার করা বা টিক দেওয়া) আর যে কলাম দেখছেন, শুধু সেগুলো নেয়।</li>
+  <li><span class="n">৫</span><b>Column View</b> — কোন কলাম দেখাবে।</li>
+  <li><b>Delete</b> বোতাম শুধু Merchandising Head ব্যবহার করতে পারেন।</li>
+</ol>
+
+<h3>১.৩ অর্ডার বদলানো ও হালনাগাদ রাখা</h3>
+<ol>
+  <li>View All-এ যে সারি বদলাবেন সেগুলোতে টিক দিন, তারপর <b>Bulk Edit</b> চাপুন।</li>
+  <li>বাছাই করা সারিগুলো এডিট করার শিটে খোলে। ঘরে ক্লিক করে বদলান, একাধিক সারিতে একই মান পেস্টও করা যায়।</li>
+  <li><b>Save Changes</b> চাপুন। প্রতিটা বদল বায়ারের টিমের কাছে নোটিফিকেশন আর মেইলে যায়, আর Last Update Date নিজে বসে।</li>
+</ol>
+<div class="tip"><b>নিয়মিত হালনাগাদ রাখুন:</b> শিপমেন্টের তারিখ, স্যাম্পল আর বুকিংয়ের স্ট্যাটাস, প্রোডাকশন আর শিপআউট। রিপোর্ট আর ড্যাশবোর্ড এগুলো থেকেই হয়।</div>
+<div class="warn"><b>Rebudget:</b> অর্ডারের বাজেট অনুমোদনে পাঠানো বা অনুমোদিত হয়ে গেলে <b>Qty, PAC বা FOB</b> আর সাধারণভাবে বদলানো যায় না। দরকার হলে Merchandising Head-কে বলুন। বদলালে বাজেট বাতিল হয়, আর আবার বাজেট করতে হয়।</div>
+
+<h3>১.৪ রিপোর্ট ও ড্যাশবোর্ড <span class="path">Order Summary → LDD Pending Summary · RFI Pending Summary · Buyer Month Wise · Dashboard</span></h3>
+<div class="shot"><img src="img/os-ldd.png">
+  <i class="c" style="left:2.1%;top:18.3%">১</i><i class="c" style="left:3.2%;top:34%">২</i><i class="c" style="left:59%;top:34%">৩</i><i class="c" style="left:90.6%;top:34%">৪</i>
+</div>
+<p class="cap">LDD Pending Summary — যে অর্ডারের LDD/ETD সবচেয়ে কাছে, সেটা আগে</p>
+<ol>
+  <li><span class="n">১</span>রঙিন কার্ড: <b>Critical</b> (৭ দিন বা কম), <b>High</b> (১৫), <b>Medium</b> (৩০), <b>Low</b>। পাশে স্টাইল, পরিমাণ আর FOB-এর যোগফল।</li>
+  <li><span class="n">২</span><b>Report</b> থেকে বাছুন কোন কাজ বাকি দেখবেন (যেমন Fabric Booking), সাথে Buyer আর তারিখের সীমা। <span class="n">৩</span><b>Filter</b> চাপুন।</li>
+  <li>তালিকায় <b>Days</b> মাইনাস (-13) মানে তারিখ পেরিয়ে গেছে। <b>Pending</b> কলামে কী বাকি তা লেখা।</li>
+  <li><span class="n">৪</span><b>Print</b> দিয়ে তালিকা প্রিন্ট করুন।</li>
+  <li><b>RFI Pending Summary</b> একই রকম, তবে RFI/SD তারিখ ধরে। <b>Buyer Month Wise</b> দেখায় বায়ার আর মাস ধরে পরিমাণ ও মূল্য। <b>Dashboard</b>-এ সব এক নজরে।</li>
+</ol>
+</section>
+
+<!-- ───────────── Pre-Budget ───────────── -->
+<section class="part">
+<h2 class="pb">অংশ ২ — Pre-Budget</h2>
+<p>অর্ডারের সুতা, ফেব্রিক আর খরচের আগাম হিসাব। পুরো ধারা:</p>
+<div class="flow"><span>Add Requisition</span><i>→</i><span>Complete</span><i>→</i><span>Create Budget</span><i>→</i><span>Knit/Dying Costing</span><i>+</i><span class="g">Stock Yarn Use</span><i>+</i><span>Accessories BOM</span><i>→</i><span>Finalize Budget</span><i>→</i><span class="o">Head → CFO → MD</span><i>→</i><span class="g">Approved</span></div>
+
+<h3 class="pb">২.১ রিকুইজিশন <span class="path">Pre-Budget → Add Requisition</span></h3>
+<div class="shot"><img src="img/pb-addreq.png">
+  <i class="c" style="left:34.6%;top:28.9%">১</i><i class="c" style="left:72.9%;top:28.9%">২</i><i class="c" style="left:3.2%;top:28.9%">৩</i><i class="c" style="left:12.6%;top:28.9%">৪</i><i class="c" style="left:21.7%;top:28.9%">৫</i>
+</div>
+<p class="cap">Add Requisition — অর্ডার বাছলে তথ্য নিজে আসে</p>
+<ol>
+  <li><span class="n">১</span><b>Order</b> ঘরে Order Summary-র অর্ডার খুঁজুন (স্টাইল, সিজন বা JOB No লিখে)। পাশে লেখা থাকে কতগুলো অর্ডারের এখনো রিকুইজিশন হয়নি।</li>
+  <li><span class="n">২</span><b>OK</b> চাপুন। বায়ার, ব্র্যান্ড, সিজন, স্টাইল, জব, পরিমাণ সারিতে নিজে বসে।</li>
+  <li><b>Entry Type</b> বাছুন: <b>Knit</b> (হিসাব kg-তে) বা <b>Woven</b> (হিসাব yds-এ)।</li>
+  <li>রঙ, ফেব্রিক টাইপ, ফেব্রিকেশন, কনসাম্পশন, প্রসেস লস ইত্যাদি দিন। মোট প্রয়োজন (Total Req) নিজে হিসাব হয়। একটা স্টাইলের কয়েকটা ফেব্রিক থাকলে প্রতিটার জন্য আলাদা সারি দিন। <span class="n">৫</span><b>Add Row</b> বা সারির কপি আইকন ব্যবহার করুন।</li>
+  <li><span class="n">৩</span><b>Save Draft</b> — পরে শেষ করবেন। পাতা প্রতি দুই মিনিটে আর পাতা ছাড়ার সময় নিজেও খসড়া রাখে। খসড়া পাবেন <b>Draft Requisition</b>-এ।</li>
+  <li><span class="n">৪</span><b>Complete</b> — সব লাল * ঘর পূরণ হলে চাপুন। শুধু Complete রিকুইজিশন দিয়ে বাজেট হয়।</li>
+</ol>
+<p><b>All Requisition</b>-এ সব রিকুইজিশন (Knit kg, Woven yds) আছে: ফিল্টার, Bulk Edit, Copy Row, Print। Woven সারি নীল রঙে দেখায়।</p>
+<div class="shot"><img src="img/pb-allreq.png">
+  <i class="c" style="left:2.3%;top:50.9%">১</i><i class="c" style="left:11.8%;top:22.9%">২</i>
+</div>
+<p class="cap">All Requisition — সারিতে টিক দিয়ে এখান থেকেও Create Budget</p>
+
+<h3 class="pb">২.২ বাজেট তৈরি <span class="path">Pre-Budget → Create Budget</span></h3>
+<div class="shot"><img src="img/pb-create.png">
+  <i class="c" style="left:2.9%;top:35%">১</i><i class="c" style="left:3.2%;top:49.4%">২</i><i class="c" style="left:3.2%;top:65.1%">৩</i><i class="c" style="left:63.1%;top:49.4%">৪</i>
+</div>
+<p class="cap">Create Budget — Complete রিকুইজিশন থেকে নতুন বাজেট, বা পুরোনো বাজেট খোলা</p>
+<ol>
+  <li><span class="n">১</span>Buyer, Brand, Style, Item বা Job No দিয়ে খুঁজুন। <span class="n">২</span><b>Filter</b> চাপুন। নিচে যে Complete রিকুইজিশনগুলো এখনো কোনো বাজেটে নেই, সেগুলো আসে।</li>
+  <li>যে রিকুইজিশনগুলো এক বাজেটে যাবে সেগুলোতে টিক দিন। সব <b>একই বায়ারের</b> হতে হবে।</li>
+  <li><span class="n">৩</span><b>Create Budget</b> চাপুন। নতুন বাজেট নম্বর পাবেন, যেমন <b>PB-CNA-1126-0006</b> (বায়ার + মাস/বছর + সিরিয়াল)।</li>
+  <li><span class="n">৪</span>আগের বাজেট খুলতে <b>Load a budget</b> থেকে বাজেট বেছে <b>Load</b> চাপুন।</li>
+</ol>
+<div class="tip">All Requisition-এ সারিতে টিক দিয়ে <b>Create Budget</b> চাপলেও একই কাজ হয়।</div>
+</section>
+
+<section class="part">
+<h3 class="pb" style="margin-top:0">২.৩ বাজেটের পাতা ও হিসাব</h3>
+<div class="shot"><img src="img/pb-budget-draft.png">
+  <i class="c" style="left:3.2%;top:9.3%">১</i><i class="c" style="left:9.9%;top:9.3%">২</i><i class="c" style="left:41.2%;top:9.3%">৩</i><i class="c" style="left:63.1%;top:12%">৪</i>
+  <i class="c" style="left:4.6%;top:28.9%">৫</i><i class="c" style="left:3.2%;top:44.3%">৬</i><i class="c" style="left:64.2%;top:49.1%">৭</i><i class="c" style="left:57.4%;top:55%">৮</i><i class="c" style="left:75.3%;top:68.4%">৯</i>
+</div>
+<p class="cap">বাজেটের পাতা (Draft) — উপরে বোতাম, Before Finalize, অনুমোদনের ধাপ, সুতার হিসাব, খরচের সারাংশ</p>
+<ol>
+  <li><span class="n">১</span><b>Save</b> — বদলের পর অবশ্যই চাপুন। <span class="n">২</span><b>Add Style</b> / <b>Remove Style</b> — একই বায়ারের আরও Complete রিকুইজিশন যোগ করা বা বাদ দেওয়া। <b>Delete budget</b> — শুধু Draft বাজেট মোছা যায়।</li>
+  <li><span class="n">৩</span><b>Budget Print</b> (আড়াআড়ি) আর <b>Print Portrait</b> (লম্বালম্বি)। <span class="n">৪</span><b>Overview</b> খোলে অর্ডারগুলোর সারাংশ। Load দিয়ে অন্য বাজেটে যাওয়া যায়।</li>
+  <li><b>Contract No</b> থাকলে লিখুন। ডানে <b>Item Wise Summary</b> দেখায় অর্ডার টাইপ, ডিপার্টমেন্ট, আইটেম, স্টাইল সংখ্যা আর পরিমাণ।</li>
+  <li><span class="n">৫</span><b>Before Finalize</b>: তিনটে কাজের কার্ড (Knit/Dying Costing, Stock Yarn Use, Accessories BOM)। কার্ডে চাপলে সেই পাতায় যায়। <b>Pending</b> থেকে <b>Done</b> হলে কাজ শেষ।</li>
+  <li><span class="n">৭</span><b>সাপ্লায়ার ও দাম:</b> <b>-- Supplier --</b> থেকে সাপ্লায়ার বেছে <b>Add Supplier</b> চাপুন। প্রতিটা সাপ্লায়ারের একটা কলাম আসে, প্রতি লাইনে তাদের দাম দিন। সবচেয়ে কম দামটা <b style="color:#16a34a">সবুজ বোল্ডে</b> দেখায় আর নিজে <b>Price</b>-এ বসে। অন্য দাম নিতে Price ঘরে নিজে লিখুন।</li>
+  <li><span class="n">৮</span><b>PI Qty</b> — কত কিনবেন। <b>Need to Purchase</b> নিজে হিসাব হয়, PI Qty দরকারে বদলান।</li>
+  <li><span class="n">৯</span><b>Discount/TPA %</b> দিন। ডানের টেবিলে Gross FOB, Net FOB, Avg FOB আর প্রতিটা খরচ: সুতা, নিটিং, ডাইং, এক্সেসরিজ, এমবেলিশমেন্ট, ব্যাজ, CM, Utilities। প্রতিটার পাশে FOB-এর % থাকে।</li>
+  <li><span class="n">৬</span><b>Finalize Budget</b> — তিনটে কাজ শেষ হলেই চাপা যায় (২.৭)।</li>
+</ol>
+<h3 class="pb">সুতা ও ফেব্রিকের হিসাব কীভাবে হয়</h3>
+<table>
+  <tr><th style="width:30%">কলাম</th><th>মানে</th></tr>
+  <tr><td>Total Req</td><td>রিকুইজিশন থেকে আসা মোট প্রয়োজন। পূর্ণ সংখ্যায় দেখায় (kg / yds), দশমিক নয়।</td></tr>
+  <tr><td>Use from Stock</td><td>Stock Yarn Use-এ যত স্টক নেওয়া হয়েছে, সাথে তার মূল্য।</td></tr>
+  <tr><td>Need to Purchase</td><td>Total Req − Use from Stock, কাছের পূর্ণ সংখ্যায়। নিজে হিসাব হয়।</td></tr>
+  <tr><td>PI Qty</td><td>আসলে কত কিনবেন। ডিফল্টে Need to Purchase-এর সমান, আপনি বদলাতে পারেন।</td></tr>
+  <tr><td>Total Stock/Now Purchase</td><td>Use from Stock + PI Qty।</td></tr>
+  <tr><td>Excess/Shortage</td><td>Total Stock/Now Purchase − Total Req। প্লাস মানে বেশি কেনা (Excess), মাইনাস মানে কম (Shortage)। <b>১ kg-র কম পার্থক্য হলে 0 দেখায়।</b></td></tr>
+  <tr><td>Purchase / Not Purchase</td><td>ঘাটতি (Shortage) হলে বাছতে হয়: পরে কিনবেন (Purchase) নাকি কিনবেন না (Not Purchase)।</td></tr>
+</table>
+<div class="tip"><b>উদাহরণ:</b> Total Req 308 kg, স্টক থেকে 100 kg। তাহলে Need to Purchase 208, PI Qty 208, Total Stock/Now Purchase 308, Excess/Shortage 0।</div>
+</section>
+
+<section class="part">
+<h3 class="pb" style="margin-top:0">২.৪ Knit/Dying Costing <span class="path">Pre-Budget → Knit/Dying Costing</span></h3>
+<p>তালিকায় <b>Pending</b> / <b>Done</b> / <b>All</b> ট্যাব আছে। বাজেটের সারিতে <b>Open</b> চাপুন, অথবা বাজেটের পাতার Before Finalize কার্ডে চাপুন।</p>
+<div class="shot"><img src="img/pb-knit-open.png">
+  <i class="c" style="left:88.6%;top:30.8%">১</i><i class="c" style="left:18.5%;top:44%">২</i><i class="c" style="left:38.3%;top:44%">৩</i><i class="c" style="left:31.3%;top:68.8%">৪</i>
+  <i class="c" style="left:68.2%;top:68.8%">৫</i><i class="c" style="left:46.7%;top:85.4%">৬</i><i class="c" style="left:80.4%;top:94%">৭</i><i class="c" style="left:88.2%;top:94%">৮</i>
+</div>
+<p class="cap">Knit/Dying Costing — ফেব্রিকেশন ধরে রেট, স্টাইল ধরে CM</p>
+<ol>
+  <li><span class="n">১</span><b>Dollar Rate (BDT)</b> — বাধ্যতামূলক। টাকার হিসাব ডলারে বদলাতে লাগে।</li>
+  <li><span class="n">২</span><b>Knitting</b> রেট (টাকা/kg) আর <span class="n">৩</span><b>Dyeing Finishing</b> রেট — প্রতিটা ফেব্রিকেশনের জন্য বাধ্যতামূলক। <b>Yarn Dyeing</b> আর <b>AOP</b> রেট শুধু লাগলে দিন। Total আর Value নিজে হিসাব হয়, উপরে গড় রেট দেখায়।</li>
+  <li>নোটের ঘরে দরকার হলে রেটের ব্যাখ্যা লিখুন (ঐচ্ছিক)।</li>
+  <li><span class="n">৪</span><b>Embellishment Cost/Dz</b> (USD) — প্রিন্ট বা এমব্রয়ডারি থাকলে। <span class="n">৫</span><b>CM Cost/Dz</b> — প্রতিটা স্টাইলের জন্য বাধ্যতামূলক।</li>
+  <li><span class="n">৬</span><b>Badge Cost</b> — ব্যাজ থাকলে প্রতি ডজনের খরচ, সাপ্লায়ার আর মন্তব্য।</li>
+  <li><span class="n">৭</span><b>Save</b> — পরে আবার আসবেন। <span class="n">৮</span><b>Complete</b> — সব বাধ্যতামূলক ঘর পূরণ হলে। বাকি থাকলে কোনগুলো বাকি তা বার্তায় আসে।</li>
+</ol>
+
+<h3 class="pb">২.৫ Stock Yarn Use <span class="path">Pre-Budget → Stock Yarn Use</span></h3>
+<p>বাজেটের প্রতিটা সুতা বা ফেব্রিকের লাইনে কোন স্টক লট থেকে কত নেওয়া হবে, অথবা স্টক নেই। Store বা মার্চেন্ডাইজার যে কেউ পূরণ করতে পারেন।</p>
+<div class="shot"><img src="img/pb-stock-open.png">
+  <i class="c" style="left:5.8%;top:67.8%">১</i><i class="c" style="left:71.3%;top:67.8%">২</i><i class="c" style="left:85.6%;top:63.2%">৩</i><i class="c" style="left:91.7%;top:63.2%">৪</i>
+  <i class="c" style="left:86.1%;top:56.6%">৫</i><i class="c" style="left:80.4%;top:76.2%">৬</i><i class="c" style="left:88.2%;top:76.2%">৭</i>
+</div>
+<p class="cap">Stock Yarn Use — প্রতি লাইনে স্টক লট, অথবা No stock</p>
+<ol>
+  <li><span class="n">১</span>লটের তথ্য দিন: Purchase Contract No, Stock Contract No, Yarn Mill Name, <b>Origin</b> (বাধ্যতামূলক), LC No, Lot No।</li>
+  <li><span class="n">২</span><b>Qty</b> (বাধ্যতামূলক) আর Price। <b>Full</b> চাপলে লাইনের বাকি পুরো প্রয়োজন (পূর্ণ kg) বসে যায়। লাইনের উপরে দেখায় <b>Total Req</b> আর <b>Allocated</b> (যত দেওয়া হয়েছে)।</li>
+  <li><span class="n">৪</span><b>+ Add Lot</b> — এক লাইনে কয়েকটা লট। সব লট মিলে Total Req-এর বেশি হতে পারবে না।</li>
+  <li><span class="n">৩</span><b>No stock</b> — এই লাইনের জন্য স্টক নেই, পুরোটা কিনতে হবে।</li>
+  <li><span class="n">৫</span><b>All lines — No stock</b> — সেকশনের সব লাইন একসাথে "No stock"। আবার চাপলে উঠে যায়। কোনো সুতাই স্টক থেকে না নিলে এটা ব্যবহার করুন।</li>
+  <li><span class="n">৬</span><b>Save</b> আর <span class="n">৭</span><b>Complete</b>। প্রতিটা লাইনে উত্তর লাগে: লট, নয়তো No stock।</li>
+</ol>
+</section>
+
+<section class="part">
+<h3 class="pb" style="margin-top:0">২.৬ Accessories BOM <span class="path">Pre-Budget → Accessories Budget Pending</span></h3>
+<p>প্রতিটা স্টাইলের এক্সেসরিজের (বোতাম, লেবেল, পলি, কার্টন …) খরচ। তালিকায় <b>Pending</b> / <b>Partial</b> / <b>Created</b> / <b>All</b> ট্যাব আছে। বাজেটের সারিতে <b>Open</b> চাপুন।</p>
+<div class="shot"><img src="img/pb-acc-open.png">
+  <i class="c" style="left:35.2%;top:44.8%">১</i><i class="c" style="left:88%;top:58%">২</i>
+</div>
+<p class="cap">বাজেটের BOM তালিকা — Styles (0/1 budgeted) মানে কয়টা স্টাইলের BOM হয়েছে</p>
+<div class="shot"><img src="img/pb-bom-new.png">
+  <i class="c" style="left:35.2%;top:20.1%">৩</i><i class="c" style="left:89%;top:26.3%">৪</i><i class="c" style="left:71.8%;top:63.8%">৫</i><i class="c" style="left:82.6%;top:63.8%">৬</i>
+</div>
+<p class="cap">New BOM — স্টাইলে টিক দিলে তার এক্সেসরিজের সারি খোলে</p>
+<ol>
+  <li><span class="n">১</span><b>Styles</b>-এ দেখায় কোন স্টাইলের BOM হয়েছে। <span class="n">২</span><b>New BOM</b> চাপুন।</li>
+  <li><span class="n">৩</span>যে স্টাইলগুলোর BOM বানাবেন সেগুলোতে টিক দিন। স্টাইলের অর্ডার কিউটি, FOB আর ছবি নিজে আসে।</li>
+  <li>প্রতিটা আইটেমের জন্য সারি: <b>Accessories Item</b>, Item Code, <b>Supplier</b>, Nominated কিনা, <b>Item Order Qty</b>, <b>Extra %</b>, রেট, কনসাম্পশন ইত্যাদি। Cost/Pc নিজে হিসাব হয়।</li>
+  <li><span class="n">৪</span><b>Unit Guide</b> — কোন ইউনিটে (পিস, ডজন, গ্রস, মিটার …) Cost/Pc কীভাবে হিসাব হয়, আগে দেখে নিন।</li>
+  <li>নিচে দেখায় Total Order Qty, Total Order Value, Total Accessories Cost আর Avg Cost per Pcs।</li>
+  <li><span class="n">৫</span><b>Save Draft</b> — পরে শেষ করবেন। <span class="n">৬</span><b>Save Final Costing</b> — BOM Final হয়। <b>প্রতিটা স্টাইলের Final BOM না হলে বাজেট Finalize হয় না।</b></li>
+</ol>
+<p><b>BOM List</b>-এ সব BOM একসাথে দেখা যায়। শুধু Draft BOM মোছা যায়।</p>
+
+<h3 class="pb">২.৭ Finalize ও অনুমোদন <span class="path">বাজেটের পাতা → Finalize Budget · Pre-Budget → Budget Finalized</span></h3>
+<ol>
+  <li>Before Finalize-এ তিনটে কাজই <b>Done</b> (3 of 3 done) হলে বাজেটের পাতায় <b>Finalize Budget</b> চাপুন, তারপর নিশ্চিত করুন।</li>
+  <li>বাজেট যায় <b>Merchandising Head → CFO → MD</b> ধাপে, স্ট্যাটাস হয় <b>Waiting for approval</b>। অপেক্ষার সময় বাজেট, তার রিকুইজিশন, Costing, Stock আর BOM কিছুই বদলানো যায় না।</li>
+  <li>কোন ধাপে আছে দেখতে <b>Budget Finalized</b>-এ যান।</li>
+</ol>
+<div class="shot"><img src="img/pb-final-open.png">
+  <i class="c" style="left:28.8%;top:25%">১</i><i class="c" style="left:3.2%;top:38.3%">২</i><i class="c" style="left:3.2%;top:55.2%">৩</i><i class="c" style="left:3.2%;top:61.2%">৪</i><i class="c" style="left:2.1%;top:68.6%">৫</i>
+</div>
+<p class="cap">Budget Finalized — অনুমোদনের অবস্থা, প্রিন্ট আর Withdraw</p>
+<ol>
+  <li>তালিকায় ট্যাব আছে: <b>Waiting</b>, <b>Approved</b>, <b>Sent back</b>, <b>Revised</b>, <b>Cancelled</b>, <b>All</b>। বাজেট খুলতে <b>Open</b> চাপুন।</li>
+  <li><span class="n">১</span>প্রিন্ট: <b>Budget Print</b>, <b>Print Portrait</b>, <b>Cost Print</b>, <b>Accessories Print</b>।</li>
+  <li><span class="n">২</span>অনুমোদনের তিনটে ঘর: সবুজ টিক মানে অনুমোদিত (কে, কখন, মন্তব্য), নীল ঘড়ি মানে এখন যার কাছে আছে।</li>
+  <li><span class="n">৩</span><b>Withdraw</b> — অনুমোদনের আগে কিছু বদলাতে হলে চাপুন। বাজেট আবার Draft হয়। বদল শেষে আবার Finalize করুন।</li>
+  <li><span class="n">৪</span><b>Approval history</b> — সব ধাপের ইতিহাস। <span class="n">৫</span>নিচের ট্যাবে পুরো বাজেট, Knit/Dying Costing, Stock Yarn Declaration আর Accessories BOM একসাথে দেখা যায়।</li>
+</ol>
+<div class="keep"><table>
+  <tr><th style="width:28%">যা হলে</th><th>আপনি কী করবেন</th></tr>
+  <tr><td><b>Sent back</b> (ফেরত)</td><td>মন্তব্য পড়ুন। বাজেট আবার এডিট করা যায়, ঠিক করে আবার <b>Finalize Budget</b> চাপুন।</td></tr>
+  <tr><td><b>Rejected</b> (বাতিল)</td><td>মন্তব্য দেখে Merchandising Head-এর সাথে কথা বলুন, ঠিক করে আবার Finalize করুন।</td></tr>
+  <tr><td><b>Approved</b> (অনুমোদিত)</td><td>বাজেট চূড়ান্ত, রিপোর্টে গোনা হয়। সরাসরি বদলানো যায় না।</td></tr>
+  <tr><td>অনুমোদিত বাজেট বদলাতে হবে</td><td><b>Revise</b> চাপুন। নতুন সংস্করণ (<b>-R1</b>, -R2 …) Draft হয়ে আসে, সাথে রিকুইজিশন, Costing, Stock আর BOM-এর কপি। বদলে আবার Finalize করুন। পুরোনোটা <b>Revised</b> হয়ে আগের মতোই থাকে, তবে রিপোর্টে আর গোনা হয় না।</td></tr>
+</table></div>
+</section>
+
+<section class="part">
+<h3 class="pb" style="margin-top:0">২.৮ Budget Overview ও রিপোর্ট</h3>
+<div class="shot"><img src="img/pb-overview.png">
+  <i class="c" style="left:72.2%;top:28.3%">১</i><i class="c" style="left:89.3%;top:44.1%">২</i>
+</div>
+<p class="cap">Budget Overview — সব বাজেটের তালিকা</p>
+<ol>
+  <li><span class="n">১</span>বায়ার, ব্র্যান্ড, ফ্যাক্টরি বা জব লিখে খুঁজুন। তালিকায় অর্ডার কিউটি, FOB আর PO-wise RFI/SD তারিখ থাকে।</li>
+  <li><span class="n">২</span><b>View</b> চাপলে বাজেটের সব অর্ডার একসাথে আসে: স্টাইল, জব, ছবি, ফেব্রিকেশন, রঙ, সাইজ, পরিমাণ, FOB। সেখানে <b>Excel</b>, <b>Print</b> (A4), <b>Open budget</b> আর <b>Back to list</b> আছে।</li>
+</ol>
+<div class="shot"><img src="img/pb-report.png">
+  <i class="c" style="left:3.2%;top:31.5%">১</i><i class="c" style="left:7.3%;top:45.1%">২</i><i class="c" style="left:90.2%;top:43.6%">৩</i><i class="c" style="left:3.2%;top:57.3%">৪</i>
+  <i class="c" style="left:54.2%;top:57.3%">৫</i><i class="c" style="left:83.8%;top:57.3%">৬</i><i class="c" style="left:90.8%;top:57.3%">৭</i>
+</div>
+<p class="cap">Budget Report — ফিল্টার, স্ট্যাটাস, গ্রুপ, Excel ও Print</p>
+<ol>
+  <li><span class="n">১</span>ফিল্টার: Buyer, Factory, Item, Style No, Job No, Pre-Budget No, তারিখ (From / To)।</li>
+  <li><span class="n">২</span><b>STATUS:</b> ডিফল্টে শুধু <b>Approved</b>। Waiting, Draft বা Sent back দেখতে টিক দিন। <span class="n">৩</span>তারপর <b>Apply</b> চাপুন।</li>
+  <li><span class="n">৪</span>গ্রুপ: <b>By Factory</b>, <b>By Budget</b>, <b>By Style</b>, <b>By Job No</b>, <b>By Item</b>। <span class="n">৫</span><b>Cost breakdown</b> টিক দিলে খরচের কলামগুলো আলাদা দেখায়। পাশের ঘরে টেবিলের ভেতরে খোঁজা যায়।</li>
+  <li><span class="n">৬</span><b>Excel</b> আর <span class="n">৭</span><b>Print</b>।</li>
+</ol>
+<div class="keep"><table>
+  <tr><th style="width:28%">রিপোর্ট</th><th>যা দেখায়</th></tr>
+  <tr><td>Budget Report</td><td>পরিমাণ, মূল্য, সুতা, স্টক, কেনা, নিটিং, ডাইং, এক্সেসরিজ, CM, Utilities, প্রতিটার % সহ।</td></tr>
+  <tr><td>Yarn Report</td><td>সুতার কাউন্ট আর কম্পোজিশন ধরে প্রয়োজন, স্টক আর কেনা।</td></tr>
+  <tr><td>Short Purchase</td><td>যেখানে প্রয়োজনের চেয়ে কম কেনা হচ্ছে (ঘাটতি)।</td></tr>
+  <tr><td>Excess Purchase</td><td>যেখানে প্রয়োজনের চেয়ে বেশি কেনা হচ্ছে।</td></tr>
+  <tr><td>Accessories Report</td><td>এক্সেসরিজের খরচ: স্টাইল, আইটেম, সাপ্লায়ার বা বায়ার ধরে।</td></tr>
+  <tr><td>Approval Report</td><td>কোন বাজেট কার কাছে কতদিন ধরে, কে কখন অনুমোদন দিয়েছেন।</td></tr>
+  <tr><td>Monthly Summary</td><td>মাস ধরে বাজেটের সংখ্যা, পরিমাণ আর খরচ।</td></tr>
+</table></div>
+<div class="tip"><b>মনে রাখুন:</b> Revise হলে পুরোনো বাজেট সাথে সাথে রিপোর্ট থেকে বাদ যায়, নতুন সংস্করণ অনুমোদিত হলে সেটা গোনা হয়।</div>
+</section>
+
+<section class="part">
+<h3 class="pb" style="margin-top:0">২.৯ Re-Order — অনুমোদিত স্টাইলের অর্ডার আবার এলে <span class="path">Order Summary → View All → Re-Order · Pre-Budget → Add Requisition</span></h3>
+<p>একটা স্টাইলের বাজেট অনুমোদনের পর একই স্টাইলের নতুন অর্ডার এলে সেটা <b>Re-Order</b>। এর জন্য <b>আলাদা নতুন বাজেট</b> হয়, তবে শুরু হয় আগের অনুমোদিত বাজেট থেকে কপি করে। ফলে সব আবার লিখতে হয় না। আগের অনুমোদিত বাজেট যেমন ছিল তেমনই থাকে।</p>
+<div class="flow"><span>View All → Re-Order</span><i>→</i><span>PO, পরিমাণ, তারিখ পূরণ</span><i>→</i><span>Add Requisition → Copy as Re-Order</span><i>→</i><span>Complete</span><i>→</i><span>Create Budget</span><i>→</i><span class="g">Stock · Costing Complete · BOM Final</span><i>→</i><span class="o">Finalize → Head → CFO → MD</span></div>
+
+<h3 class="pb">ধাপ ১ — Order Summary-তে Re-Order সারি</h3>
+<div class="shot"><img src="img/os-reorder.png">
+  <i class="c" style="left:18.7%;top:27.8%">১</i><i class="c" style="left:2.3%;top:64.8%">২</i><i class="c" style="left:20.9%;top:59.2%">৩</i><i class="c" style="left:47.7%;top:60.2%">৪</i><i class="c" style="left:80.3%;top:60.2%">৫</i>
+</div>
+<p class="cap">View All — আগের অর্ডার থেকে বানানো Re-Order সারি</p>
+<ol>
+  <li><span class="n">২</span>View All-এ আগের অর্ডারটা খুঁজুন (স্টাইল বা JOB No দিয়ে ফিল্টার), তারপর সারিতে টিক দিন।</li>
+  <li><span class="n">১</span><b>Re-Order</b> বোতাম চাপুন। নতুন একটা সারি তৈরি হয়।
+    <ul>
+      <li><span class="n">৩</span>Order Type হয় <b>Re-Order</b>, আর <span class="n">৪</span>JOB No হয় ফ্যাক্টরির <b>পরের খালি নম্বর</b>।</li>
+      <li>স্টাইল, ছবি, রঙ, ফেব্রিক, ট্রিমস, লিড টাইম, দাম আর স্যাম্পলের তথ্য আগের অর্ডার থেকে আসে।</li>
+      <li><span class="n">৫</span>এই PO-র নিজস্ব ঘর <b>খালি</b> থাকে: PO/Shipment নম্বর, পরিমাণ, শিপমেন্টের তারিখ ও স্ট্যাটাস, বুকিং আর প্রোডাকশনের অগ্রগতি।</li>
+    </ul>
+  </li>
+  <li><b>Bulk Edit</b> দিয়ে নতুন সারিতে PO নম্বর, <b>Quantity</b>, শিপমেন্টের তারিখ আর দরকারি বাকি ঘর পূরণ করে <b>Save Changes</b>। দাম বা রঙ বদলালে সেটাও এখানে বদলান।</li>
+</ol>
+
+<h3 class="pb">ধাপ ২ — Add Requisition-এ আগের রিকুইজিশন কপি</h3>
+<div class="shot"><img src="img/pb-reorder-dialog.png">
+  <i class="c" style="left:30.4%;top:23.2%">১</i><i class="c" style="left:64.2%;top:23.2%">২</i><i class="c" style="left:44.1%;top:80.8%">৩</i><i class="c" style="left:35.7%;top:80.8%">৪</i>
+</div>
+<p class="cap">অর্ডার বাছলে সিস্টেম জানায় স্টাইলটা আগে কোন বাজেটে অনুমোদিত হয়েছে</p>
+<ol>
+  <li><span class="n">১</span><b>Order</b> ঘরে নতুন Re-Order অর্ডারটা বাছুন (নতুন JOB No দেখে), তারপর <span class="n">২</span><b>OK</b>।</li>
+  <li>একই বায়ারের একই স্টাইলের অনুমোদিত বাজেট থাকলে প্রশ্ন আসে: <b>Re-Order of an approved style?</b></li>
+  <li><span class="n">৩</span><b>Copy as Re-Order</b> — আগের বাজেটের ওই স্টাইলের সব রিকুইজিশন সারি (প্রতিটা পার্ট, Knit ও Woven) কপি হয়। <span class="n">৪</span><b>Type it new</b> দিলে আগের মতো খালি এক সারি আসে।</li>
+</ol>
+<div class="shot"><img src="img/pb-reorder-rows.png">
+  <i class="c" style="left:12.4%;top:22.4%">৫</i><i class="c" style="left:64.6%;top:51%">৬</i><i class="c" style="left:72.9%;top:51%">৭</i><i class="c" style="left:7.4%;top:77.6%">৮</i>
+</div>
+<p class="cap">আগের বাজেটের সারিগুলো নতুন অর্ডারের তথ্য নিয়ে কপি হয়েছে</p>
+<ol start="4">
+  <li><span class="n">৬</span>Order Type, <span class="n">৭</span>JOB No, Contract, তারিখ আর পরিমাণ (Quantity, Quantity (PCS)) আসে <b>নতুন অর্ডার থেকে</b>। কনসাম্পশন, ফেব্রিকেশন, রঙ, প্রসেস লস ইত্যাদি আসে <b>আগের রিকুইজিশন থেকে</b>। Brand, Season বা Dept নতুন অর্ডারে না থাকলে আগেরটাই থাকে।</li>
+  <li><span class="n">৮</span>Knit আর Woven দুই রকম সারিই আসে। প্রতিটা সারি দেখে নিন, যা বদলেছে তা বদলান।</li>
+  <li><span class="n">৫</span><b>Complete</b> চাপুন, অথবা পরে শেষ করতে <b>Save Draft</b>।</li>
+</ol>
+
+<h3 class="pb">ধাপ ৩ — Re-Order বাজেট</h3>
+<ol>
+  <li><b>Create Budget</b>-এ (বা All Requisition থেকে) কপি করা রিকুইজিশনগুলো দিয়ে বাজেট বানান। নতুন বাজেট নম্বর হয়, আর শিরোনামের পাশে হলুদ ব্যাজ থাকে: <b>Re-Order of PB-…</b> (চাপলে আগের বাজেট খোলে)।</li>
+  <li>আগের বাজেট থেকে নিজে বসে যায়: <b>সাপ্লায়ার কলাম ও দাম</b>, <b>Discount/TPA</b>, <b>Dollar Rate</b>, <b>Knit/Dying রেট</b>, স্টাইল ধরে <b>CM, Embellishment, Badge</b>, আর প্রতিটা স্টাইলের <b>BOM</b> (Draft হয়ে)। দাম বা রেট বদলালে নিজে লিখে দিন।</li>
+  <li>নতুন করে হিসাব হয়: Total Req, Need to Purchase আর PI Qty নতুন অর্ডারের পরিমাণ ধরে।</li>
+  <li>আবার করতে হবে:
+    <ul>
+      <li><b>Stock Yarn Use</b> — স্টক বদলে যায়, তাই নতুন করে লট দিন বা No stock।</li>
+      <li><b>Knit/Dying Costing</b> — রেট দেখে নিয়ে <b>Complete</b>।</li>
+      <li><b>Accessories BOM</b> — কপি হওয়া Draft BOM খুলে দেখে <b>Save Final Costing</b>।</li>
+    </ul>
+  </li>
+  <li>তারপর আগের মতোই <b>Finalize Budget</b>, অনুমোদন <b>Merchandising Head → CFO → MD</b>।</li>
+</ol>
+<div class="tip"><b>কোথায় চিনবেন:</b> Budget Finalized, Knit/Dying Costing, Stock Yarn Use আর Budget Overview-এর তালিকায় Re-Order বাজেটের পাশে হলুদ <b>Re-Order</b> চিহ্ন থাকে।</div>
+<div class="warn"><b>Re-Order বনাম Revise:</b> একই অর্ডারের অনুমোদিত বাজেটে বদল লাগলে <b>Revise</b> (-R1)। একই স্টাইলের <b>নতুন অর্ডার</b> এলে <b>Re-Order</b> (নতুন JOB, নতুন বাজেট)।</div>
+</section>
+
+<section class="part">
+<h2 class="gn">অংশ ৩ — স্ট্যাটাসের মানে</h2>
+<table>
+  <tr><th style="width:30%">স্ট্যাটাস</th><th>মানে</th></tr>
+  <tr><td>Draft (রিকুইজিশন)</td><td>খসড়া, এখনো Complete হয়নি। বাজেটে নেওয়া যায় না।</td></tr>
+  <tr><td>Completed (রিকুইজিশন)</td><td>বাজেটে নেওয়ার জন্য তৈরি।</td></tr>
+  <tr><td>Draft (বাজেট)</td><td>বানানো চলছে। সব বদলানো যায়।</td></tr>
+  <tr><td>Pending / Done (কাজের অংশ)</td><td>Knit/Dying Costing, Stock বা BOM বাকি আছে, নাকি শেষ।</td></tr>
+  <tr><td>Waiting for approval</td><td>অনুমোদনের অপেক্ষায়, লক করা। Withdraw করে Draft-এ ফেরানো যায়।</td></tr>
+  <tr><td>Sent back / Rejected</td><td>অনুমোদনকারী ফেরত দিয়েছেন বা বাতিল করেছেন। মন্তব্য দেখে ঠিক করে আবার Finalize করুন।</td></tr>
+  <tr><td>Approved</td><td>চূড়ান্ত। রিপোর্টে গোনা হয়।</td></tr>
+  <tr><td>Revised</td><td>এর নতুন সংস্করণ (-R1 …) এসেছে। পুরোনোটা শুধু দেখার জন্য থাকে।</td></tr>
+  <tr><td>Re-Order (চিহ্ন)</td><td>আগের অনুমোদিত বাজেট থেকে শুরু হওয়া নতুন বাজেট। এর নিজের অনুমোদন আলাদা।</td></tr>
+  <tr><td>Cancelled</td><td>বাতিল, যেমন অর্ডারের Qty, PAC বা FOB বদলের (Rebudget) কারণে। নতুন করে বাজেট লাগবে।</td></tr>
+</table>
+
+<h2 class="gn" style="margin-top:16px">অংশ ৪ — শব্দের মানে</h2>
+<table>
+  <tr><th style="width:30%">শব্দ</th><th>মানে</th></tr>
+  <tr><td>JOB No</td><td>অর্ডারের নম্বর: বছর + ফ্যাক্টরি কোড + সিরিয়াল (26NCL00675)।</td></tr>
+  <tr><td>LDD / ETD</td><td>শিপমেন্টের শেষ তারিখ / জাহাজ ছাড়ার তারিখ।</td></tr>
+  <tr><td>RFI / SD</td><td>ইন্সপেকশনের জন্য তৈরি থাকার তারিখ / শিপমেন্টের তারিখ।</td></tr>
+  <tr><td>PAC</td><td>এক প্যাকে কয়টা পিস। Quantity (PCS) = Ticket × PAC।</td></tr>
+  <tr><td>FOB / Gross FOB / Net FOB</td><td>প্রতি পিসের দাম / মোট মূল্য / Discount বা TPA বাদে মূল্য।</td></tr>
+  <tr><td>Discount/TPA %</td><td>বায়ারকে দেওয়া ছাড়, যা FOB থেকে বাদ যায়।</td></tr>
+  <tr><td>Knit / Woven</td><td>নিট ফেব্রিক (হিসাব kg-তে) / ওভেন ফেব্রিক (হিসাব yds-এ)।</td></tr>
+  <tr><td>PI Qty</td><td>প্রোফর্মা ইনভয়েসে যত কেনা হবে।</td></tr>
+  <tr><td>CM</td><td>Cost of Making: সেলাইয়ের খরচ, প্রতি ডজন।</td></tr>
+  <tr><td>All Utilities</td><td>ভাড়া, ব্যাংক চার্জ, বাণিজ্যিক খরচ, পরিবহন ইত্যাদি।</td></tr>
+  <tr><td>CM Cost + Other Utilities Total %</td><td>CM আর Utilities মিলে Net FOB-এর কত শতাংশ।</td></tr>
+  <tr><td>Re-Order</td><td>অনুমোদিত স্টাইলের নতুন অর্ডার: নতুন JOB No, আগের বাজেট থেকে কপি করে নতুন বাজেট।</td></tr>
+  <tr><td>BOM</td><td>Bill of Materials: স্টাইলের এক্সেসরিজের তালিকা আর খরচ।</td></tr>
+  <tr><td>AOP / YD</td><td>All Over Print / Yarn Dyeing।</td></tr>
+</table>
+</section>
+
+<section class="part">
+<h2 class="gn">অংশ ৫ — সমস্যা ও সমাধান</h2>
+<table>
+  <tr><th style="width:42%">যা দেখায় বা যা হয়</th><th>কী করবেন</th></tr>
+  <tr><td><code>Choose one of your buyers …</code> / <code>You can only put your own buyers on an order.</code> / <code>This buyer is not one of your buyers.</code></td><td>নিজের বায়ার বাছুন। দরকারি বায়ার তালিকায় না থাকলে Team Head-কে বলুন।</td></tr>
+  <tr><td><code>Row 2: fill the mandatory columns — …</code></td><td>বার্তায় যে সারি আর কলামগুলোর নাম আছে (লাল *), সেগুলো পূরণ করে আবার Save করুন। কলাম লুকানো থাকলে Column View থেকে দেখান।</td></tr>
+  <tr><td>JOB No-তে <code>Choose this order's Factory first</code></td><td>আগে সেই সারির Factory বাছুন।</td></tr>
+  <tr><td>JOB No <code>… is already on another order</code></td><td>নম্বরটা আগে ব্যবহার হয়েছে। ডায়ালগে দেওয়া পরের খালি নম্বর নিন।</td></tr>
+  <tr><td>Create Budget-এ রিকুইজিশন দেখাচ্ছে না</td><td>রিকুইজিশন Complete হয়েছে কিনা দেখুন (Draft Requisition-এ আছে কি?)। আগেই কোনো বাজেটে থাকলেও এখানে আসে না।</td></tr>
+  <tr><td><b>Finalize Budget</b> চাপা যায় না</td><td>Before Finalize-এ কোন কার্ড Pending দেখুন। প্রতিটা স্টাইলের Final BOM আছে কিনা দেখুন।</td></tr>
+  <tr><td>Stock-এ <code>the lots pass its Total Req</code></td><td>লাইনের সব লট মিলে Total Req-এর বেশি হয়ে গেছে। Qty কমান, বা <b>Full</b> চাপুন।</td></tr>
+  <tr><td>বাজেটের কিছু বদলানো যাচ্ছে না, হলুদ লক বার্তা</td><td>বাজেট অনুমোদনে আছে বা অনুমোদিত। অনুমোদনের আগে হলে Withdraw করুন, পরে হলে Revise করুন।</td></tr>
+  <tr><td>অর্ডারের Qty / PAC / FOB বদলানো যাচ্ছে না</td><td>বাজেট অনুমোদনে গেছে। Merchandising Head-কে বলুন (Rebudget)।</td></tr>
+  <tr><td>রিপোর্টে কোনো বাজেট দেখাচ্ছে না</td><td>ডিফল্টে শুধু Approved গোনা হয়। Status-এ Waiting বা Draft টিক দিয়ে Apply চাপুন।</td></tr>
+  <tr><td>Re-Order অর্ডার বাছলে কপির প্রশ্ন আসছে না</td><td>আগের বাজেট এখনো <b>Approved</b> নয়, অথবা বায়ার বা স্টাইলের নাম আগের অর্ডারের সাথে মেলে না। Order Summary-তে Re-Order বোতাম দিয়ে বানালে স্টাইল হুবহু থাকে।</td></tr>
+  <tr><td>Re-Order বাজেটে Finalize চাপা যায় না</td><td>কপি হলেও Stock Yarn Use আবার দিতে হয়, Costing Complete আর প্রতিটা BOM Final করতে হয়।</td></tr>
+  <tr><td>Print বা Excel বোতাম নেই</td><td>আপনার অনুমতি নেই। Team Head বা অ্যাডমিনকে বলুন।</td></tr>
+  <tr><td>পাতা পুরোনো দেখাচ্ছে বা সেভের পর বদল দেখাচ্ছে না</td><td>পাতাটা রিফ্রেশ করুন (F5)। Add Requisition-এর খসড়া Draft Requisition-এ পাবেন।</td></tr>
+</table>
+
+<h2 class="gn" style="margin-top:16px">অংশ ৬ — কে কী করতে পারেন</h2>
+<table>
+  <tr><th>কাজ (Order Summary ও Pre-Budget)</th><th style="width:22%">Merchandiser</th><th style="width:24%">Merchandising Head</th></tr>
+  <tr><td>দেখা</td><td class="c">নিজের বায়ার</td><td class="c">টিমের সব বায়ার</td></tr>
+  <tr><td>তৈরি · এডিট</td><td class="c">✓</td><td class="c">✓</td></tr>
+  <tr><td>প্রিন্ট · Excel</td><td class="c">✓</td><td class="c">✓</td></tr>
+  <tr><td>মোছা</td><td class="c">—</td><td class="c">✓</td></tr>
+  <tr><td>বাজেট অনুমোদন (প্রথম ধাপ) · Rebudget</td><td class="c">—</td><td class="c">✓</td></tr>
+</table>
+
+<h3>বাজেট Finalize করার আগে নিজে মিলিয়ে নিন</h3>
+<ul style="list-style:none;padding-left:4px">
+  <li>☐ সব স্টাইলের রিকুইজিশন Complete হয়ে বাজেটে আছে (Styles in this budget)।</li>
+  <li>☐ সুতা / ফেব্রিকের প্রতিটা লাইনে সাপ্লায়ার আর দাম আছে, PI Qty ঠিক আছে।</li>
+  <li>☐ Shortage থাকলে Purchase / Not Purchase বাছা হয়েছে।</li>
+  <li>☐ Knit/Dying Costing — Dollar Rate, Knitting, Dyeing আর প্রতিটা স্টাইলের CM দেওয়া, Done।</li>
+  <li>☐ Stock Yarn Use — প্রতিটা লাইনে লট অথবা No stock, Done।</li>
+  <li>☐ প্রতিটা স্টাইলের Accessories BOM Final।</li>
+  <li>☐ Discount/TPA ঠিক আছে, খরচের সারাংশ আর CM + Utilities % যুক্তিসঙ্গত।</li>
+  <li>☐ Save করা হয়েছে, তারপর Finalize Budget।</li>
+</ul>
+<div class="ok"><b>সাহায্য দরকার?</b> প্রথমে এই গাইডের অংশ ৫ দেখুন। তারপরও না মিললে Merchandising Head-কে বলুন।</div>
+<p class="foot">Annotech ERP · মার্চেন্ডাইজার সেলফ গাইড · Order Summary ও Pre-Budget</p>
+</section>
+</body>
+</html>

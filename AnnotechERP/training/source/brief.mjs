@@ -1,0 +1,12 @@
+import { pathToFileURL } from 'node:url';
+import { createRequire } from 'node:module';
+const require = createRequire('C:/wamp64/www/machinery-maintenance/frontend/package.json');
+const { chromium } = require('@playwright/test');
+const [src, pdf, png] = process.argv.slice(2);
+const browser = await chromium.launch();
+const page = await (await browser.newContext({ viewport: { width: 794, height: 1123 }, deviceScaleFactor: 2 })).newPage();
+await page.goto(pathToFileURL(src).href);
+await page.pdf({ path: pdf, format: 'A4', printBackground: true, preferCSSPageSize: true });
+await page.screenshot({ path: png, fullPage: true });
+await browser.close();
+console.log('done');
