@@ -45,7 +45,7 @@ const SCREENS = {
     }
     const q = qs(query, SHEET_KEYS);
     const [meta, data] = await Promise.all([apiFetch("/order-summary/meta"), apiFetch(`/order-summary/orders?${q}`)]);
-    return <OrderSheet mode="list" meta={meta} data={data} queryString={q} act={osAction} config={{ defaultFilter: "last_update", jobNo: JOB_NO }} />;
+    return <OrderSheet mode="list" meta={meta} data={data} queryString={q} act={osAction} config={{ defaultFilter: "last_update", jobNo: JOB_NO, reorder: true }} />;
   },
   new: async function render({ can }) {
     if (!can("ordersummary.create")) forbidden();

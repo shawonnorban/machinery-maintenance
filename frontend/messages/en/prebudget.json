@@ -266,6 +266,7 @@
             "FINALIZE": "Sent for approval",
             "WITHDRAW": "Withdrawn",
             "REVISE": "Revised",
+            "REORDER": "Re-Order copied",
             "COSTING": "Costing saved",
             "COSTING_DONE": "Costing done",
             "STOCK": "Stock saved",
@@ -275,6 +276,19 @@
             "BOM_DELETE": "BOM deleted",
             "APPROVED": "Approved",
             "RETURNED": "Sent back"
+        }
+    },
+    "reorder": {
+        "badge": "Re-Order",
+        "of": "Re-Order of :no",
+        "of_hint": "This budget started from approved budget :no: its prices, Knit/Dying rates, CM and BOMs were copied (change them as needed). Quantities follow the new order; stock is answered again.",
+        "title": "Re-Order of an approved style?",
+        "text": "Style :style was budgeted in :no (approved). Copy its :n requisition row(s) — consumption, fabrication and the rest — for this order? The quantity, dates and JOB No come from this order.",
+        "yes": "Copy as Re-Order",
+        "no": "Type it new",
+        "added": ":n row(s) copied from :no for :style. Check them, then Complete.",
+        "v": {
+            "none": "Style :style has no approved budget to copy from."
         }
     },
     "req": {
@@ -328,6 +342,7 @@
         "row_gone": "This requisition was deleted meanwhile.",
         "entry_type": "Pick the Entry Type (Knit or Woven) first.",
         "buyer_scope": "This buyer is not one of your buyers.",
+        "buyer_needed": "Choose one of your buyers — a requisition without a buyer cannot be saved.",
         "missing": "Row :row (:style): fill :columns to complete it.",
         "from_order": ":column comes from Order Summary (SSL :ssl): change it there.",
         "system_column": "A starting column cannot be deleted; hide it instead.",

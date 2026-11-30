@@ -152,6 +152,10 @@ class DraftApiController extends ApiController
                 $order = $row['order'] ?? null;
                 if (is_array($order) && is_string($order['id'] ?? null) && strlen($order['id']) === 26) {
                     $kept['order'] = ['id' => $order['id']] + array_map(fn ($v) => is_scalar($v) ? mb_substr((string) $v, 0, 200) : null, array_intersect_key($order, array_flip(['ssl', 'style', 'season', 'job_no', 'buyer'])));
+                    // Re-Order: the approved budget's row this one was copied from.
+                    if (is_string($order['reorder_of'] ?? null) && strlen($order['reorder_of']) === 26) {
+                        $kept['order']['reorder_of'] = $order['reorder_of'];
+                    }
                 }
                 $out[] = $kept;
             }

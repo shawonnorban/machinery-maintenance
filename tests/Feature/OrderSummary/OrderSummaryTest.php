@@ -11,7 +11,9 @@ use App\Modules\Merchandise\Models\Buyer;
 use App\Modules\Merchandise\Models\BuyerUserPermission;
 use App\Modules\Notification\Models\Notification;
 use App\Modules\OrderSummary\Models\OsChange;
+use App\Modules\OrderSummary\Models\OsColumn;
 use App\Modules\OrderSummary\Models\OsColumnEvent;
+use App\Modules\OrderSummary\Support\ColumnCatalog;
 use App\Modules\OrderSummary\Models\OsMailSetting;
 use App\Modules\OrderSummary\Models\OsOrder;
 use App\Modules\OrderSummary\Support\MailDigest;
@@ -66,6 +68,9 @@ class OrderSummaryTest extends TestCase
         $this->delta = TenantFixture::company('Delta Apparels Ltd', 'DAL');
         TenantFixture::actingAsTenant($this->delta);
         $this->owner = TenantFixture::user($this->delta, 'COMPANY_OWNER', 'owner@delta.test');
+        // These tests are about other rules: no Mandatory columns here (test_mandatory_columns… covers them).
+        \App\Modules\OrderSummary\Support\ColumnCatalog::ensure($this->delta->id);
+        \App\Modules\OrderSummary\Models\OsColumn::query()->update(['required' => false]);
         // Merchandisers and heads: work the sheet, see only their buyers.
         Role::query()->whereNull('company_id')->where('name', 'VIEWER')->firstOrFail()->givePermissionTo(['ordersummary.view', 'ordersummary.create', 'ordersummary.update', 'ordersummary.report']);
         app(PermissionRegistrar::class)->forgetCachedPermissions();
@@ -680,6 +685,30 @@ class OrderSummaryTest extends TestCase
         $ws = \PhpOffice\PhpSpreadsheet\IOFactory::load($one->baseResponse->getFile()->getPathname())->getSheetByName('Total Order');
         $this->assertSame('H&M', $ws->getCell('D4')->getValue());
         $this->assertNull($ws->getCell('D5')->getValue());
+    }
+
+    /**
+     * Mandatory columns (user, 2026-11-29): a new company's sheet starts with
+     * the user's list ticked (typed columns only); a new order lacking one is
+     * refused, naming them; Column Setup turns one on or off.
+     */
+    public function test_mandatory_columns_stop_a_new_order_until_filled_and_column_setup_sets_them(): void
+    {
+        $other = TenantFixture::company('Omega Textiles Ltd', 'OTL');
+        ColumnCatalog::ensure($other->id);
+        $flags = OsColumn::withoutGlobalScopes()->where('company_id', $other->id)->pluck('required', 'key');
+        $this->assertTrue($flags['buyer'] && $flags['factory'] && $flags['po_wise_ldd_etd'] && $flags['shipout_quantity_pcs']);
+        $this->assertFalse($flags['quantity_pcs'] || $flags['fob_value'] || $flags['class'] || $flags['last_update']); // worked out, not listed, system
+
+        // Here (setUp turned them off) Column Setup ticks two.
+        foreach (['po_wise_ldd_etd', 'shipment_mode'] as $key) {
+            $col = collect($this->api($this->owner)->getJson('/api/v1/order-summary/columns')->json('data.columns'))->firstWhere('key', $key);
+            $this->api($this->owner)->patchJson("/api/v1/order-summary/columns/{$key}", ['label' => $col['label'], 'group_id' => $col['group_id'], 'type' => $col['type'], 'source' => $col['source'], 'required' => true])->assertOk();
+        }
+        $refused = $this->api($this->owner)->postJson('/api/v1/order-summary/orders', ['rows' => [['values' => $this->order()]]])->assertUnprocessable()->json('errors')['rows.0.values'][0];
+        $this->assertStringContainsString('PO wise LDD/ETD', $refused);
+        $this->assertStringContainsString('Shipment Mode', $refused);
+        $this->api($this->owner)->postJson('/api/v1/order-summary/orders', ['rows' => [['values' => $this->order(['po_wise_ldd_etd' => '2026-12-20', 'shipment_mode' => 'FOB SEA'])]]])->assertCreated();
     }
 
     private function order(array $over = []): array

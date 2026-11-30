@@ -31,6 +31,9 @@ trait PreBudgetFixture
         $this->delta = TenantFixture::company('Delta Apparels Ltd', 'DAL');
         TenantFixture::actingAsTenant($this->delta);
         $this->owner = TenantFixture::user($this->delta, 'COMPANY_OWNER', 'owner@delta.test');
+        // Orders made here are about the requisition link, not Order Summary's Mandatory columns (tested there).
+        \App\Modules\OrderSummary\Support\ColumnCatalog::ensure($this->delta->id);
+        \App\Modules\OrderSummary\Models\OsColumn::query()->update(['required' => false]);
         $c = $this->delta->id;
         TenantFixture::factory($this->delta, 'Norban Composite', 'NCL');
         Buyer::query()->create(['company_id' => $c, 'code' => 'CNA', 'name' => 'C&A Buying', 'short_name' => 'C&A', 'pi_address' => 'EU', 'registered_from' => '2026-01-01', 'active' => true]);

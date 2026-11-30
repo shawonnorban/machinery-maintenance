@@ -249,6 +249,10 @@ class OrderApiController extends ApiController
             $out = [];
             foreach ($request->input('rows') as $i => $row) {
                 [$values, $diff] = $sheet->put([], (array) $row['values'], "rows.{$i}.values");
+                // A new order needs every Mandatory column (Column Setup; user, 2026-11-29).
+                if (($missing = $sheet->missing($values)) !== []) {
+                    throw ValidationException::withMessages(["rows.{$i}.values" => __('ordersummary.v.missing', ['row' => $i + 1, 'columns' => implode(', ', $missing)])]);
+                }
                 $buyer = $this->checkBuyer($sheet, $values, $scope, "rows.{$i}.values.buyer");
                 $o = OsOrder::query()->create(['serial_no' => ++$next, 'buyer_id' => $buyer, 'values' => $values, 'version' => 1, 'created_by' => $by, 'updated_by' => $by]);
                 $sheet->log($o, 'CREATE', $diff, $batch, $by);
@@ -333,6 +337,69 @@ class OrderApiController extends ApiController
             $out = [];
             foreach ($this->scoped()->whereKey($request->input('ids'))->orderBy('serial_no')->get() as $src) {
                 $values = $sheet->formulas->apply($src->values ?? [], Sheet::today());
+                $o = OsOrder::query()->create(['serial_no' => ++$next, 'buyer_id' => $src->buyer_id, 'values' => $values, 'version' => 1, 'created_by' => $by, 'updated_by' => $by]);
+                $sheet->log($o, 'CREATE', $sheet->diff([], $values), $batch, $by);
+                $out[] = $o;
+            }
+
+            return $out;
+        });
+
+        return ApiResponse::created(['rows' => array_map(fn (OsOrder $o) => $this->row($o->fresh(['creator:id,name', 'updater:id,name']), $sheet), $copies)]);
+    }
+
+    /**
+     * Re-Order (user, 2026-11-30): the cells of one PO that a repeat order of
+     * the style starts without — its numbers, quantity, delay and penalty,
+     * shipment dates and status, bookings, production and shipping progress,
+     * remarks. The style, fabric, trims, lead times, prices and samples stay.
+     */
+    public const REORDER_CLEAR = [
+        'tp_rcvd_date', 'last_update', 'commercial_contract_number', 'po_number', 'shipment_id_number', 'quantity_ticket',
+        'delay_planning_inspection', 'delay_rfi_proposed', 'delay_ldd_proposed', 'buyer_feedback_on_delay', 'reprint_date', 'reprint_ldd_etd', 'reprint_shipment_mode', 'discount_penalty_percent',
+        'po_wise_ldd_etd', 'shipout_date', 'shipout_condition', 'shipment_status',
+        'nego_order_confm_date', 'actual_order_confirm_date', 'actual_po_issue_date', 'short_order_status',
+        'yarn_purchased_quantity_kg', 'yarn_booking_date', 'yarn_status',
+        'woven_fab_booking_date', 'woven_inhouse_plan_date', 'woven_inhouse_actual_date', 'fabric_booking_date', 'fabric_status', 'fabric_closing_plan_date',
+        'trims_booking_date', 'trims_status', 'prod_file_handover_date', 'prod_file_status', 'bulk_hangr_submit_date', 'bulk_hangr_approv_date', 'bulk_hangr_status',
+        'pcd', 'psd', 'ped', 'garment_production_status', 'rfi_plan_date', 'rfi_plan_remarks', 'shipout_quantity_ticket', 'shipout_quantity_pcs',
+        'final_discount_penalty_percent', 'reason_of_discount_penalty', 'shipout_commercial_contract_number', 'shipment_invoice_number', 'eta_date', 'payment_rcvd_date', 'payment_rcvd_status',
+        'remarks', 'budget_status',
+    ];
+
+    public const REORDER_TYPE = 'Re-Order';
+
+    /**
+     * Re-Order: each ticked order again as a repeat order of its style —
+     * Order Type Re-Order, a new JOB No (its factory's next number, over every
+     * module), the PO's own cells empty (REORDER_CLEAR) to fill in. Its
+     * requisition then copies the approved budget's (Pre-Budget).
+     */
+    public function reorder(Request $request): JsonResponse
+    {
+        $this->allow('ordersummary.create');
+        $sheet = $this->sheet();
+        $request->validate(['ids' => ['required', 'array', 'min:1', 'max:200'], 'ids.*' => ['string', 'size:26']]);
+        $batch = (string) Str::ulid();
+        $by = $this->caller()->auditUserId();
+        $copies = DB::transaction(function () use ($request, $sheet, $batch, $by): array {
+            DB::table('companies')->where('id', $sheet->companyId)->lockForUpdate()->value('id');
+            $next = (int) OsOrder::withTrashed()->where('company_id', $sheet->companyId)->max('serial_no');
+            $today = Sheet::today();
+            $sources = $this->scoped()->whereKey($request->input('ids'))->orderBy('serial_no')->get();
+            $factoryOf = fn (OsOrder $o) => strtoupper(trim(Formula::text($o->values['factory'] ?? '')));
+            $jobs = JobNumber::suggest('os_orders', $sheet->companyId, $today, $sources->map($factoryOf)->filter()->unique()->values()->all());
+            $out = [];
+            foreach ($sources as $src) {
+                $values = array_diff_key($src->values ?? [], array_flip(self::REORDER_CLEAR));
+                $values['order_type'] = self::REORDER_TYPE;
+                $f = $factoryOf($src);
+                if ($f !== '' && isset($jobs[$f])) {
+                    $values['job_no'] = [JobNumber::make($jobs[$f]['prefix'], $jobs[$f]['next']++)];
+                } else {
+                    unset($values['job_no']);
+                }
+                $values = $sheet->formulas->apply($values, $today);
                 $o = OsOrder::query()->create(['serial_no' => ++$next, 'buyer_id' => $src->buyer_id, 'values' => $values, 'version' => 1, 'created_by' => $by, 'updated_by' => $by]);
                 $sheet->log($o, 'CREATE', $sheet->diff([], $values), $batch, $by);
                 $out[] = $o;
@@ -439,14 +506,14 @@ class OrderApiController extends ApiController
         return $user === null ? null : OrderScope::buyerIds($user, $this->caller()->can('ordersummary.view_all'));
     }
 
-    /** The rows this user reaches: their buyers' orders, and rows they entered. */
+    /** The rows this user reaches: their buyers' orders (Merchandising Team). */
     private function scoped(): Builder
     {
         $query = OsOrder::query();
         $scope = $this->buyerScope();
         if ($scope !== null) {
-            $me = $this->caller()->auditUserId();
-            $query->where(fn ($q) => $q->whereIn('buyer_id', $scope)->orWhere('created_by', $me));
+            // Only one's own buyers' rows (user, 2026-11-29: no more "rows I entered" for another buyer — saving one is refused).
+            $query->whereIn('buyer_id', $scope);
         }
 
         return $query;
@@ -456,8 +523,9 @@ class OrderApiController extends ApiController
     private function checkBuyer(Sheet $sheet, array $values, ?array $scope, string $field): ?string
     {
         $buyer = $sheet->buyerId($values);
-        if ($scope !== null && $buyer !== null && ! in_array($buyer, $scope, true)) {
-            throw ValidationException::withMessages([$field => __('ordersummary.v.buyer_scope')]);
+        // Without View All a row needs one of one's own buyers (the Merchandising Team's), else it is refused with a warning.
+        if ($scope !== null && ($buyer === null || ! in_array($buyer, $scope, true))) {
+            throw ValidationException::withMessages([$field => __($buyer === null ? 'ordersummary.v.buyer_needed' : 'ordersummary.v.buyer_scope')]);
         }
 
         return $buyer;

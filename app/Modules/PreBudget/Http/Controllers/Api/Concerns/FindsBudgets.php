@@ -38,7 +38,8 @@ trait FindsBudgets
         if ($scope !== null) {
             $me = $this->caller()->auditUserId();
             $signs = $this->signedBudgetIds();
-            $query->where(fn ($q) => $q->whereIn('buyer_id', $scope)->orWhere('created_by', $me)->orWhereIn('id', $signs));
+            // One's own buyers' budgets, and the ones one signs (user, 2026-11-29: not another buyer's one made by oneself).
+            $query->where(fn ($q) => $q->whereIn('buyer_id', $scope)->orWhereIn('id', $signs));
         }
 
         return $query;

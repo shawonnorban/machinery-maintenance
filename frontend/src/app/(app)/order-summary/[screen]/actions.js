@@ -23,6 +23,7 @@ const CALLS = {
   update: (rows) => ["/order-summary/orders", json("PATCH", { rows })],
   bulkUpdate: (ids, values) => ["/order-summary/orders/bulk-update", json("POST", { ids, values })],
   copy: (ids) => ["/order-summary/orders/copy", json("POST", { ids })],
+  reorder: (ids) => ["/order-summary/orders/reorder", json("POST", { ids })],
   remove: (ids) => ["/order-summary/orders", json("DELETE", { ids })],
   distinct: (qs, column) => [`/order-summary/orders/distinct?${qs ? `${qs}&` : ""}column=${encodeURIComponent(column)}`, { method: "GET" }],
   orders: (qs) => [`/order-summary/orders?${qs}`, { method: "GET" }],

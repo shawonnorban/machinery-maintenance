@@ -12,6 +12,7 @@ import { useToastManager } from "@/components/ui/toast";
 import { useT } from "@/lib/i18n";
 import { ApprovalPanel, StatusPill } from "./approval-panel";
 import { PrintLinks } from "./print/print-links";
+import { ReorderBadge } from "./reorder-badge";
 
 /*
  * Pre-Budget → Create Budget (AnnotechERP 33/34, Norban's pivot page).
@@ -394,6 +395,7 @@ function BudgetPage({ budgets, budget, act, embedded = false }) {
           <h2 className="text-lg font-semibold">
             {t("budget.title")}: {budget.budget_no}
             <span className="ml-2 align-middle"><StatusPill status={budget.status} /></span>
+            {budget.reorder_of ? <span className="ml-2"><ReorderBadge of={budget.reorder_of} full /></span> : null}
           </h2>
           {/* Cancelled by its order (Order Summary): kept as it was, with why; its revision budgets again. */}
           {budget.cancelled ? (

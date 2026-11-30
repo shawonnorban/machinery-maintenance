@@ -526,3 +526,18 @@ Norban-এর ৭টা PDF (dompdf) নামিয়ে দেখে হু�
 - norbanlv-এর ১,৩৫০টা সাপ্লায়ার (একই মিল প্রতি ধরনে আলাদা সারি) → নাম ধরে ৮১৫টা, ধরনগুলো (Knit, Woven, Accessories, Trims) Goods / Service-এ একসাথে; বাংলাদেশ = LOCAL_NON_EPZ, অন্য দেশ = FOREIGN।
 - ডেটা `app/Modules/MaterialProcurement/Database/Data/norban_suppliers.json`, seed `NorbanSupplierSeed`, কমান্ড `php artisan erp:seed-norban-suppliers <কোম্পানি কোড>` — Supplier স্ক্রিনের নিয়মে, একই নাম থাকলে বাদ, বারবার চালানো নিরাপদ। erp:seed-masters-এ নেই (সব কোম্পানিতে যাবে না)।
 - dev-এ DAL-এ চালানো হয়েছে: ৮১৩টা নতুন (২টা নাম আগে থেকে ছিল), মোট ৮৩৮।
+
+### Re-Order — সিদ্ধান্ত ও as-built (২০২৬-১১-৩০)
+বাজেট অনুমোদনের পর একই স্টাইলের অর্ডার আবার এলে (Re-Order) — ইউজারের সিদ্ধান্ত:
+- **নতুন বাজেট, আগের অনুমোদিত বাজেট থেকে কপি করে শুরু** (Revise করে পুরোনোটায় যোগ নয়)। পুরোনো বাজেট যেমন ছিল তেমন থাকে।
+- কপি হয়: রিকুইজিশন (কনসাম্পশন, ফেব্রিকেশন …), সাপ্লায়ার কলাম ও দাম, Discount/TPA, Dollar Rate, Knit/Dying রেট, স্টাইল ধরে CM/Embellishment/Badge, BOM (Draft হয়ে)। সব বদলানো যায়।
+- কপি হয় না: পরিমাণ (নতুন অর্ডার থেকে; Need to Purchase/PI Qty নতুন করে হিসাব), Stock Yarn Use (আবার দিতে হয়), Complete/Final চিহ্ন (Costing Complete, BOM Final আবার করতে হয়)।
+- **নতুন JOB No**; অনুমোদন আগের মতোই Merchandising Head → CFO → MD।
+
+কীভাবে:
+1. **Order Summary → View All → Re-Order** (টিক দেওয়া অর্ডার): নতুন সারি, Order Type `Re-Order`, JOB No ফ্যাক্টরির পরের নম্বর (সব মডিউল মিলিয়ে), এই PO-র নিজস্ব ঘর খালি (`OrderApiController::REORDER_CLEAR`: PO/Shipment নম্বর, পরিমাণ, Delay/Penalty, শিপমেন্টের তারিখ ও স্ট্যাটাস, বুকিং-প্রোডাকশন-শিপআউট অগ্রগতি, মন্তব্য)। স্টাইল, ফেব্রিক, ট্রিমস, লিড টাইম, দাম, স্যাম্পল থাকে। মার্চেন্ডাইজার PO, পরিমাণ, তারিখ পূরণ করেন।
+2. **Add Requisition**: অর্ডার বাছলে (`orders/pick` → `reorder`) একই বায়ার + স্টাইলের সর্বশেষ APPROVED বাজেট থাকলে ডায়ালগ: "Re-Order হিসেবে কপি" → `orders/reorder` সেই বাজেটের ওই স্টাইলের সব সারি দেয় (নতুন অর্ডারের ঘর উপরে বসিয়ে; প্রথম সারিতে পরিমাণ/দাম)। প্রতিটা সারি মনে রাখে কোন রিকুইজিশন থেকে কপি (`pb_requisitions.reorder_of_id`, ড্রাফটেও থাকে)। "নতুন করে লিখব" দিলে আগের মতো এক সারি।
+3. **Create Budget**: এমন রিকুইজিশন থেকে বাজেট হলে `BudgetReorder::sourceOf/copyInto` আগের বাজেট থেকে উপরের অংশগুলো কপি করে, `pb_budgets.reorder_of_id` রাখে, ইতিহাসে `REORDER`।
+4. বাজেটের পাতা, Knit/Dying ও Stock-এর পাতা, Budget Finalized-এ "Re-Order of PB-…" ব্যাজ (আগের বাজেটে লিংক); Budget Finalized, কাজের তালিকা আর Budget Overview-এর তালিকায় "Re-Order" চিহ্ন।
+- Order Type তালিকায় `Re-Order` (মাইগ্রেশন `2027_05_04_000100_pb_reorder` সব কোম্পানিতে যোগ করে; `norban_masters.json`-এও)।
+- টেস্ট: `tests/Feature/PreBudget/BudgetReorderTest.php`।

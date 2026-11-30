@@ -104,6 +104,24 @@ final class Sheet
         return ($rank[$b] ?? 0) > ($rank[$a] ?? 0) ? $b : $a;
     }
 
+    /**
+     * The Mandatory columns a new order still lacks (user, 2026-11-29): typed
+     * columns only — a worked-out one fills itself, a hidden one is not asked.
+     *
+     * @return list<string> column labels
+     */
+    public function missing(array $values): array
+    {
+        $out = [];
+        foreach ($this->columns as $c) {
+            if ($c->required && ! $c->hidden && ! $c->formula && $c->type !== 'system' && Formula::blank($values[$c->key] ?? null)) {
+                $out[] = $c->label;
+            }
+        }
+
+        return $out;
+    }
+
     /** Columns this user sees, in sheet order. @return Collection<int, OsColumn> */
     public function visible(): Collection
     {

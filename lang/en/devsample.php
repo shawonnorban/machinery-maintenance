@@ -151,6 +151,8 @@ return [
 
     // The sample sheet and its Column Setup (2026-11-21).
     'v' => [
+        'buyer_scope' => 'This buyer is not one of your buyers (Merchandising Team) — the sample cannot be saved.',
+        'buyer_needed' => 'Choose one of your buyers — a sample without a buyer cannot be saved.',
         'number' => ':column needs a number.',
         'date' => ':column needs a date.',
         'option' => ':column: pick a value from the list.',

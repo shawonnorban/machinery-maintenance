@@ -224,6 +224,25 @@ final class ColumnCatalog
         ['code' => '18', 'key' => 'budget_status', 'label' => 'Budget Status', 'type' => 'system', 'width' => 130, 'rules' => [['op' => 'contains', 'value' => 'Cancelled', 'tone' => 'red'], ['op' => 'contains', 'value' => 'Approved', 'tone' => 'green'], ['op' => 'contains', 'value' => 'Submitted', 'tone' => 'yellow'], ['op' => 'contains', 'value' => 'Returned', 'tone' => 'lightred'], ['op' => 'contains', 'value' => 'Draft', 'tone' => 'blue'], ['op' => 'contains', 'value' => 'Requisition', 'tone' => 'gray']]],
     ];
 
+    /**
+     * Mandatory on a new order (user, 2026-11-29): typed columns only, so a
+     * worked-out or system one in this list stays optional. Column Setup changes them.
+     */
+    public const REQUIRED = [
+        'factory', 'buyer', 'department', 'order_type', 'artwork', 'item', 'smv', 'season_quarter', 'style_number_name', 'job_no',
+        'commercial_contract_number', 'po_number', 'shipment_id_number', 'colors', 'quantity_ticket', 'po_wise_ldd_etd',
+        'shipment_mode', 'shipout_date', 'shipout_condition', 'shipment_status', 'delay_planning_inspection', 'delay_rfi_proposed',
+        'delay_ldd_proposed', 'buyer_feedback_on_delay', 'reprint_date', 'reprint_ldd_etd', 'reprint_shipment_mode',
+        'discount_penalty_percent', 'style_description', 'embellishments', 'zipper', 'button', 'woven_trim', 'import_item',
+        'fabric_type', 'gsm', 'fabric_description', 'dye_type_solid_or_yd', 'fabric_finish_type', 'aop', 'wash_info_at_garmenting',
+        'sustainability', 'nego_order_confm_date', 'yarn_lead_time_days', 'textile_lead_time_days', 'print_embr_time_days',
+        'garment_lead_time_days', 'add_ldd_rfi_time_days', 'actual_order_confirm_date', 'actual_po_issue_date', 'fob', 'price_status',
+        'yarn_booking_date', 'yarn_status', 'fabric_booking_date', 'fabric_status', 'trims_booking_date', 'trims_status',
+        'base_hanger_status', 'proto_status', 'print_embr_soff_status', 'black_ss_fit_status', 'test_sample_status', 'gss_pp_status',
+        'ffp_status', 'ffp_date', 'prod_file_status', 'bulk_hangr_status', 'pcd', 'psd', 'ped', 'garment_production_status',
+        'shipout_quantity_ticket', 'shipout_quantity_pcs', 'reason_of_discount_penalty',
+    ];
+
     /** Where `erp:save-column-setup` keeps the saved Column Setup a new company's sheet starts from. */
     public static function snapshotPath(): string
     {
@@ -257,7 +276,7 @@ final class ColumnCatalog
                 OsColumn::query()->create([
                     'company_id' => $companyId, 'group_id' => $groups[$c['code']], 'key' => $c['key'], 'label' => $c['label'], 'sort_order' => ($i + 1) * 10,
                     'type' => $c['type'], 'source' => $c['source'] ?? null, 'multiple' => $c['multiple'] ?? false, 'prefix' => $c['prefix'] ?? null,
-                    'suffix' => $c['suffix'] ?? null, 'decimals' => $c['decimals'] ?? null, 'width' => $c['width'] ?? 130, 'vertical' => $c['vertical'] ?? false, 'frozen' => $c['frozen'] ?? false,
+                    'suffix' => $c['suffix'] ?? null, 'decimals' => $c['decimals'] ?? null, 'width' => $c['width'] ?? 130, 'vertical' => $c['vertical'] ?? false, 'frozen' => $c['frozen'] ?? false, 'required' => $c['required'] ?? (! isset($c['formula']) && $c['type'] !== 'system' && in_array($c['key'], self::REQUIRED, true)),
                     'formula' => isset($c['formula']) ? Formula::stored($c['formula'], fn (string $label) => $byLabel[$label] ?? null) : null,
                     'color_rules' => $c['rules'] ?? null, 'text_tone' => $c['text'] ?? null, 'bold' => $c['bold'] ?? false, 'kpi' => $c['kpi'] ?? null, 'pair_reduce' => $c['reduce'] ?? null, 'is_system' => true,
                 ]);

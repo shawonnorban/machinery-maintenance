@@ -58,7 +58,7 @@ final class BudgetOverview
         $prices = $vals->map(fn ($v) => $num($v['fob_price'] ?? null))->filter(fn ($p) => $p !== null)->unique()->values();
 
         return [
-            'budget_no' => $b->label(), 'status' => $b->status,
+            'budget_no' => $b->label(), 'status' => $b->status, 'reorder_of' => $b->reorderOf?->label(),
             'factory' => $join($vals->pluck('factory')->map(fn ($code) => $factories[$text($code)] ?? $code)),
             'buyer' => $b->buyer_name ?: $join($vals->pluck('buyer')),
             'brand' => $join($vals->pluck('brand')),

@@ -61,6 +61,8 @@ class DevSampleTest extends TestCase
         foreach (['HM' => ['H&M Hennes & Mauritz', 'H&M'], 'NXT' => ['Next Retail', 'Next']] as $code => [$name, $short]) {
             Buyer::query()->create(['company_id' => $this->delta->id, 'code' => $code, 'name' => $name, 'short_name' => $short, 'pi_address' => 'EU', 'registered_from' => '2026-01-01', 'active' => true]);
         }
+        // The merchandiser's buyer is Next (Merchandising Team): they see and save Next's samples only (user, 2026-11-29).
+        BuyerUserPermission::query()->create(['company_id' => $this->delta->id, 'kind' => 'MERCHANDISING', 'user_id' => $this->merchant->id, 'buyer_id' => Buyer::query()->where('code', 'NXT')->value('id')]);
         foreach (['Polo Shirt', 'T-Shirt'] as $i => $item) {
             DB::table('item_types')->insert(['id' => (string) Str::ulid(), 'company_id' => $this->delta->id, 'item_group' => 'TOP', 'code' => "IT{$i}", 'name' => $item, 'sort_order' => $i, 'active' => true, 'created_at' => now(), 'updated_at' => now()]);
         }
@@ -159,10 +161,12 @@ class DevSampleTest extends TestCase
         $this->assertSame(3, $api->getJson('/api/v1/dev-sample/samples?q=polo')->json('data.page.total'));
     }
 
-    public function test_without_view_all_a_user_sees_and_changes_only_their_own_samples(): void
+    public function test_without_view_all_a_user_sees_and_changes_only_their_teams_buyers_samples(): void
     {
         $mine = $this->api($this->owner)->postJson('/api/v1/dev-sample/samples', ['rows' => [['values' => $this->sample(['styling' => 'OWNER-1'])]]])->json('data.rows.0');
-        $this->api($this->merchant)->postJson('/api/v1/dev-sample/samples', ['rows' => [['values' => $this->sample(['styling' => 'MERCH-1'])]]])->assertCreated()->assertJsonPath('data.rows.0.serial_no', 2);
+        // Not their buyer (H&M) or no buyer: refused with a warning; their own (Next) saves.
+        $this->api($this->merchant)->postJson('/api/v1/dev-sample/samples', ['rows' => [['values' => $this->sample(['styling' => 'MERCH-0'])]]])->assertUnprocessable()->assertJsonValidationErrors('rows.0.values.buyer');
+        $this->api($this->merchant)->postJson('/api/v1/dev-sample/samples', ['rows' => [['values' => $this->sample(['styling' => 'MERCH-1', 'buyer' => 'Next'])]]])->assertCreated()->assertJsonPath('data.rows.0.serial_no', 2);
 
         $this->assertSame(['MERCH-1'], array_column(array_column($this->api($this->merchant)->getJson('/api/v1/dev-sample/samples')->json('data.rows'), 'values'), 'styling'));
         $this->api($this->merchant)->patchJson('/api/v1/dev-sample/samples', ['rows' => [['id' => $mine['id'], 'version' => 1, 'values' => ['remarks' => 'x']]]])->assertUnprocessable();
@@ -288,14 +292,14 @@ class DevSampleTest extends TestCase
     public function test_a_save_is_told_to_the_author_and_buyer_team_and_deadlines_each_morning(): void
     {
         $notes = fn (User $u, string $event) => Notification::withoutGlobalScope(TenantScope::class)->where('user_id', $u->id)->where('event_type', $event)->orderBy('created_at')->orderBy('id')->get();
-        // The factory manager reads every sample and merchandises H&M.
-        BuyerUserPermission::query()->create(['company_id' => $this->delta->id, 'kind' => 'MERCHANDISING', 'user_id' => $this->manager->id, 'buyer_id' => Buyer::query()->where('code', 'HM')->value('id')]);
+        // The factory manager reads every sample and merchandises Next.
+        BuyerUserPermission::query()->create(['company_id' => $this->delta->id, 'kind' => 'MERCHANDISING', 'user_id' => $this->manager->id, 'buyer_id' => Buyer::query()->where('code', 'NXT')->value('id')]);
         $day = fn (int $n) => now('Asia/Dhaka')->addDays($n)->toDateString();
 
         $rows = $this->api($this->merchant)->postJson('/api/v1/dev-sample/samples', ['rows' => [
-            ['values' => $this->sample(['styling' => 'LATE-1', 'submission_deadline' => $day(-1)])],
-            ['values' => $this->sample(['styling' => 'SOON-1', 'submission_deadline' => $day(1)])],
-            ['values' => $this->sample(['styling' => 'LATER-1', 'submission_deadline' => $day(10)])],
+            ['values' => $this->sample(['styling' => 'LATE-1', 'buyer' => 'Next', 'submission_deadline' => $day(-1)])],
+            ['values' => $this->sample(['styling' => 'SOON-1', 'buyer' => 'Next', 'submission_deadline' => $day(1)])],
+            ['values' => $this->sample(['styling' => 'LATER-1', 'buyer' => 'Next', 'submission_deadline' => $day(10)])],
         ]])->assertCreated()->json('data.rows');
         // The buyer's merchandiser with view_all hears of the new samples, once; the author does not hear of their own save.
         $heard = $notes($this->manager, 'DS_SAMPLES_CHANGED');

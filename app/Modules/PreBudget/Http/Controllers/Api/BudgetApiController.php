@@ -59,8 +59,8 @@ class BudgetApiController extends ApiController
     {
         $this->allowEither('prebudget.view', 'prebudget.create');
 
-        return ApiResponse::ok($this->scoped()->withCount('requisitions')->latest('updated_at')->limit(500)->get()->map(fn (PbBudget $b) => [
-            'budget_no' => $b->label(), 'buyer' => $b->buyer_name, 'status' => $b->status, 'styles' => $b->requisitions_count,
+        return ApiResponse::ok($this->scoped()->with('reorderOf')->withCount('requisitions')->latest('updated_at')->limit(500)->get()->map(fn (PbBudget $b) => [
+            'budget_no' => $b->label(), 'buyer' => $b->buyer_name, 'status' => $b->status, 'styles' => $b->requisitions_count, 'reorder_of' => $b->reorderOf?->label(),
             'updated_at' => $b->updated_at?->toIso8601String(),
         ])->all());
     }
@@ -125,6 +125,11 @@ class BudgetApiController extends ApiController
             ]);
             $this->attach($b, $reqs->pluck('id')->all());
             $this->log($b, 'CREATE', ['styles' => [null, $reqs->pluck('values.style')->filter()->implode(', ')]], $by);
+            // Re-Order (user, 2026-11-30): requisitions copied from an approved budget start this one from it.
+            if ($src = \App\Modules\PreBudget\Support\BudgetReorder::sourceOf($reqs)) {
+                \App\Modules\PreBudget\Support\BudgetReorder::copyInto($b, $src, $by);
+                $this->log($b, 'REORDER', ['reorder_of' => [null, $src->label()]], $by);
+            }
 
             return $b;
         });
@@ -150,7 +155,7 @@ class BudgetApiController extends ApiController
         $this->allowEither('prebudget.view', 'prebudget.create');
         $factories = DB::table('factories')->where('company_id', $this->caller()->companyId)->pluck('name', 'code');
 
-        return ApiResponse::ok($this->scoped()->with('requisitions')->latest('updated_at')->limit(500)->get()
+        return ApiResponse::ok($this->scoped()->with(['requisitions', 'reorderOf'])->latest('updated_at')->limit(500)->get()
             ->map(fn (PbBudget $b) => BudgetOverview::summary($b, $factories))->values()->all());
     }
 
@@ -401,12 +406,13 @@ class BudgetApiController extends ApiController
         $user = $this->caller()->user;
         $approval = new BudgetApproval;
 
-        return ApiResponse::ok($this->scoped()->whereNotNull('submitted_at')->withCount('requisitions')->latest('submitted_at')->limit(300)->get()->map(function (PbBudget $b) use ($sheet, $user, $approval) {
+        return ApiResponse::ok($this->scoped()->whereNotNull('submitted_at')->with('reorderOf')->withCount('requisitions')->latest('submitted_at')->limit(300)->get()->map(function (PbBudget $b) use ($sheet, $user, $approval) {
             $view = $sheet->view($b);
             $a = $approval->info($b, $user);
 
             return [
                 'budget_no' => $b->label(), 'buyer' => $b->buyer_name, 'contract_no' => $b->contract_no, 'status' => $b->status, 'styles' => $b->requisitions_count,
+                'reorder_of' => $b->reorderOf?->label(),
                 'net_fob' => $view['fob']['net'], 'total_cost' => round($view['costs']['total'] + $view['costs']['cm'], 2), 'accessories' => $view['costs']['accessories'],
                 'step' => $a['step'], 'steps' => $a['steps'], 'current' => $a['current'], 'submitted_at' => $a['submitted_at'], 'submitted_by' => $a['submitted_by'],
                 'approved_at' => $a['approved_at'], 'approved_by' => $a['approved_by'], 'can_act' => $a['can_act'],
@@ -567,7 +573,7 @@ class BudgetApiController extends ApiController
     {
         $kind = $request->validate(['kind' => ['required', Rule::in(['costing', 'stock', 'declaration'])]])['kind'];
         $kind === 'costing' ? $this->allowEither('prebudget.view', 'prebudget.update') : $this->allowEither('prebudget.stock', 'prebudget.view');
-        $query = $this->scoped($kind !== 'costing')->whereNotIn('status', PbBudget::INACTIVE)->withCount('requisitions')->latest('updated_at')->limit(300);
+        $query = $this->scoped($kind !== 'costing')->whereNotIn('status', PbBudget::INACTIVE)->with('reorderOf')->withCount('requisitions')->latest('updated_at')->limit(300);
         if ($kind === 'declaration') {
             $query->whereHas('stockLots');
         }
@@ -579,6 +585,7 @@ class BudgetApiController extends ApiController
 
             return [
                 'budget_no' => $b->label(), 'buyer' => $b->buyer_name, 'contract_no' => $b->contract_no, 'status' => $b->status, 'styles' => $b->requisitions_count,
+                'reorder_of' => $b->reorderOf?->label(),
                 'done' => $view ? $view['check'][$kind] : null, 'done_at' => $view ? $view['check']["{$kind}_at"] : null, 'editable' => $b->editable(),
                 'cost' => $view ? ($kind === 'costing' ? round($view['costs']['knitting'] + $view['costs']['dyeing'] + $view['costs']['yarn_dyeing'] + $view['costs']['aop'] + $view['costs']['embellishment'] + $view['costs']['badge'] + $view['costs']['cm'], 2)
                     : round($view['sections']['YARN']['totals']['stock_value'] + $view['sections']['WOVEN']['totals']['stock_value'], 2)) : null,
@@ -772,7 +779,7 @@ class BudgetApiController extends ApiController
     /** @return array<string, mixed> what each work screen shows on top */
     private function head(PbBudget $b): array
     {
-        return ['budget_no' => $b->label(), 'status' => $b->status, 'buyer' => $b->buyer_name, 'contract_no' => $b->contract_no, 'version' => $b->version];
+        return ['budget_no' => $b->label(), 'status' => $b->status, 'buyer' => $b->buyer_name, 'contract_no' => $b->contract_no, 'version' => $b->version, 'reorder_of' => $b->reorderOf?->label()];
     }
 
     /* ── Helpers ────────────────────────────────────────────────────── */
@@ -784,6 +791,7 @@ class BudgetApiController extends ApiController
 
         return [
             'budget_no' => $b->label(), 'status' => $b->status, 'version' => $b->version, 'buyer' => $b->buyer_name, 'contract_no' => $b->contract_no,
+            'reorder_of' => $b->reorderOf?->label(),
             'editable' => $b->editable() && $this->caller()->can('prebudget.update'), 'can_delete' => $b->status === PbBudget::DRAFT && $this->caller()->can('prebudget.delete'),
             'approval' => (new BudgetApproval)->info($b, $this->caller()->user),
             // The budget print's "Prepared By": whoever made the budget.

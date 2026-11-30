@@ -27,7 +27,7 @@ class PbRequisition extends BaseModel
 
     protected $table = 'pb_requisitions';
 
-    protected $fillable = ['company_id', 'serial_no', 'entry_type', 'status', 'buyer_id', 'os_order_id', 'values', 'version', 'completed_at', 'created_by', 'updated_by'];
+    protected $fillable = ['company_id', 'serial_no', 'entry_type', 'status', 'buyer_id', 'os_order_id', 'reorder_of_id', 'values', 'version', 'completed_at', 'created_by', 'updated_by'];
 
     protected function casts(): array
     {

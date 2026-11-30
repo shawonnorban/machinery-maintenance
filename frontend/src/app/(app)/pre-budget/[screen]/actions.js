@@ -42,6 +42,7 @@ const CALLS = {
   copy: (ids) => ["/pre-budget/requisitions/copy", json("POST", { ids })],
   // Add Requisition's order picker: the cells a picked Order Summary order fills (its artwork copied; nothing else saved).
   pickOrder: (id) => ["/pre-budget/orders/pick", json("POST", { order_id: id })],
+  reorderRows: (id) => ["/pre-budget/orders/reorder", json("POST", { order_id: id })],
   remove: (ids) => ["/pre-budget/requisitions", json("DELETE", { ids })],
   distinct: (qs, column) => [`/pre-budget/requisitions/distinct?${qs ? `${qs}&` : ""}column=${encodeURIComponent(column)}`, { method: "GET" }],
   checkFormula: (body) => ["/pre-budget/columns/check", json("POST", body)],
@@ -63,7 +64,7 @@ const CALLS = {
   deleteUnitRule: (uom) => [`/pre-budget/bom-columns/unit-rules/${encodeURIComponent(uom)}`, json("DELETE")],
 };
 
-const READS = new Set(["pickOrder", "distinct", "checkFormula", "history", "budgetCandidates", "bom_checkFormula", "bom_history"]);
+const READS = new Set(["pickOrder", "reorderRows", "distinct", "checkFormula", "history", "budgetCandidates", "bom_checkFormula", "bom_history"]);
 
 async function pbAction(name, ...args) {
   const call = CALLS[name];

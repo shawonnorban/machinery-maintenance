@@ -7,6 +7,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { printDocument } from "@/lib/print-document";
 import { useT } from "@/lib/i18n";
 import { usePbPerms } from "./perms";
+import { ReorderBadge } from "./reorder-badge";
 
 /*
  * Pre-Budget → Budget Overview (user, 2026-11-22): every budget's orders at a
@@ -92,7 +93,10 @@ function OverviewList({ rows }) {
                   <td className={td}>{r.factory}</td>
                   <td className={`${td} font-semibold`}>{r.buyer}</td>
                   <td className={td}>{r.brand}</td>
-                  <td className={`${td} max-w-64 font-semibold text-brand`}>{r.job_no ?? <span className="font-normal text-foreground-subtle">—</span>}</td>
+                  <td className={`${td} max-w-64 font-semibold text-brand`}>
+                    {r.job_no ?? <span className="font-normal text-foreground-subtle">—</span>}
+                    {r.reorder_of ? <div className="mt-0.5"><ReorderBadge of={r.reorder_of} /></div> : null}
+                  </td>
                   <td className={`${td} text-right tabular-nums`}>{n(r.order_qty)}</td>
                   <td className={`${td} text-right tabular-nums`}>{money(r.fob_price)}</td>
                   <td className={`${td} text-right tabular-nums`}>{money(r.fob_value)}</td>

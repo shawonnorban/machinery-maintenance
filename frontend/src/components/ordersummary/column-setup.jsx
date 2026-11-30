@@ -207,7 +207,7 @@ function ColumnEditor({ data, column, start, act, t, appliesTo, onClose, onSaved
   const [f, setF] = useState(() => ({
     label: column?.label ?? "", group_id: column?.group_id ?? start.group_id, after: start.after ?? "", type: column?.type ?? "text",
     source: column?.source ?? "", prefix: column?.prefix ?? "", suffix: column?.suffix ?? "", decimals: column?.decimals ?? "", width: column?.width ?? 130,
-    vertical: column?.vertical ?? false, text_tone: column?.text_tone ?? "", bold: column?.bold ?? false, applies_to: column?.applies_to ?? "", kpi: column?.kpi ?? "", pair_reduce: column?.pair_reduce ?? "SUM", formula: column?.formula_text ?? "", color_rules: column?.color_rules ?? [], role_access: { ...(column?.role_access ?? {}) },
+    vertical: column?.vertical ?? false, required: column?.required ?? false, text_tone: column?.text_tone ?? "", bold: column?.bold ?? false, applies_to: column?.applies_to ?? "", kpi: column?.kpi ?? "", pair_reduce: column?.pair_reduce ?? "SUM", formula: column?.formula_text ?? "", color_rules: column?.color_rules ?? [], role_access: { ...(column?.role_access ?? {}) },
   }));
   const [check, setCheck] = useState(null);
   const [errors, setErrors] = useState({});
@@ -249,7 +249,7 @@ function ColumnEditor({ data, column, start, act, t, appliesTo, onClose, onSaved
       setErrors({});
       const body = {
         ...f, source: f.source || null, prefix: f.prefix || null, suffix: f.suffix || null, decimals: f.decimals === "" ? null : Number(f.decimals),
-        width: Number(f.width) || 130, text_tone: f.text_tone || null, ...(data.bold ? { bold: !!f.bold } : {}), ...(appliesTo ? { applies_to: f.applies_to || null } : {}), kpi: f.kpi || null, formula: canFormula ? f.formula || null : null, after: f.after || null,
+        width: Number(f.width) || 130, required: !!f.required && !(canFormula && f.formula.trim()) && f.type !== "system", text_tone: f.text_tone || null, ...(data.bold ? { bold: !!f.bold } : {}), ...(appliesTo ? { applies_to: f.applies_to || null } : {}), kpi: f.kpi || null, formula: canFormula ? f.formula || null : null, after: f.after || null,
         role_access: Object.fromEntries(Object.entries(f.role_access).filter(([, g]) => g && g !== "edit")),
       };
       if (column && !start.moved && f.group_id === column.group_id && !f.after) delete body.after;
@@ -344,6 +344,12 @@ function ColumnEditor({ data, column, start, act, t, appliesTo, onClose, onSaved
               <label className={cn("flex items-center gap-2 pt-6", f.bold && "font-bold")}><input type="checkbox" checked={f.bold} onChange={(e) => set("bold", e.target.checked)} /> {t("cs.f.bold")}</label>
             ) : null}
             <label className="flex items-center gap-2 pt-6"><input type="checkbox" checked={f.vertical} onChange={(e) => { set("vertical", e.target.checked); if (e.target.checked && Number(f.width) > 60) set("width", 34); }} /> {t("cs.f.vertical")}</label>
+            {/* Mandatory (user, 2026-11-29): a new row is not saved without it; a worked-out (formula) or system column fills itself. */}
+            {f.type !== "system" && !(canFormula && f.formula.trim()) ? (
+              <label className={cn("flex items-center gap-2 pt-6", f.required && "font-semibold text-danger")} title={t("cs.f.required_hint")}>
+                <input type="checkbox" checked={f.required} onChange={(e) => set("required", e.target.checked)} /> {t("cs.f.required")}
+              </label>
+            ) : null}
           </div>
 
           {canFormula ? (

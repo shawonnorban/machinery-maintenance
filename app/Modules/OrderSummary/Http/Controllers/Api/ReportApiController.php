@@ -175,7 +175,8 @@ class ReportApiController extends ApiController
         $me = $this->caller()->auditUserId();
         $scope = $me === null ? null : OrderScope::buyerIds($me, $this->caller()->can('ordersummary.view_all'));
         if ($scope !== null) {
-            $query->where(fn ($q) => $q->whereIn('buyer_id', $scope)->orWhere('created_by', $me));
+            // Only one's own buyers' rows (user, 2026-11-29: no more "rows I entered" for another buyer — saving one is refused).
+            $query->whereIn('buyer_id', $scope);
         }
 
         return $query;

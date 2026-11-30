@@ -25,6 +25,7 @@ Route::middleware(['api.auth', 'throttle:api'])->prefix('pre-budget')->name('pre
     Route::get('/meta', [RequisitionApiController::class, 'meta'])->name('meta');
     Route::get('/orders', [RequisitionApiController::class, 'orders'])->name('orders');
     Route::post('/orders/pick', [RequisitionApiController::class, 'pickOrder'])->name('orders.pick');
+    Route::post('/orders/reorder', [RequisitionApiController::class, 'reorderRows'])->name('orders.reorder');
     Route::get('/job-numbers', [RequisitionApiController::class, 'jobNumbers'])->name('job-numbers');
     Route::get('/requisitions', [RequisitionApiController::class, 'index'])->name('requisitions.index');
     Route::get('/requisitions/distinct', [RequisitionApiController::class, 'distinct'])->name('requisitions.distinct');

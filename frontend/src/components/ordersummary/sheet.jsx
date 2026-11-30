@@ -4,7 +4,7 @@ import { createContext, memo, useCallback, useContext, useEffect, useId, useLayo
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ArrowLeft, CheckCircle2, Copy, CopyPlus, FileSpreadsheet, Filter, Link2, Loader2, PencilLine, Plus, Printer, Save, Trash2, Upload, X } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Copy, CopyPlus, FileSpreadsheet, Filter, Link2, Loader2, PencilLine, Plus, Printer, Repeat, Save, Trash2, Upload, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -85,6 +85,8 @@ const OS_CONFIG = {
   companions: null,
   // View All's Copy Row (Export Statement has none: an invoice number is never entered twice).
   copy: true,
+  // View All's Re-Order (Order Summary only, user 2026-11-30): the ticked orders again as repeat orders — new JOB No, the PO's cells empty.
+  reorder: false,
   // More buttons on View All's toolbar, beside Export Excel (Export Statement's Import Excel).
   toolbarExtra: null,
   // The company's Job No (26NCL00001 — year, the row's factory, serial; user 2026-11-22): { column, factory, url };
@@ -517,7 +519,7 @@ function Sheet({ mode, meta, data, queryString, act, config }) {
       if (!changed.length) return;
       if (mode === "new") {
         if (saveMode?.draft) return saveDraft({ manual: true });
-        const res = await act("store", changed.map((r) => ({ values: sendable(r.values, formulas), ...(r.order ? { order_id: r.order.id } : {}) })), saveMode?.status, drafting ? draftNo : undefined, drafting ? draftKey.current : undefined);
+        const res = await act("store", changed.map((r) => ({ values: sendable(r.values, formulas), ...(r.order ? { order_id: r.order.id, ...(r.order.reorder_of ? { reorder_of: r.order.reorder_of } : {}) } : {}) })), saveMode?.status, drafting ? draftNo : undefined, drafting ? draftKey.current : undefined);
         if (res?.status === "success") {
           // Saved: the draft is gone, nothing more to keep as one.
           if (drafting) lastDrafted.current = JSON.stringify(draftPayload(draftState.current.rows));
@@ -594,6 +596,14 @@ function Sheet({ mode, meta, data, queryString, act, config }) {
       const res = await act("copy", ticked);
       if (res?.status === "success") {
         toast.add({ title: t("sheet.copied", { n: res.data.rows.length }), type: "success" });
+        router.refresh();
+      } else showError(res);
+    });
+  const reorderRows = () =>
+    start(async () => {
+      const res = await act("reorder", ticked);
+      if (res?.status === "success") {
+        toast.add({ title: t("sheet.reordered", { n: res.data.rows.length }), type: "success", timeout: 10000 });
         router.refresh();
       } else showError(res);
     });
@@ -709,6 +719,11 @@ function Sheet({ mode, meta, data, queryString, act, config }) {
                   <Copy /> {t("sheet.copy_row")}
                 </Button>
               ) : null}
+              {meta.can.create && cfg.reorder ? (
+                <Button type="button" size="sm" variant="outline" disabled={ticked.length === 0 || pending} onClick={reorderRows} title={t("sheet.reorder_hint")}>
+                  <Repeat /> {t("sheet.reorder")}
+                </Button>
+              ) : null}
               {meta.can.delete ? (
                 <Button type="button" size="sm" variant="outline" disabled={ticked.length === 0} onClick={() => setDeleting(true)}>
                   <Trash2 /> {t("sheet.delete")}
@@ -782,8 +797,10 @@ function Sheet({ mode, meta, data, queryString, act, config }) {
               <tr>
                 {shown.map((c) => (
                   <th key={c.key} style={frozenStyle(freeze.left[c.key], 20)} className={cn("relative h-16 border-r border-b border-[#bfbfbf] align-middle font-bold text-[#111827] uppercase", headTone(c), freeze.last === c.key && "border-r-[#6b7280]", c.vertical ? "px-0 py-1" : "px-1.5 py-1", canFilter(c) && (c.vertical ? "pb-4" : "pb-2"), c.key === "last_update" && "bg-[#c04f15] text-white")}>
-                    <span className={cn("block w-full leading-tight text-center", c.vertical ? "text-[8px] tracking-tight [overflow-wrap:normal]" : "px-2")} title={c.label}>
+                    <span className={cn("block w-full leading-tight text-center", c.vertical ? "text-[8px] tracking-tight [overflow-wrap:normal]" : "px-2")} title={c.required && !c.formula ? `${c.label} *` : c.label}>
                       {c.label}
+                      {/* A Mandatory column (Column Setup; user, 2026-11-29): a new row is not saved without it. */}
+                      {c.required && !c.formula && c.type !== "system" ? <span className="ml-0.5 font-bold text-danger">*</span> : null}
                     </span>
                     {/* The filter sits in the cell's bottom-right corner, as in Excel. */}
                     {canFilter(c) ? (

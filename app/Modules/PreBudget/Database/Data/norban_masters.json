@@ -2778,6 +2778,11 @@
     "active": true
    },
    {
+    "name": "Re-Order",
+    "description": "A confirmed repeat order of a style budgeted before (new JOB No, its own budget).",
+    "active": true
+   },
+   {
     "name": "HOLD",
     "description": "Order on hold.",
     "active": true

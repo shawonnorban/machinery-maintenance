@@ -237,6 +237,7 @@ class DevSampleApiController extends ApiController
             foreach ($request->input('rows') as $i => $row) {
                 [$values, $diff] = $sheet->put([], (array) $row['values'], "rows.{$i}.values");
                 $this->checkRequired($sheet, $values, "rows.{$i}.values", $i + 1);
+                $this->checkBuyer($sheet, $values, "rows.{$i}.values.buyer");
                 $s = DevSample::query()->create(['serial_no' => ++$next, 'buyer_id' => $sheet->buyerId($values), 'values' => $values, 'version' => 1, 'created_by' => $by, 'updated_by' => $by]);
                 $sheet->log($s, 'CREATE', $diff, $batch, $by);
                 $out[] = $s;
@@ -280,6 +281,9 @@ class DevSampleApiController extends ApiController
                     continue;
                 }
                 $this->checkRequired($sheet, $values, "rows.{$i}.values", $i + 1, $s->serial_no);
+                if (array_key_exists('buyer', $diff)) {
+                    $this->checkBuyer($sheet, $values, "rows.{$i}.values.buyer");
+                }
                 $s->forceFill(['values' => $values, 'buyer_id' => $sheet->buyerId($values), 'version' => $s->version + 1, 'updated_by' => $by])->save();
                 $sheet->log($s, 'EDIT', $diff, $batch, $by);
                 $saved[] = $s;
@@ -555,11 +559,31 @@ class DevSampleApiController extends ApiController
         return ApiResponse::ok(['counts' => $counts, 'rows' => $rows]);
     }
 
+    /** @return list<string>|null the buyers this user reaches (Merchandising Team), null with View All */
+    private function buyerScope(): ?array
+    {
+        $user = $this->caller()->auditUserId();
+
+        return $user === null ? null : \App\Modules\OrderSummary\Support\OrderScope::buyerIds($user, $this->caller()->can('devsample.view_all'));
+    }
+
+    /** Without View All a sample needs one of one's own buyers, else it is refused with a warning. */
+    private function checkBuyer(DsSheet $sheet, array $values, string $field): void
+    {
+        $scope = $this->buyerScope();
+        $buyer = $sheet->buyerId($values);
+        if ($scope !== null && ($buyer === null || ! in_array($buyer, $scope, true))) {
+            throw ValidationException::withMessages([$field => __($buyer === null ? 'devsample.v.buyer_needed' : 'devsample.v.buyer_scope')]);
+        }
+    }
+
     private function visible(): Builder
     {
         $query = DevSample::query();
-        if (! $this->caller()->can('devsample.view_all')) {
-            $query->where('created_by', $this->caller()->auditUserId());
+        // The Merchandising Team's buyers (user, 2026-11-29: "Dev Sample Status ও team এর মধ্যে হবে"), as Order Summary.
+        $scope = $this->buyerScope();
+        if ($scope !== null) {
+            $query->whereIn('buyer_id', $scope);
         }
 
         return $query;

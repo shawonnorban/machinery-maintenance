@@ -134,6 +134,43 @@ class RequisitionApiController extends ApiController
         return ApiResponse::ok([
             'order' => OrderLink::option($order), 'values' => $values, 'locked' => array_keys($filled), 'artwork_url' => $artwork ? "/api/files/{$artwork->id}/download" : null,
             'warning' => $this->orderProblem($order, $filled, $sheet),
+            // Re-Order (user, 2026-11-30): this buyer's style already has an approved budget — its rows may be copied.
+            'reorder' => $this->reorderInfo($order, (string) ($filled['style'] ?? '')),
+        ]);
+    }
+
+    /** @return array{budget_no: string, rows: int, approved_at: ?string}|null */
+    private function reorderInfo(OsOrder $order, string $style): ?array
+    {
+        $src = \App\Modules\PreBudget\Support\BudgetReorder::source($order->buyer_id, $style);
+
+        return $src ? ['budget_no' => $src['budget']->label(), 'rows' => $src['rows']->count(), 'approved_at' => $src['budget']->approved_at?->toIso8601String()] : null;
+    }
+
+    /**
+     * Re-Order: the picked order's requisition rows copied from the approved
+     * budget of its style (each part a row; the order's cells on top), with
+     * the order's artwork (else the old row's) as each row's own copy.
+     */
+    public function reorderRows(Request $request): JsonResponse
+    {
+        $this->allow('prebudget.create');
+        $request->validate(['order_id' => ['required', 'string', 'size:26']]);
+        $order = $this->pickable((string) $request->input('order_id'), 'order_id');
+        $sheet = $this->sheet();
+        $style = (string) (OrderLink::fill($order, $sheet)['style'] ?? '');
+        $src = \App\Modules\PreBudget\Support\BudgetReorder::source($order->buyer_id, $style);
+        if ($src === null) {
+            throw ValidationException::withMessages(['order_id' => __('prebudget.reorder.v.none', ['style' => $style ?: '—'])]);
+        }
+        $company = $this->caller()->companyId;
+        $by = $this->caller()->auditUserId();
+        $artwork = OrderLink::copyArtwork($order, $company, $by) ?? \App\Modules\PreBudget\Support\BudgetReorder::copyArtwork($src['rows']->first(), $company, $by);
+        $rows = \App\Modules\PreBudget\Support\BudgetReorder::rows($src, $order, $sheet, $artwork?->id);
+
+        return ApiResponse::ok([
+            'order' => OrderLink::option($order), 'budget_no' => $src['budget']->label(), 'rows' => $rows,
+            'artwork_url' => $artwork ? "/api/files/{$artwork->id}/download" : null,
         ]);
     }
 
@@ -240,7 +277,7 @@ class RequisitionApiController extends ApiController
         $sheet = $this->sheet();
         $request->validate([
             'rows' => ['required', 'array', 'min:1', 'max:200'], 'rows.*.values' => ['present', 'array'],
-            'rows.*.order_id' => ['nullable', 'string', 'size:26'],
+            'rows.*.order_id' => ['nullable', 'string', 'size:26'], 'rows.*.reorder_of' => ['nullable', 'string', 'size:26'],
             'status' => ['nullable', Rule::in([PbRequisition::COMPLETE])], 'draft_no' => ['nullable', 'integer'], 'client_key' => ['nullable', 'string', 'max:64'],
         ]);
         $complete = true;
@@ -269,19 +306,22 @@ class RequisitionApiController extends ApiController
                     }
                 }
                 [$values, $diff] = $sheet->put([], $input, "rows.{$i}.values");
-                $prepared[] = [$i, $orderId, $values, $diff];
+                // Re-Order: the approved budget's row it was copied from (one of this company's requisitions, else nothing).
+                $from = $row['reorder_of'] ?? null;
+                $from = $from && PbRequisition::query()->whereKey(strtolower((string) $from))->exists() ? strtolower((string) $from) : null;
+                $prepared[] = [$i, $orderId, $values, $diff, $from];
             }
             // A style's quantity and price are on one of its rows: the others may leave them empty.
             $priced = collect($prepared)->filter(fn ($p) => ! \App\Shared\Formula\Formula::blank($p[2]['quantity_ticket'] ?? null))
                 ->map(fn ($p) => self::styleKey($p[2]))->flip();
-            foreach ($prepared as [$i, $orderId, $values, $diff]) {
+            foreach ($prepared as [$i, $orderId, $values, $diff, $from]) {
                 $type = $this->typeOf($values, "rows.{$i}.values.entry_type");
                 $buyer = $this->checkBuyer($sheet, $values, $scope, "rows.{$i}.values.buyer");
                 if ($complete) {
                     $this->checkComplete($sheet, $values, "rows.{$i}.values", $i + 1, priced: isset($priced[self::styleKey($values)]));
                 }
                 $r = PbRequisition::query()->create([
-                    'entry_type' => $type, 'status' => PbRequisition::DRAFT, 'buyer_id' => $buyer, 'os_order_id' => $orderId ?: null, 'values' => $values, 'version' => 1,
+                    'entry_type' => $type, 'status' => PbRequisition::DRAFT, 'buyer_id' => $buyer, 'os_order_id' => $orderId ?: null, 'reorder_of_id' => $from, 'values' => $values, 'version' => 1,
                     'created_by' => $by, 'updated_by' => $by,
                 ]);
                 $sheet->log($r, 'CREATE', $diff, $batch, $by);
@@ -436,7 +476,8 @@ class RequisitionApiController extends ApiController
         $scope = $this->buyerScope();
         if ($scope !== null) {
             $me = $this->caller()->auditUserId();
-            $query->where(fn ($q) => $q->whereIn('buyer_id', $scope)->orWhere('created_by', $me));
+            // Only one's own buyers' rows (user, 2026-11-29: no more "rows I entered" for another buyer — saving one is refused).
+            $query->whereIn('buyer_id', $scope);
         }
 
         return $query;
@@ -455,8 +496,9 @@ class RequisitionApiController extends ApiController
     private function checkBuyer(RequisitionSheet $sheet, array $values, ?array $scope, string $field): ?string
     {
         $buyer = $sheet->buyerId($values);
-        if ($scope !== null && $buyer !== null && ! in_array($buyer, $scope, true)) {
-            throw ValidationException::withMessages([$field => __('prebudget.v.buyer_scope')]);
+        // Without View All a row needs one of one's own buyers (the Merchandising Team's), else it is refused with a warning.
+        if ($scope !== null && ($buyer === null || ! in_array($buyer, $scope, true))) {
+            throw ValidationException::withMessages([$field => __($buyer === null ? 'prebudget.v.buyer_needed' : 'prebudget.v.buyer_scope')]);
         }
 
         return $buyer;

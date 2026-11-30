@@ -10,6 +10,7 @@ import { useT } from "@/lib/i18n";
 import { ApprovalPanel, StatusPill } from "./approval-panel";
 import { BudgetPage } from "./create-budget";
 import { CostingForm, Declaration } from "./budget-work";
+import { ReorderBadge } from "./reorder-badge";
 import { BomWorksheet } from "./bom-worksheet";
 import { PrintLinks } from "./print/print-links";
 
@@ -67,7 +68,10 @@ function FinalizedList({ rows }) {
               {shown.map((r, i) => (
                 <tr key={r.budget_no} className={cn("border-t border-border", r.can_act && "bg-brand/5")}>
                   <td className="px-3 py-2 tabular-nums">{i + 1}</td>
-                  <td className="px-3 py-2 font-mono font-semibold whitespace-nowrap">{r.budget_no}</td>
+                  <td className="px-3 py-2 font-mono font-semibold whitespace-nowrap">
+                    {r.budget_no}
+                    {r.reorder_of ? <div className="mt-0.5 font-sans"><ReorderBadge of={r.reorder_of} /></div> : null}
+                  </td>
                   <td className="px-3 py-2">{r.buyer}</td>
                   <td className="px-3 py-2">{r.contract_no || "—"}</td>
                   <td className="px-3 py-2 text-right tabular-nums">{r.styles}</td>
@@ -115,6 +119,11 @@ function FinalizedSnapshot({ budget, costing, declaration, boms, act }) {
           <div className="text-[11px] text-foreground-muted">{t("final.f.status")}</div>
           <StatusPill status={budget.status} />
         </div>
+        {budget.reorder_of ? (
+          <div className="self-center">
+            <ReorderBadge of={budget.reorder_of} full />
+          </div>
+        ) : null}
         <div className="ml-auto flex flex-wrap gap-2">
           <PrintLinks budgetNo={budget.budget_no} kinds={["budget", "portrait", "cost", "accessories"]} />
           <Link href={`/pre-budget/budget-overview?budget=${encodeURIComponent(budget.budget_no)}`} className={buttonVariants({ size: "sm", variant: "outline" })}>{t("overview.button")}</Link>

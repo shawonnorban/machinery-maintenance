@@ -52,7 +52,7 @@ class PbBudget extends BaseModel implements Approvable
 
     protected $table = 'pb_budgets';
 
-    protected $fillable = ['company_id', 'budget_no', 'budget_seq', 'revision_no', 'parent_id', 'status', 'approval_status', 'approval_request_id', 'buyer_id', 'buyer_name', 'contract_no', 'discount_percent', 'dollar_rate', 'knit_note', 'dye_note', 'costing_done_at', 'costing_done_by', 'costing_basis', 'stock_done_at', 'stock_done_by', 'stock_basis', 'suppliers', 'version', 'submitted_at', 'submitted_by', 'approved_at', 'approved_by', 'revised_at', 'cancelled_at', 'cancelled_by', 'cancel_reason', 'created_by', 'updated_by'];
+    protected $fillable = ['company_id', 'budget_no', 'budget_seq', 'revision_no', 'parent_id', 'reorder_of_id', 'status', 'approval_status', 'approval_request_id', 'buyer_id', 'buyer_name', 'contract_no', 'discount_percent', 'dollar_rate', 'knit_note', 'dye_note', 'costing_done_at', 'costing_done_by', 'costing_basis', 'stock_done_at', 'stock_done_by', 'stock_basis', 'suppliers', 'version', 'submitted_at', 'submitted_by', 'approved_at', 'approved_by', 'revised_at', 'cancelled_at', 'cancelled_by', 'cancel_reason', 'created_by', 'updated_by'];
 
     protected function casts(): array
     {
@@ -72,6 +72,12 @@ class PbBudget extends BaseModel implements Approvable
     public function editable(): bool
     {
         return in_array($this->status, [self::DRAFT, self::RETURNED], true);
+    }
+
+    /** The approved budget this one re-orders (the same styles ordered again), if any. */
+    public function reorderOf(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(self::class, 'reorder_of_id')->withTrashed();
     }
 
     public function requisitions(): BelongsToMany

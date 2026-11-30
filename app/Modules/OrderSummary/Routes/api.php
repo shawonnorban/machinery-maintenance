@@ -27,6 +27,7 @@ Route::middleware(['api.auth', 'throttle:api'])->prefix('order-summary')->name('
     Route::patch('/orders', [OrderApiController::class, 'update'])->name('orders.update');
     Route::post('/orders/bulk-update', [OrderApiController::class, 'bulkUpdate'])->name('orders.bulk-update');
     Route::post('/orders/copy', [OrderApiController::class, 'copy'])->name('orders.copy');
+    Route::post('/orders/reorder', [OrderApiController::class, 'reorder'])->name('orders.reorder');
     Route::delete('/orders', [OrderApiController::class, 'destroy'])->name('orders.destroy');
     Route::post('/orders/artwork', [OrderApiController::class, 'artwork'])->name('orders.artwork');
 
