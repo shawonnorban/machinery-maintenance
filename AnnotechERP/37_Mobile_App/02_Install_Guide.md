@@ -53,13 +53,13 @@
 **৩. QC তৈরি** — **QC Assignment**-এ HR এমপ্লয়িকে সেকশন ও লাইনে দিন; দরকারে **PIN রিসেট**।
 
 **৪. নতুন সংস্করণ চালু করা**
-1. নতুন `app-release.apk` সার্ভারে রাখুন (যেমন `https://norbanit.com/app/annotech-erp.apk`)।
+1. নতুন `app-release.apk` সার্ভারে প্রজেক্টের `storage/app/public/downloads/annotech-erp.apk`-এ রাখুন — ঠিকানা হবে `https://norbanit.com/storage/downloads/annotech-erp.apk`। `/app/...` পথ নয়: norbanit.com-এর nginx-এ `/app/`, `/apps/` Reverb (websocket)-এর (২০২৬-১২-০১)।
 2. সার্ভারের `.env`-এ:
    ```
    MOBILE_MIN_VERSION=0.7.0          # এর নিচের অ্যাপ "আপডেট করুন" দেখাবে
    MOBILE_LATEST_VERSION=0.7.0
-   MOBILE_DOWNLOAD_URL=https://norbanit.com/app/annotech-erp.apk
+   MOBILE_DOWNLOAD_URL=https://norbanit.com/storage/downloads/annotech-erp.apk
    ```
-3. `php artisan config:clear` (config cache থাকলে `config:cache`)। ফোনগুলো ১০ মিনিটের মধ্যে বা পরের চালুতে জানবে।
+3. `docker compose up -d --force-recreate backend` — `.env` container-এ `env_file` হয়ে ঢোকে, শুধু restart বা `config:clear`-এ নতুন মান আসে না। ফোনগুলো ১০ মিনিটের মধ্যে বা পরের চালুতে জানবে।
 
 **৫. বিল্ড (ডেভেলপারের কম্পিউটারে)** — `bash mobile/scripts/build.sh release` (APK) বা `bash mobile/scripts/build.sh aab` (APK + Play Store-এর AAB)। সই-এর চাবি `C:\Users\<user>\.annotech-erp\` (`annotech-erp.jks`, `signing.properties`) — **এর ব্যাকআপ রাখুন**; হারালে একই অ্যাপের আপডেট আর দেওয়া যাবে না।
