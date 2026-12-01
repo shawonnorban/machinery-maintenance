@@ -66,7 +66,7 @@ function OsDashboard({ data }) {
         <Card title={t("dash.pending")} icon={<AlertTriangle className="size-4" />}>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {Object.entries(data.pending).map(([k, n]) => (
-              <Link key={k} href={`/order-summary/ldd?type=${k}`} className="rounded-md border border-border px-3 py-2 hover:border-brand">
+              <Link key={k} href={`/order-summary/pending?type=${k}`} className="rounded-md border border-border px-3 py-2 hover:border-brand">
                 <div className="text-xl font-bold tabular-nums">{n}</div>
                 <div className="text-[11px] text-foreground-muted">{t(`report.type.${k}`)}</div>
               </Link>

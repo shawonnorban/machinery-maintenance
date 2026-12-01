@@ -793,8 +793,8 @@ final class MenuRegistry
             ['ORDER_SUMMARY.DASHBOARD', 'ORDER_SUMMARY', null, 'ordersummary.screens.dashboard', '/order-summary/dashboard', 'LayoutDashboard', ['ordersummary.view'], [], true],
             ['ORDER_SUMMARY.LIST', 'ORDER_SUMMARY', 'ORDER_SUMMARY.ORDERS', 'ordersummary.screens.list', '/order-summary/list', 'Sheet', ['ordersummary.view'], ['ordersummary'], true],
             ['ORDER_SUMMARY.NEW', 'ORDER_SUMMARY', 'ORDER_SUMMARY.ORDERS', 'ordersummary.screens.new', '/order-summary/new', 'Plus', ['ordersummary.create'], ['ordersummary'], true],
-            ['ORDER_SUMMARY.LDD', 'ORDER_SUMMARY', 'ORDER_SUMMARY.REPORTS', 'ordersummary.screens.ldd', '/order-summary/ldd', 'CalendarClock', ['ordersummary.report'], [], true],
-            ['ORDER_SUMMARY.RFI', 'ORDER_SUMMARY', 'ORDER_SUMMARY.REPORTS', 'ordersummary.screens.rfi', '/order-summary/rfi', 'FileWarning', ['ordersummary.report'], [], true],
+            // LDD and RFI Pending Summary in one page (user, 2026-12-01); /order-summary/ldd and /rfi open it.
+            ['ORDER_SUMMARY.PENDING', 'ORDER_SUMMARY', 'ORDER_SUMMARY.REPORTS', 'ordersummary.screens.pending', '/order-summary/pending', 'CalendarClock', ['ordersummary.report'], [], true],
             ['ORDER_SUMMARY.BUYER_MONTH', 'ORDER_SUMMARY', 'ORDER_SUMMARY.REPORTS', 'ordersummary.screens.buyer-month', '/order-summary/buyer-month', 'Table', ['ordersummary.report'], [], true],
             ['ORDER_SUMMARY.AUDIT', 'ORDER_SUMMARY', 'ORDER_SUMMARY.REPORTS', 'ordersummary.screens.audit', '/order-summary/audit', 'History', ['ordersummary.view'], [], true],
             ['ORDER_SUMMARY.COLUMNS', 'ORDER_SUMMARY', 'ORDER_SUMMARY.SETUP', 'ordersummary.screens.columns', '/order-summary/columns', 'Columns3', ['ordersummary.view'], ['ordersummary.columns'], true],

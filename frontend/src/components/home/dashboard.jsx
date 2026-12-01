@@ -135,7 +135,7 @@ function HomeDashboard({ os, pb, name, now }) {
               </div>
             </Panel>
             <Panel title={o("dash.pending")} icon={<AlertTriangle />}>
-              <CountList rows={Object.entries(os.pending).map(([k, n]) => ({ key: k, n, label: o(`report.type.${k}`), href: `/order-summary/ldd?type=${k}` }))} />
+              <CountList rows={Object.entries(os.pending).map(([k, n]) => ({ key: k, n, label: o(`report.type.${k}`), href: `/order-summary/pending?type=${k}` }))} />
             </Panel>
           </div>
         </>

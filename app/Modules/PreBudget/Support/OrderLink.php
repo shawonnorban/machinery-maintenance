@@ -139,13 +139,32 @@ final class OrderLink
         return array_filter($out, fn ($v) => ! Formula::blank($v));
     }
 
-    /** What a picked order only suggests (typed over freely): Entry Type from its Fabric Category when that says Knit or Woven. @return array<string, string> */
+    /**
+     * Requisition column ← Order Summary column the order only suggests (user, 2026-12-01): its fabric, on
+     * every row of it and open to change — a style's parts (Body, Rib, Collar…) may each have their own.
+     */
+    public const SUGGEST = ['fabric_type' => 'fabric_type', 'fabric_composition' => 'composition', 'gsm' => 'gsm'];
+
+    /**
+     * What a picked order only suggests (typed over freely): Entry Type from its Fabric Category when that says
+     * Knit or Woven, and its Fabric Type, Fabric Composition and GSM (Fabrication follows from them).
+     *
+     * @return array<string, string>
+     */
     public static function prefill(OsOrder $o): array
     {
-        $category = mb_strtolower((string) ($o->values['fabric_category'] ?? ''));
+        $v = $o->values ?? [];
+        $category = mb_strtolower((string) ($v['fabric_category'] ?? ''));
         $type = str_contains($category, 'woven') ? 'Woven' : (str_contains($category, 'knit') ? 'Knit' : null);
+        $out = $type === null ? [] : ['entry_type' => $type];
+        foreach (self::SUGGEST as $to => $from) {
+            $value = trim(Formula::text($v[$from] ?? ''));
+            if ($value !== '') {
+                $out[$to] = $value;
+            }
+        }
 
-        return $type === null ? [] : ['entry_type' => $type];
+        return $out;
     }
 
     /** The columns an order may fill on this sheet (on a row, those it has a value in are locked). @return list<string> */

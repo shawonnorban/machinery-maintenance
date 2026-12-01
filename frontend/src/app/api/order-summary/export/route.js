@@ -4,14 +4,19 @@ import { BASE_URL } from "@/lib/api-server";
 /**
  * Order Summary → Excel (View All's Export Excel): the list's own filters,
  * sort and ticked rows passed on to `OrderApiController::export()`, and the
- * .xlsx it writes streamed back as a download.
+ * .xlsx it writes streamed back as a download. `kind=pending`: Pending
+ * Summary's Excel (`ReportApiController::pendingSummaryExport()`).
  */
 export async function GET(request) {
   const token = await getSessionToken();
   if (!token) return Response.json({ message: "Unauthenticated." }, { status: 401 });
 
-  const query = new URL(request.url).search;
-  const response = await fetch(`${BASE_URL}/order-summary/orders/export${query}`, {
+  const url = new URL(request.url);
+  // `kind=pending`: Pending Summary's Excel (the open report with the page's filters); else View All's book.
+  const pending = url.searchParams.get("kind") === "pending";
+  url.searchParams.delete("kind");
+  const query = url.search;
+  const response = await fetch(`${BASE_URL}/order-summary/${pending ? "reports/pending-summary/export" : "orders/export"}${query}`, {
     headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/json" },
     cache: "no-store",
   });

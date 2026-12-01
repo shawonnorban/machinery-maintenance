@@ -43,6 +43,8 @@ final class ExcelImport
         'marketingmerchandisernorban' => 'marketing_merchandiser', 'productionmerchandisernorban' => 'production_merchandiser',
         'discountpenalty#2' => 'final_discount_penalty_percent', 'daysleftinhand#2' => 'reprint_days_left',
         'shipoutquantitypcs' => 'shipout_quantity_pcs',
+        // Renamed as the requisition names them (user, 2026-12-01): a book with the old headers still matches.
+        'composition' => 'composition', 'fabricdetails' => 'fabric_details',
     ];
 
     /** Excel columns with no place in the sheet (row counters). */

@@ -1501,7 +1501,7 @@
             "label": "GSM",
             "sort_order": 490,
             "type": "dropdown",
-            "source": "lookup:OS_GSM",
+            "source": "pb:GSM",
             "multiple": false,
             "prefix": null,
             "suffix": null,
@@ -1523,7 +1523,7 @@
         {
             "group": "07",
             "key": "composition",
-            "label": "Composition",
+            "label": "Fabric Composition",
             "sort_order": 500,
             "type": "dropdown",
             "source": "pb:FABRIC_COMPOSITION",
@@ -1548,7 +1548,7 @@
         {
             "group": "07",
             "key": "fabric_details",
-            "label": "Fabric Details",
+            "label": "Fabrication",
             "sort_order": 510,
             "type": "longtext",
             "source": null,

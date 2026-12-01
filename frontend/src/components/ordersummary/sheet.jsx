@@ -4,7 +4,7 @@ import { createContext, memo, useCallback, useContext, useEffect, useId, useLayo
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ArrowLeft, CheckCircle2, Copy, CopyPlus, FileSpreadsheet, Filter, Link2, Loader2, PencilLine, Plus, Printer, Repeat, Save, Trash2, Upload, X } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Copy, CopyPlus, FileSpreadsheet, Filter, Link2, Loader2, Maximize2, Minimize2, PencilLine, Plus, Printer, Repeat, Save, Trash2, Upload, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -122,6 +122,33 @@ const widthOf = (c) => Math.max(30, Math.min(c.width ?? 120, 600));
 /** Frozen columns may take at most this share of the sheet's width, so the rest can still scroll. */
 const FREEZE_MAX = 0.8;
 
+/**
+ * Text size of the sheet (user, 2026-12-01): the whole table scaled — text, rows, pictures — kept in this browser.
+ * Mid is the sheet as it always was, and the default; Small is smaller, Large bigger.
+ */
+const SIZES = { s: 0.85, m: 1, l: 1.2 };
+const SIZE_KEY = "erp.sheet.textsize";
+function useSheetSize() {
+  const [size, setSize] = useState("m");
+  useEffect(() => {
+    try {
+      const v = window.localStorage.getItem(SIZE_KEY);
+      if (v && SIZES[v]) setSize(v);
+    } catch {
+      /* storage unavailable: the default for this visit */
+    }
+  }, []);
+  const choose = (v) => {
+    setSize(v);
+    try {
+      window.localStorage.setItem(SIZE_KEY, v);
+    } catch {
+      /* kept for this visit only */
+    }
+  };
+  return [size, choose];
+}
+
 function Sheet({ mode, meta, data, queryString, act, config }) {
   const cfg = useMemo(() => ({ ...OS_CONFIG, ...config }), [config]);
   const jobCache = useJobNoCache(cfg.jobNo);
@@ -138,6 +165,36 @@ function Sheet({ mode, meta, data, queryString, act, config }) {
   const defaults = useMemo(() => (mode === "new" || !cfg.defaultColumns ? allKeys : cfg.defaultColumns.filter((k) => allKeys.includes(k))), [mode, allKeys, cfg.defaultColumns]);
   const [visible, setVisible] = useColumnView(`${cfg.viewKey}.${mode}.columns`, allKeys, defaults);
   const shown = useMemo(() => columns.filter((c) => visible.includes(c.key)), [columns, visible]);
+  // Bigger sheet (user, 2026-12-01): Full Screen (only the toolbar and the sheet, Esc leaves), the sheet down to the
+  // bottom of the screen instead of 65 %, and the viewer's own text size.
+  const [full, setFull] = useState(false);
+  const [size, setSize] = useSheetSize();
+  const [room, setRoom] = useState(null);
+  // Full Screen keeps the side panel (user, 2026-12-01): the sheet takes the screen right of it.
+  const [panel, setPanel] = useState(0);
+  useEffect(() => {
+    const measure = () => {
+      const el = grid.current;
+      if (!el) return;
+      const top = full ? el.getBoundingClientRect().top : el.getBoundingClientRect().top + window.scrollY;
+      // Under the sheet: the page/records row (View All), and outside Full Screen the app's footer.
+      const below = (mode === "list" ? 48 : 8) + (full ? 12 : 66);
+      // The side panel shown now (the phone's drawer is another, hidden <aside>): the sheet starts at its right edge.
+      const side = [...document.querySelectorAll("aside")].find((el) => el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().left <= 1);
+      setPanel(side ? Math.round(side.getBoundingClientRect().right) : 0);
+      setRoom(Math.max(320, Math.round(window.innerHeight - top - below)));
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    const onKey = (e) => e.key === "Escape" && full && setFull(false);
+    window.addEventListener("keydown", onKey);
+    if (full) document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = "";
+    };
+  }, [full, mode]);
   // Every column exactly as wide as Column Setup says (a fixed layout needs the table's own width).
   const tableWidth = useMemo(() => 32 + shown.reduce((sum, c) => sum + widthOf(c), 0), [shown]);
   // Freeze Panes (set in Column Setup): every shown column up to the frozen one keeps its place
@@ -653,7 +710,7 @@ function Sheet({ mode, meta, data, queryString, act, config }) {
   return (
     <SheetConfig.Provider value={cfg}>
       <JobNoCache.Provider value={jobCache}>
-    <div className="flex flex-col gap-3 text-[12px]">
+    <div className={cn("flex flex-col gap-3 text-[12px]", full && "fixed top-0 right-0 bottom-0 z-[60] overflow-hidden bg-background p-2")} style={full ? { left: panel } : undefined}>
       <section className="rounded-lg border border-border bg-surface">
         <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
           {mode === "new" ? (
@@ -756,11 +813,22 @@ function Sheet({ mode, meta, data, queryString, act, config }) {
               onChange={setVisible}
               labels={{ button: t("sheet.columns"), all: t("sheet.all"), none: t("sheet.none"), apply: t("sheet.apply"), reset: t("sheet.reset"), hint: t("sheet.columns_hint") }}
             />
+            <div className="flex rounded-md border border-border p-0.5" role="group" aria-label={t("sheet.text_size")} title={t("sheet.text_size")}>
+              {Object.keys(SIZES).map((k) => (
+                <button key={k} type="button" onClick={() => setSize(k)} aria-pressed={size === k} title={t(`sheet.size_${k}`)}
+                  className={cn("rounded px-2 py-0.5 font-semibold", k === "s" ? "text-[10px]" : k === "m" ? "text-[12px]" : "text-[14px]", size === k ? "bg-brand text-brand-foreground" : "text-foreground-muted hover:bg-surface-muted")}>
+                  A
+                </button>
+              ))}
+            </div>
+            <Button type="button" size="sm" variant="outline" onClick={() => setFull((f) => !f)} title={full ? t("sheet.exit_full") : t("sheet.full_screen")}>
+              {full ? <Minimize2 /> : <Maximize2 />} {full ? t("sheet.exit_full") : t("sheet.full_screen")}
+            </Button>
           </div>
         </div>
 
-        <div ref={grid} tabIndex={0} onKeyDown={onKeyDown} onPaste={onPaste} style={cfg.fillHeight?.[mode] ? { height: cfg.maxHeight ?? "65vh" } : { maxHeight: cfg.maxHeight ?? "65vh" }} className="overflow-auto overscroll-contain outline-none" aria-label={t("screens.list")}>
-          <table className="table-fixed border-separate border-spacing-0 text-[11px] leading-tight" style={{ width: tableWidth }}>
+        <div ref={grid} tabIndex={0} onKeyDown={onKeyDown} onPaste={onPaste} style={(() => { const h = cfg.maxHeight ?? (room ? `${room}px` : "65vh"); return cfg.fillHeight?.[mode] ? { height: h } : { maxHeight: h }; })()} className="overflow-auto overscroll-contain outline-none" aria-label={t("screens.list")}>
+          <table className="table-fixed border-separate border-spacing-0 text-[11px] leading-tight" style={{ width: tableWidth, zoom: SIZES[size] }}>
             <colgroup>
               <col style={{ width: 32 }} />
               {shown.map((c) => (

@@ -26,6 +26,8 @@ final class MerchLists
         'fabric_type' => 'FABRIC_TYPE',
         'composition' => 'FABRIC_COMPOSITION',
         'sustainability' => 'SUSTAINABILITY',
+        // One GSM list for both sheets (user, 2026-12-01): Order Summary's GSM picks from Pre-Budget's.
+        'gsm' => 'GSM',
     ];
 
     /** Old Order Summary spellings → the list's value (the user's mapping of 2026-11-24), keyed by squash(). */
@@ -41,6 +43,28 @@ final class MerchLists
         ],
     ];
 
+    /**
+     * A value as the list writes it: a GSM given as a number or a range — 160, 160g, 160 gsm, 330-340 — is
+     * "160 GSM" / "330-340 GSM" (user, 2026-12-01); anything else as it is.
+     */
+    public static function canonical(string $list, string $value): string
+    {
+        $v = trim($value);
+        // Several parts' GSM in one cell (160↵200, 160 g / 200 g): each as the list writes it, joined by " / ".
+        if ($list === 'GSM' && preg_match('/[\n,\/&]/u', $v)) {
+            $parts = array_values(array_filter(array_map('trim', preg_split('/\s*[\n,\/&]+\s*/u', $v)), fn ($p) => $p !== ''));
+            $each = array_map(fn ($p) => self::canonical('GSM', $p), $parts);
+            if (count($parts) > 1 && count(array_filter($each, fn ($p) => str_ends_with($p, ' GSM'))) === count($each)) {
+                return implode(' / ', $each);
+            }
+        }
+        if ($list === 'GSM' && preg_match('/^(\d+(?:\.\d+)?)(?:\s*[-–]\s*(\d+(?:\.\d+)?))?\s*(?:g|gm|gms|gsm|g\/m2)?\.?$/iu', $v, $m)) {
+            return $m[1].(isset($m[2]) && $m[2] !== '' ? '-'.$m[2] : '').' GSM';
+        }
+
+        return $v;
+    }
+
     /** Lower case, no spaces: how two spellings of one value are told apart. */
     public static function squash(string $v): string
     {
@@ -55,7 +79,7 @@ final class MerchLists
      */
     public static function find(string $list, string $value, iterable $names): ?string
     {
-        $key = self::squash($value);
+        $key = self::squash(self::canonical($list, $value));
         if ($key === '') {
             return null;
         }
@@ -83,7 +107,7 @@ final class MerchLists
         if ($hit !== null) {
             return $hit;
         }
-        $name = mb_substr(self::ALIASES[$list][self::squash($value)] ?? trim($value), 0, 255);
+        $name = mb_substr(self::ALIASES[$list][self::squash($value)] ?? self::canonical($list, $value), 0, 255);
         DB::table('pb_list_values')->insert([
             'id' => (string) Str::ulid(), 'company_id' => $companyId, 'list' => $list, 'name' => $name,
             'sort_order' => 500 + count($names), 'active' => true, 'created_by' => $userId, 'created_at' => now(), 'updated_at' => now(),

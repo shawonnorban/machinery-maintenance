@@ -50,6 +50,11 @@ class RequisitionOrderLinkTest extends TestCase
         $this->assertArrayNotHasKey('order_booking_date', $v);
         $this->assertContains('brand', $pick['locked']);
         $this->assertNotContains('entry_type', $pick['locked']);
+        // Its fabric (user, 2026-12-01): Fabric Type, Fabric Composition and GSM come along, on every row and open to change.
+        $fabric = $this->order(['fabric_type' => 'Single Jersey', 'composition' => '100% Cotton', 'gsm' => '160 GSM', 'po_wise_rfi_sd' => '2026-12-02']);
+        $fp = $this->as()->postJson('/api/v1/pre-budget/orders/pick', ['order_id' => $fabric->id])->assertOk()->json('data');
+        $this->assertSame(['Single Jersey', '100% Cotton', '160 GSM'], [$fp['values']['fabric_type'], $fp['values']['fabric_composition'], $fp['values']['gsm']]);
+        $this->assertSame([], array_values(array_intersect(['fabric_type', 'fabric_composition', 'gsm'], $fp['locked'])));
         $meta = $this->as()->getJson('/api/v1/pre-budget/meta')->json('data');
         $this->assertContains('quantity_ticket', $meta['order_keys']);
         $this->assertNotContains('order_booking_date', $meta['order_keys']);

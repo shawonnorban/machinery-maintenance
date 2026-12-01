@@ -54,6 +54,8 @@ Route::middleware(['api.auth', 'throttle:api'])->prefix('order-summary')->name('
 
     Route::get('/dashboard', [ReportApiController::class, 'dashboard'])->name('dashboard');
     Route::get('/reports/pending/{basis}', [ReportApiController::class, 'pending'])->whereIn('basis', ['ldd', 'rfi'])->name('reports.pending');
+    Route::get('/reports/pending-summary', [ReportApiController::class, 'pendingSummary'])->name('reports.pending-summary');
+    Route::get('/reports/pending-summary/export', [ReportApiController::class, 'pendingSummaryExport'])->name('reports.pending-summary.export');
     Route::get('/reports/buyer-month/{basis}', [ReportApiController::class, 'buyerMonth'])->whereIn('basis', ['ldd', 'rfi'])->name('reports.buyer-month');
     Route::get('/audit-log', [ReportApiController::class, 'audit'])->name('audit');
 });

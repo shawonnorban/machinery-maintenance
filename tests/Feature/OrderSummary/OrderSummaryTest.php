@@ -86,7 +86,7 @@ class OrderSummaryTest extends TestCase
         DB::table('colours')->insert(['id' => (string) Str::ulid(), 'company_id' => $c, 'colour_type' => 'SOLID', 'name' => 'Navy', 'active' => true, 'created_at' => now(), 'updated_at' => now()]);
         DB::table('fabric_types')->insert(['id' => (string) Str::ulid(), 'company_id' => $c, 'code' => 'SJ', 'name' => 'Single Jersey', 'short_name' => 'S/J', 'construction' => 'KNIT', 'sort_order' => 1, 'active' => true, 'created_at' => now(), 'updated_at' => now()]);
         // Order Type, Item, Wash, Fabric Type… come from the requisition sheet's lists (one list for both sheets).
-        foreach (['ORDER_TYPE' => ['Confirmed PO', 'DROPPED'], 'ITEM' => ['T-Shirt', 'Polo'], 'WASH_TYPE' => ['No', 'Garments Wash'], 'FABRIC_TYPE' => ['Single Jersey', 'Woven']] as $list => $names) {
+        foreach (['ORDER_TYPE' => ['Confirmed PO', 'DROPPED'], 'ITEM' => ['T-Shirt', 'Polo'], 'WASH_TYPE' => ['No', 'Garments Wash'], 'FABRIC_TYPE' => ['Single Jersey', 'Woven'], 'GSM' => ['160 GSM'], 'FABRIC_COMPOSITION' => ['100% Cotton']] as $list => $names) {
             foreach ($names as $i => $name) {
                 DB::table('pb_list_values')->insert(['id' => (string) Str::ulid(), 'company_id' => $c, 'list' => $list, 'name' => $name, 'sort_order' => $i, 'active' => true, 'created_at' => now(), 'updated_at' => now()]);
             }
@@ -575,10 +575,52 @@ class OrderSummaryTest extends TestCase
         $this->assertSame('booking', $rep['rows'][0]['pending']);
         $this->assertSame('critical', $rep['rows'][0]['urgency']);
 
+        // Pending Summary (user, 2026-12-01): LDD or RFI wise in one page, all five reports in one answer.
+        $ps = $this->api($this->owner)->getJson('/api/v1/order-summary/reports/pending-summary?basis=ldd')->assertOk()->json('data');
+        $this->assertSame(['fabric_booking_pending', 'trims_booking_pending', 'base_hanger_pending', 'black_seal_pending', 'ffp_gss_pending'], array_keys($ps['reports']));
+        $fabric = $ps['reports']['fabric_booking_pending'];
+        $this->assertCount(1, $fabric['rows']);
+        $this->assertSame(['booking', 'critical', 5, 'Mens'], [$fabric['rows'][0]['pending'], $fabric['rows'][0]['urgency'], $fabric['rows'][0]['days'], $fabric['rows'][0]['department']]);
+        $this->assertSame(['fabric_booking_date', 'fabric_status'], array_keys($fabric['rows'][0]['details']));
+        $this->assertSame(1, $fabric['counts']['critical']);
+        $this->assertSame([['buyer' => 'H&M', 'orders' => 1, 'styles' => 1, 'qty' => 5680, 'value' => 9599.2]], $fabric['buyers']);
+        $this->assertCount(2, $ps['reports']['trims_booking_pending']['rows']); // the shipped one is never pending
+        $this->assertTrue($ps['details']['base_hanger_pending'][0]['date']);
+        $this->assertContains('SS-26', $ps['options']['season']);
+        // Many values per filter; a season no order has leaves every report empty; urgency narrows the rows, not the cards.
+        $this->assertCount(0, $this->api($this->owner)->getJson('/api/v1/order-summary/reports/pending-summary?season[]=NO-SUCH&season[]=NONE')->json('data.reports.trims_booking_pending.rows'));
+        $high = $this->api($this->owner)->getJson('/api/v1/order-summary/reports/pending-summary?urgency[]=high')->json('data.reports.trims_booking_pending');
+        $this->assertSame([0, 2], [count($high['rows']), $high['counts']['critical']]);
+        // Its Excel: the open report, the same filters.
+        $xlsx = $this->api($this->owner)->get('/api/v1/order-summary/reports/pending-summary/export?type=trims_booking_pending&basis=rfi')->assertOk();
+        $ws = \PhpOffice\PhpSpreadsheet\IOFactory::load($xlsx->baseResponse->getFile()->getPathname())->getActiveSheet();
+        $this->assertStringContainsString('Trims Booking Pending', (string) $ws->getCell('A1')->getValue());
+        $this->assertSame('Urgency', $ws->getCell('A4')->getValue());
+        $this->assertSame('H&M', $ws->getCell('A5')->getValue());
+
         $bm = $this->api($this->owner)->getJson('/api/v1/order-summary/reports/buyer-month/ldd?year='.substr($ldd, 0, 4))->assertOk()->json('data');
         $this->assertEquals(17040, $bm['total']['qty']);
         $this->assertSame('H&M', $bm['buyers'][0]['buyer']);
-        $this->assertEquals(17040, $bm['buyers'][0]['months'][(int) substr($ldd, 5, 2)]['qty']);
+        $this->assertEquals(17040, $bm['buyers'][0]['months'][substr($ldd, 0, 7)]['qty']);
+        $this->assertSame('dept', $bm['view']);
+        $this->assertCount(12, $bm['columns']);
+        $this->assertSame(['dept', 'item', 'order_type', 'base_hanger', 'fit', 'ffp', 'fabric', 'trims'], $bm['views']);
+        $this->assertArrayHasKey('yarn', $bm['total']);
+
+        // The book's other pivots (user, 2026-12-01): a buyer's rows by another column — Fabric Status here, a blank one too.
+        $fab = $this->api($this->owner)->getJson('/api/v1/order-summary/reports/buyer-month/ldd?view=fabric&year[]='.substr($ldd, 0, 4))->assertOk()->json('data');
+        $this->assertSame('fabric', $fab['view']);
+        $this->assertEqualsCanonicalizing(['', 'Fabric Delivery Done'], array_column($fab['buyers'][0]['groups']['fabric'], 'name'));
+        // All eight in one answer, so a tab opens without asking again.
+        $this->assertSame(['Mens'], array_column($fab['buyers'][0]['groups']['dept'], 'name'));
+        $this->assertSame(['Confirmed PO'], array_column($fab['buyers'][0]['groups']['order_type'], 'name'));
+        // Many values per filter: Shipment Status, Order Type, Season; and two years at once give 24 month columns.
+        $open = $this->api($this->owner)->getJson('/api/v1/order-summary/reports/buyer-month/ldd?shipment_status[]=Ship+Out&order_type[]=Confirmed+PO&season[]=SS-26&year[]='.substr($ldd, 0, 4).'&year[]=2020')->assertOk()->json('data');
+        $this->assertEquals(5680, $open['total']['qty']);
+        $this->assertCount(24, $open['columns']);
+        $this->assertContains('Ship Out', $open['options']['shipment_status']);
+        $none = $this->api($this->owner)->getJson('/api/v1/order-summary/reports/buyer-month/ldd?season[]=NO-SUCH&year[]='.substr($ldd, 0, 4))->assertOk()->json('data');
+        $this->assertEquals(0, $none['total']['qty']);
 
         $this->api($this->owner)->getJson('/api/v1/order-summary/dashboard')->assertOk()->assertJsonPath('data.totals.orders', 3)->assertJsonPath('data.totals.shipped', 1);
         $this->api($this->owner)->getJson('/api/v1/order-summary/audit-log')->assertOk()->assertJsonPath('data.page.total', 3);
@@ -591,6 +633,15 @@ class OrderSummaryTest extends TestCase
             $this->assertSame("pb:{$list}", collect($meta['columns'])->firstWhere('key', $key)['source'], $key);
         }
         $this->assertSame(['Confirmed PO', 'DROPPED'], array_column($meta['sources']['pb:ORDER_TYPE'], 'value'));
+        // The fabric columns as the requisition names them, Fabrication in its order (user, 2026-12-01).
+        $col = fn (string $k) => collect($meta['columns'])->firstWhere('key', $k);
+        $this->assertSame(['Fabric Composition', 'Fabrication', 'pb:GSM'], [$col('composition')['label'], $col('fabric_details')['label'], $col('gsm')['source']]);
+        // One GSM list: a number is the list's "160 GSM"; Fabrication = Fabric Type + Fabric Composition + GSM.
+        $fab = $this->api($this->owner)->postJson('/api/v1/order-summary/orders', ['rows' => [['values' => $this->order(['gsm' => '160g', 'composition' => '100% cotton'])]]])
+            ->assertCreated()->json('data.rows.0.values');
+        $this->assertSame(['160 GSM', '100% Cotton', 'Single Jersey 100% Cotton 160 GSM'], [$fab['gsm'], $fab['composition'], $fab['fabric_details']]);
+        $this->assertSame('330-340 GSM', \App\Modules\PreBudget\Support\MerchLists::ensure($this->delta->id, 'GSM', '330-340'));
+        $this->assertSame('330-340 GSM', \App\Modules\PreBudget\Support\MerchLists::ensure($this->delta->id, 'GSM', '330 - 340 gsm'));
 
         // The list's spelling wins: case and spaces, then the approved old spellings (No Wash → No, Garment Wash → Garments Wash).
         $row = $this->api($this->owner)->postJson('/api/v1/order-summary/orders', ['rows' => [['values' => $this->order(['item' => 'POLO', 'wash_info_at_garmenting' => 'No Wash', 'fabric_type' => 'WOVEN'])]]])
