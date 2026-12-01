@@ -55,6 +55,7 @@ class RequisitionOrderLinkTest extends TestCase
         $fp = $this->as()->postJson('/api/v1/pre-budget/orders/pick', ['order_id' => $fabric->id])->assertOk()->json('data');
         $this->assertSame(['Single Jersey', '100% Cotton', '160 GSM'], [$fp['values']['fabric_type'], $fp['values']['fabric_composition'], $fp['values']['gsm']]);
         $this->assertSame([], array_values(array_intersect(['fabric_type', 'fabric_composition', 'gsm'], $fp['locked'])));
+        $fabric->delete(); // only here to show the fabric: the open-order list below is the first two's
         $meta = $this->as()->getJson('/api/v1/pre-budget/meta')->json('data');
         $this->assertContains('quantity_ticket', $meta['order_keys']);
         $this->assertNotContains('order_booking_date', $meta['order_keys']);

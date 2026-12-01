@@ -113,8 +113,8 @@ class OrderSummaryTest extends TestCase
         $this->assertEquals(9599.2, $row['values']['fob_value']);
         $this->assertSame(CarbonImmutable::parse($ldd)->subDays(10)->toDateString(), $row['values']['po_wise_rfi_sd']);
         $this->assertEquals(10, $row['values']['days_left_in_hand']);
-        // Fabric Details is made as the requisition's Fabrication: type, composition, GSM.
-        $this->assertSame('Single Jersey 160', $row['values']['fabric_details']);
+        // Fabrication (once Fabric Details) is made as the requisition's: type, composition, GSM — the GSM in the shared list's spelling.
+        $this->assertSame('Single Jersey 160 GSM', $row['values']['fabric_details']);
         // The day-dependent figure is worked out when read, never stored.
         $stored = OsOrder::query()->first()->values;
         $this->assertArrayNotHasKey('days_left_in_hand', $stored);
