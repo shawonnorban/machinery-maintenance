@@ -12,8 +12,6 @@ use App\Modules\PreBudget\Models\PbBudgetLine;
 use App\Modules\PreBudget\Models\PbRequisition;
 use App\Shared\Formula\Formula;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 
 /**
  * Re-Order (user, 2026-11-30): a style ordered again after its budget was
@@ -102,18 +100,7 @@ final class BudgetReorder
     /** The old row's artwork as a file of its own (the new order has none). */
     public static function copyArtwork(PbRequisition $r, string $companyId, ?string $userId): ?FileAttachment
     {
-        $id = $r->values['artwork'] ?? null;
-        $src = is_string($id) ? FileAttachment::query()->find(strtolower($id)) : null;
-        if (! $src || ! Storage::disk($src->disk)->exists($src->path)) {
-            return null;
-        }
-        $ext = pathinfo($src->path, PATHINFO_EXTENSION);
-        $path = "attachments/{$companyId}/".Str::lower((string) Str::ulid()).($ext !== '' ? ".{$ext}" : '');
-        Storage::disk($src->disk)->copy($src->path, $path);
-        $copy = $src->replicate();
-        $copy->forceFill(['attachable_type' => 'pb_artwork', 'attachable_id' => $companyId, 'path' => $path, 'uploaded_by' => $userId])->save();
-
-        return $copy;
+        return OrderLink::copyFile($r->values['artwork'] ?? null, $companyId, $userId);
     }
 
     /**

@@ -97,7 +97,7 @@ function PlatformShell({ navGroups, userName, userEmail, unreadNotifications = 0
           <span className="truncate">
             Annotech ERP · <span className="font-medium text-brand">Platform Console</span> · A Product by Data State Ltd
           </span>
-          <span className="shrink-0">App Version : 2.0</span>
+          <span className="shrink-0">Version : 2.0</span>
         </footer>
       </div>
     </div>

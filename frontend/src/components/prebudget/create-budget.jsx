@@ -12,6 +12,7 @@ import { useToastManager } from "@/components/ui/toast";
 import { useT } from "@/lib/i18n";
 import { ApprovalPanel, StatusPill } from "./approval-panel";
 import { PrintLinks } from "./print/print-links";
+import { FilterPick } from "@/components/erp/filter-pick";
 import { ReorderBadge } from "./reorder-badge";
 
 /*
@@ -177,42 +178,11 @@ function BudgetPicker({ budgets, candidates, query, act }) {
   );
 }
 
-/** A filter of many values: a button with what is picked, a searchable checklist. */
+/** A filter of many values (the shared FilterPick), in Pre-Budget's words. */
 function MultiPick({ label, options, value, onChange }) {
   const t = useT("prebudget");
-  const [open, setOpen] = useState(false);
-  const [q, setQ] = useState("");
-  const box = useRef(null);
-  useEffect(() => {
-    if (!open) return undefined;
-    const close = (e) => box.current && !box.current.contains(e.target) && setOpen(false);
-    document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
-  }, [open]);
-  const shown = options.filter((o) => o.toLowerCase().includes(q.toLowerCase())).slice(0, 300);
-  return (
-    <div ref={box} className="relative flex flex-col gap-1">
-      <span className="text-[12px] font-medium">{label}</span>
-      <button type="button" onClick={() => setOpen((o) => !o)} className="flex h-8 items-center justify-between rounded border border-border-strong bg-surface px-2 text-left text-[12px]">
-        <span className={cn("truncate", !value.length && "text-foreground-muted")}>{value.length ? value.join(", ") : t("budget.select_multiple")}</span>
-        <ChevronDown className="size-3.5 shrink-0" />
-      </button>
-      {open ? (
-        <div className="absolute top-full z-30 mt-1 w-full min-w-56 rounded border border-border bg-surface p-2 shadow-lg">
-          <input autoFocus className="mb-2 h-7 w-full rounded border border-border px-2 text-[12px]" placeholder={t("budget.search")} value={q} onChange={(e) => setQ(e.target.value)} />
-          <div className="max-h-56 overflow-auto">
-            {shown.length === 0 ? <p className="p-2 text-foreground-muted">{t("budget.no_match")}</p> : null}
-            {shown.map((o) => (
-              <label key={o} className="flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 hover:bg-surface-muted">
-                <input type="checkbox" checked={value.includes(o)} onChange={(e) => onChange(e.target.checked ? [...value, o] : value.filter((v) => v !== o))} />
-                <span className="truncate">{o}</span>
-              </label>
-            ))}
-          </div>
-        </div>
-      ) : null}
-    </div>
-  );
+  return <FilterPick label={<span className="text-[12px] font-medium">{label}</span>} options={options} value={value} onChange={onChange} max={99}
+    className="text-[12px] font-normal" words={{ any: t("budget.select_multiple"), search: t("budget.search"), none: t("budget.no_match") }} />;
 }
 
 /* ── The budget ───────────────────────────────────────────────────── */

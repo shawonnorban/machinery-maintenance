@@ -1,12 +1,13 @@
 "use client";
 
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { ChevronDown, FileSpreadsheet, Printer, RotateCcw, Search } from "lucide-react";
+import { FileSpreadsheet, Printer, RotateCcw, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { printDocument } from "@/lib/print-document";
 import { useT } from "@/lib/i18n";
+import { FilterPick } from "@/components/erp/filter-pick";
 import { shortDate } from "./common";
 
 /*
@@ -284,47 +285,9 @@ const VIEW_MEASURES = {
 };
 const MEASURE_TONE = { qty: "", styles: "text-foreground-muted", value: "text-success", yarn: "text-danger" };
 
-/** A filter of many values: the picked ones on a button, a searchable checklist below it. */
-function MultiPick({ label, options, value, onChange, t, labelOf = (o) => o }) {
-  const [open, setOpen] = useState(false);
-  const [q, setQ] = useState("");
-  const box = useRef(null);
-  useEffect(() => {
-    if (!open) return undefined;
-    const close = (e) => box.current && !box.current.contains(e.target) && setOpen(false);
-    document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
-  }, [open]);
-  const shown = options.filter((o) => String(labelOf(o)).toLowerCase().includes(q.toLowerCase())).slice(0, 300);
-  const text = value.length === 0 ? t("report.pick_any") : value.length <= 2 ? value.map(labelOf).join(", ") : t("report.picked", { n: value.length });
-  return (
-    <div ref={box} className="relative flex flex-col gap-1 font-semibold">
-      {label}
-      <button type="button" onClick={() => setOpen((o) => !o)} className="flex h-8 min-w-40 items-center justify-between gap-2 rounded border border-border bg-surface px-2 text-left font-normal">
-        <span className={cn("max-w-48 truncate", value.length === 0 && "text-foreground-muted")}>{text}</span>
-        <ChevronDown className="size-3.5 shrink-0" />
-      </button>
-      {open ? (
-        <div className="absolute top-full z-30 mt-1 w-full min-w-56 rounded border border-border bg-surface p-2 font-normal shadow-lg">
-          {options.length > 6 ? <input autoFocus className="mb-2 h-7 w-full rounded border border-border px-2" placeholder={t("report.pick_search")} value={q} onChange={(e) => setQ(e.target.value)} /> : null}
-          <div className="max-h-60 overflow-auto">
-            {shown.length === 0 ? <p className="p-2 text-foreground-muted">{t("report.pick_none")}</p> : null}
-            {shown.map((o) => (
-              <label key={o} className="flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 hover:bg-surface-muted">
-                <input type="checkbox" checked={value.includes(String(o))} onChange={(e) => onChange(e.target.checked ? [...value, String(o)] : value.filter((v) => v !== String(o)))} />
-                <span className="truncate">{labelOf(o)}</span>
-              </label>
-            ))}
-          </div>
-          {value.length ? (
-            <button type="button" className="mt-1 text-[11px] font-semibold text-brand" onClick={() => onChange([])}>
-              {t("report.pick_clear")}
-            </button>
-          ) : null}
-        </div>
-      ) : null}
-    </div>
-  );
+/** A filter of many values (the shared FilterPick), in Order Summary's words. */
+function MultiPick({ t, ...props }) {
+  return <FilterPick {...props} words={{ any: t("report.pick_any"), picked: (n) => t("report.picked", { n }), search: t("report.pick_search"), none: t("report.pick_none"), clear: t("report.pick_clear") }} />;
 }
 
 const MANY = ["year", "buyer", "shipment_status", "order_type", "season"];

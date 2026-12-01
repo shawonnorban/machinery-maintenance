@@ -112,7 +112,7 @@ export default function PlatformLoginPage() {
             <ShieldCheck className="size-3.5" />
             Every action logged, every grant time-boxed
           </p>
-          <p className="text-xs text-foreground-subtle">App Version : 2.0</p>
+          <p className="text-xs text-foreground-subtle">Version : 2.0</p>
         </div>
       </div>
 

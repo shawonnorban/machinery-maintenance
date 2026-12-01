@@ -75,7 +75,7 @@ return [
         'export_failed' => 'The Excel could not be made',
         'bulk_edit' => 'Bulk Edit', 'bulk_edit_n' => 'Bulk Edit (:n)', 'cancel_edit' => 'Cancel edit', 'editing_n' => 'Editing :n row(s)', 'hint_edit' => 'Click a boxed cell to edit · paste from Excel · Ctrl+D fills down', 'hint_new' => 'Click a cell to edit · paste rows from Excel · the copy button copies a row: click a cell of another row and press Ctrl+V to paste it there', 'copy_to_empty' => 'Copy this row', 'row_copied' => 'Row copied. Click a cell of the row to fill and press Ctrl+V.', 'clear_filters' => 'Clear filters',
         'save' => 'Save', 'save_n' => 'Save (:n changed)', 'add_row' => 'Add Row', 'back' => 'Back to list', 'discard' => 'Discard changes',
-        'bulk_update' => 'Bulk Update', 'copy_row' => 'Copy Row', 'full_screen' => 'Full Screen', 'exit_full' => 'Exit Full Screen', 'text_size' => 'Text size', 'size_s' => 'Small text', 'size_m' => 'Mid text (default)', 'size_l' => 'Large text', 'reorder' => 'Re-Order', 'reorder_hint' => 'Tick the order(s) of a style ordered again: each is copied as a Re-Order with a new JOB No, its PO numbers, quantity and dates empty to fill in.', 'delete' => 'Delete', 'cancel' => 'Cancel', 'apply' => 'Apply', 'ok' => 'OK',
+        'bulk_update' => 'Bulk Update', 'copy_row' => 'Copy Row', 'print_too_many' => ':n orders are too many to print at once (up to :max). Filter View All, or tick the rows to print.', 'full_screen' => 'Full Screen', 'exit_full' => 'Exit Full Screen', 'text_size' => 'Text size', 'size_s' => 'Small text', 'size_m' => 'Mid text (default)', 'size_l' => 'Large text', 'reorder' => 'Re-Order', 'reorder_hint' => 'Tick the order(s) of a style ordered again: each is copied as a Re-Order with a new JOB No, its PO numbers, quantity and dates empty to fill in.', 'delete' => 'Delete', 'cancel' => 'Cancel', 'apply' => 'Apply', 'ok' => 'OK',
         'columns' => 'Column View', 'all' => 'All', 'none' => 'None', 'reset' => 'Reset Default', 'columns_hint' => 'Choose the columns the sheet shows (your own choice).',
         'ticked' => ':n row(s) ticked', 'hint' => 'Tick rows and press Bulk Edit to edit them',
         'tick_all' => 'Tick every row', 'tick' => 'Tick order #:no', 'remove_row' => 'Remove', 'empty' => 'No orders match.',
@@ -103,7 +103,7 @@ return [
     ],
 
     'report' => [
-        'report_type' => 'Report', 'buyer' => 'Buyer', 'item' => 'Item', 'style' => 'Style', 'job' => 'Job No', 'po' => 'PO Number',
+        'buyer' => 'Buyer', 'item' => 'Item', 'style' => 'Style', 'job' => 'Job No', 'po' => 'PO Number',
         'ldd_date' => 'LDD/ETD', 'rfi_date' => 'RFI/SD', 'days' => 'Days', 'pending' => 'Pending', 'qty' => 'Quantity (PCS)', 'value' => 'FOB Value',
         'status' => 'Status', 'urgency' => 'Urgency', 'from' => ':date from', 'to' => ':date to', 'print' => 'Print', 'empty' => 'Nothing pending.',
         'basis' => 'By', 'year' => 'Year', 'buyer_department' => 'Buyer / Department', 'total' => 'Total', 'grand_total' => 'Grand Total',
@@ -114,7 +114,6 @@ return [
         'view_fit' => 'Black Seal / Fit Sample', 'view_ffp' => 'FFP / GSS Sample', 'view_fabric' => 'Fabric Booking Pending', 'view_trims' => 'Trims Booking Pending',
         'row_dept' => 'Buyer / Department', 'row_item' => 'Buyer / Item', 'row_order_type' => 'Buyer / Order Type', 'row_base_hanger' => 'Buyer / Base Hanger Status',
         'row_fit' => 'Buyer / Black SS/Fit Status', 'row_ffp' => 'Buyer / FFP Status', 'row_fabric' => 'Buyer / Fabric Status', 'row_trims' => 'Buyer / Trims Status',
-        'urgency_critical' => 'Critical (≤7 days)', 'urgency_high' => 'High (≤15)', 'urgency_medium' => 'Medium (≤30)', 'urgency_low' => 'Low', 'urgency_none' => 'No date',
         'u_critical' => 'Critical', 'u_high' => 'High', 'u_medium' => 'Medium', 'u_low' => 'Low', 'u_none' => 'No date',
         'uh_critical' => '≤ 7 days', 'uh_high' => '8–15 days', 'uh_medium' => '16–30 days', 'uh_low' => 'over 30 days', 'uh_none' => 'date not set',
         'days_over' => ':n days over', 'days_left' => ':n days left', 'days_today' => 'Today', 'excel' => 'Excel', 'orders' => 'Orders', 'subtotal' => 'Subtotal',
@@ -122,8 +121,6 @@ return [
         'what_pending' => 'What is pending', 'missing' => 'missing', 'by_buyer' => 'Group by buyer',
         'p_booking' => 'Booking date missing', 'p_status' => 'Booked — status not done', 'p_submission' => 'Submission date missing', 'p_approval' => 'Submitted — approval date missing',
         'p_gss_submission' => 'GSS submission date missing', 'p_gss_comments' => 'GSS submitted — comments date missing', 'p_ffp' => 'FFP not approved',
-        'pending_booking' => 'Booking Pending', 'pending_status' => 'Status Pending', 'pending_submission' => 'Submission Pending', 'pending_approval' => 'Approval Pending',
-        'pending_gss_submission' => 'GSS Submission Pending', 'pending_gss_comments' => 'GSS Comments Pending', 'pending_ffp' => 'FFP Pending',
         'type' => ['fabric_booking_pending' => 'Fabric Booking', 'trims_booking_pending' => 'Trims Booking', 'base_hanger_pending' => 'Base Hanger', 'black_seal_pending' => 'Black Seal / Fit', 'ffp_gss_pending' => 'FFP / GSS'],
     ],
 

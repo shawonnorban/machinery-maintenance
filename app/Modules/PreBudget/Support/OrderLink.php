@@ -201,8 +201,13 @@ final class OrderLink
     /** The order's artwork as the requisition's own image (a copy: either can change on its own). */
     public static function copyArtwork(OsOrder $o, string $companyId, ?string $userId): ?FileAttachment
     {
-        $id = $o->values['artwork'] ?? null;
-        $src = is_string($id) ? FileAttachment::query()->find($id) : null;
+        return self::copyFile($o->values['artwork'] ?? null, $companyId, $userId);
+    }
+
+    /** A picture (an order's, or a requisition row's) as a requisition artwork file of its own; null when there is none to copy. */
+    public static function copyFile(mixed $id, string $companyId, ?string $userId): ?FileAttachment
+    {
+        $src = is_string($id) && $id !== '' ? FileAttachment::query()->find(strtolower($id)) : null;
         if (! $src || ! Storage::disk($src->disk)->exists($src->path)) {
             return null;
         }

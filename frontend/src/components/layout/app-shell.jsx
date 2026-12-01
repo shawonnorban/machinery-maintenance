@@ -110,7 +110,7 @@ function AppShell({
           <span className="truncate">
             Annotech ERP · <span className="font-medium text-brand">{companyName}</span> · A Product by Data State Ltd
           </span>
-          <span className="shrink-0">App Version : 2.0</span>
+          <span className="shrink-0">Version : 2.0</span>
         </footer>
       </div>
     </div>

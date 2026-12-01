@@ -570,10 +570,6 @@ class OrderSummaryTest extends TestCase
             ['values' => $this->order(['po_wise_ldd_etd' => $ldd, 'fabric_booking_date' => $ldd, 'fabric_status' => 'Fabric Delivery Done'])],
             ['values' => $this->order(['po_wise_ldd_etd' => $ldd, 'shipment_status' => 'Ship Out'])],
         ]])->assertCreated();
-        $rep = $this->api($this->owner)->getJson('/api/v1/order-summary/reports/pending/ldd?type=fabric_booking_pending')->assertOk()->json('data');
-        $this->assertCount(1, $rep['rows']);
-        $this->assertSame('booking', $rep['rows'][0]['pending']);
-        $this->assertSame('critical', $rep['rows'][0]['urgency']);
 
         // Pending Summary (user, 2026-12-01): LDD or RFI wise in one page, all five reports in one answer.
         $ps = $this->api($this->owner)->getJson('/api/v1/order-summary/reports/pending-summary?basis=ldd')->assertOk()->json('data');
@@ -690,7 +686,7 @@ class OrderSummaryTest extends TestCase
         $this->assertSame(['overdue' => 0, 'week' => 2, 'month' => 0, 'later' => 1, 'none' => 0], $dash['days_left']);
         // Pending against LDD/ETD counts styles too (four open rows, three styles), as its report's summary.
         $this->assertSame(3, $dash['pending']['fabric_booking_pending']);
-        $rep = $this->api($this->owner)->getJson('/api/v1/order-summary/reports/pending/ldd?type=fabric_booking_pending')->assertOk()->json('data');
+        $rep = $this->api($this->owner)->getJson('/api/v1/order-summary/reports/pending-summary?basis=ldd')->assertOk()->json('data.reports.fabric_booking_pending');
         $this->assertCount(4, $rep['rows']);
         $this->assertSame(3, $rep['summary']['styles']);
 

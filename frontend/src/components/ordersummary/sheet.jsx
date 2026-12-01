@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, memo, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useTransition } from "react";
+import { createContext, memo, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -128,25 +128,35 @@ const FREEZE_MAX = 0.8;
  */
 const SIZES = { s: 0.85, m: 1, l: 1.2 };
 const SIZE_KEY = "erp.sheet.textsize";
+const sizeListeners = new Set();
+function subscribeSize(cb) {
+  sizeListeners.add(cb);
+  window.addEventListener("storage", cb);
+  return () => {
+    sizeListeners.delete(cb);
+    window.removeEventListener("storage", cb);
+  };
+}
+function readSize() {
+  try {
+    const v = window.localStorage.getItem(SIZE_KEY);
+    return v && SIZES[v] ? v : "m";
+  } catch {
+    return "m";
+  }
+}
 function useSheetSize() {
-  const [size, setSize] = useState("m");
-  useEffect(() => {
-    try {
-      const v = window.localStorage.getItem(SIZE_KEY);
-      if (v && SIZES[v]) setSize(v);
-    } catch {
-      /* storage unavailable: the default for this visit */
-    }
-  }, []);
+  const stored = useSyncExternalStore(subscribeSize, readSize, () => "m");
+  const [unsaved, setUnsaved] = useState(null);
   const choose = (v) => {
-    setSize(v);
     try {
       window.localStorage.setItem(SIZE_KEY, v);
+      sizeListeners.forEach((l) => l());
     } catch {
-      /* kept for this visit only */
+      setUnsaved(v); // storage unavailable: kept for this visit only
     }
   };
-  return [size, choose];
+  return [unsaved ?? stored, choose];
 }
 
 function Sheet({ mode, meta, data, queryString, act, config }) {
@@ -172,29 +182,6 @@ function Sheet({ mode, meta, data, queryString, act, config }) {
   const [room, setRoom] = useState(null);
   // Full Screen keeps the side panel (user, 2026-12-01): the sheet takes the screen right of it.
   const [panel, setPanel] = useState(0);
-  useEffect(() => {
-    const measure = () => {
-      const el = grid.current;
-      if (!el) return;
-      const top = full ? el.getBoundingClientRect().top : el.getBoundingClientRect().top + window.scrollY;
-      // Under the sheet: the page/records row (View All), and outside Full Screen the app's footer.
-      const below = (mode === "list" ? 48 : 8) + (full ? 12 : 66);
-      // The side panel shown now (the phone's drawer is another, hidden <aside>): the sheet starts at its right edge.
-      const side = [...document.querySelectorAll("aside")].find((el) => el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().left <= 1);
-      setPanel(side ? Math.round(side.getBoundingClientRect().right) : 0);
-      setRoom(Math.max(320, Math.round(window.innerHeight - top - below)));
-    };
-    measure();
-    window.addEventListener("resize", measure);
-    const onKey = (e) => e.key === "Escape" && full && setFull(false);
-    window.addEventListener("keydown", onKey);
-    if (full) document.body.style.overflow = "hidden";
-    return () => {
-      window.removeEventListener("resize", measure);
-      window.removeEventListener("keydown", onKey);
-      document.body.style.overflow = "";
-    };
-  }, [full, mode]);
   // Every column exactly as wide as Column Setup says (a fixed layout needs the table's own width).
   const tableWidth = useMemo(() => 32 + shown.reduce((sum, c) => sum + widthOf(c), 0), [shown]);
   // Freeze Panes (set in Column Setup): every shown column up to the frozen one keeps its place
@@ -231,6 +218,30 @@ function Sheet({ mode, meta, data, queryString, act, config }) {
   const [deleting, setDeleting] = useState(false);
   const [pending, start] = useTransition();
   const grid = useRef(null);
+  // The room the sheet has: from its top to the bottom of the screen (Full Screen: right of the side panel).
+  useEffect(() => {
+    const measure = () => {
+      const el = grid.current;
+      if (!el) return;
+      const top = full ? el.getBoundingClientRect().top : el.getBoundingClientRect().top + window.scrollY;
+      // Under the sheet: the page/records row (View All), and outside Full Screen the app's footer.
+      const below = (mode === "list" ? 48 : 8) + (full ? 12 : 66);
+      // The side panel shown now (the phone's drawer is another, hidden <aside>): the sheet starts at its right edge.
+      const side = [...document.querySelectorAll("aside")].find((el) => el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().left <= 1);
+      setPanel(side ? Math.round(side.getBoundingClientRect().right) : 0);
+      setRoom(Math.max(320, Math.round(window.innerHeight - top - below)));
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    const onKey = (e) => e.key === "Escape" && full && setFull(false);
+    window.addEventListener("keydown", onKey);
+    if (full) document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = "";
+    };
+  }, [full, mode]);
 
   // Only the rows in view are drawn once View All holds many (Show: All — 1,700+ orders made the page crawl, user
   // 2026-11-20): rows are a fixed height, so the rest are stood in for by two spacer rows of the right height.

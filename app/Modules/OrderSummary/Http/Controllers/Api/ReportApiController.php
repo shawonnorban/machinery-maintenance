@@ -254,40 +254,6 @@ class ReportApiController extends ApiController
         ];
     }
 
-    /** LDD (or RFI) wise Pending Summary. */
-    public function pending(Request $request, string $basis): JsonResponse
-    {
-        $this->allow('ordersummary.report');
-        $data = $request->validate(['type' => ['nullable', Rule::in(self::PENDING_TYPES)], 'buyer' => ['nullable', 'string', 'max:120'], 'from' => ['nullable', 'date'], 'to' => ['nullable', 'date']]);
-        $sheet = new Sheet($this->caller()->companyId, $this->caller()->user);
-        $date = $basis === 'rfi' ? 'po_wise_rfi_sd' : 'po_wise_ldd_etd';
-        $type = $data['type'] ?? ($basis === 'rfi' ? 'trims_booking_pending' : 'fabric_booking_pending');
-        $rows = $this->rows($sheet)->reject(fn ($v) => $this->shipped($v))
-            ->filter(fn ($v) => empty($data['buyer']) || ($v['buyer'] ?? null) === $data['buyer'])
-            ->filter(fn ($v) => empty($data['from']) || ($v[$date] ?? '') >= $data['from'])
-            ->filter(fn ($v) => empty($data['to']) || (($v[$date] ?? '') !== '' && $v[$date] <= $data['to']));
-        $today = Formula::day(Sheet::today());
-        $list = $this->pendingRows($rows, $type, $date)->map(function ($p) use ($date, $today) {
-            $v = $p['values'];
-            $days = isset($v[$date]) && Formula::day($v[$date]) !== null ? Formula::day($v[$date]) - $today : null;
-
-            return [
-                'serial_no' => $v['serial_no'] ?? null, 'buyer' => $v['buyer'] ?? null, 'item' => $v['item'] ?? null,
-                'style' => implode(', ', (array) ($v['style_number_name'] ?? [])), 'job_no' => implode(', ', (array) ($v['job_no'] ?? [])),
-                'po' => implode(', ', (array) ($v['po_number'] ?? [])), 'date' => $v[$date] ?? null, 'days' => $days,
-                'urgency' => $days === null ? 'none' : ($days <= 7 ? 'critical' : ($days <= 15 ? 'high' : ($days <= 30 ? 'medium' : 'low'))),
-                'pending' => $p['pending'], 'qty' => Formula::num($v['quantity_pcs'] ?? null), 'value' => Formula::num($v['fob_value'] ?? null), 'status' => $p['status'],
-            ];
-        })->sortBy(fn ($r) => $r['days'] ?? PHP_INT_MAX)->values();
-
-        return ApiResponse::ok([
-            'type' => $type, 'types' => self::PENDING_TYPES, 'rows' => $list,
-            'summary' => ['critical' => $list->where('urgency', 'critical')->count(), 'high' => $list->where('urgency', 'high')->count(), 'medium' => $list->where('urgency', 'medium')->count(), 'low' => $list->whereIn('urgency', ['low', 'none'])->count(),
-                'qty' => $list->sum('qty'), 'value' => round((float) $list->sum('value'), 2), 'styles' => $this->styleCount($this->pendingRows($rows, $type, $date)->pluck('values'))],
-            'buyers' => $this->rows($sheet)->pluck('buyer')->filter()->unique()->sort()->values(),
-        ]);
-    }
-
     /**
      * Buyer Month Wise's reports (user, 2026-12-01 — the pivots of the
      * company's own book): each buyer, then its rows by one column, by month
