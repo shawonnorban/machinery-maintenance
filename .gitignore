@@ -23,3 +23,7 @@ yarn-error.log
 /AnnotechERP/tools/erp_crawler/out
 /.annotech-erp-audit.env
 /AnnotechERP/tools/app_check/out
+
+# Client source files (kept local, never committed)
+/Marketing-Summary/
+/JOB SHEET 21 NOV 2026/
