@@ -1,0 +1,9 @@
+[
+  {"goto": "/transport/maintenance-bills"},
+  {"wait": 8000},
+  {"fill": "Find a vehicle", "sel": "input[aria-label='Find a vehicle']", "text": "7042"},
+  {"wait": 800},
+  {"click": "button:has-text('7042')", "after": 10000},
+  {"click": "button:has-text('POST-2612-0001') >> nth=0", "after": 20000},
+  {"shot": "g1-history"}
+]

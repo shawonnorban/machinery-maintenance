@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { AlertTriangle, Copy, Eye, Flag, Phone, Play, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, Copy, Eye, Flag, Pencil, Phone, Play, Plus, Trash2 } from "lucide-react";
 import { RecordsGrid } from "@/components/erp/records-grid";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import { useToastManager } from "@/components/ui/toast";
 import { useT } from "@/lib/i18n";
 import { tripExpense, tripExpenseRemove, tripNoShow, tripShow, tripStep, tripsList } from "@/app/(app)/transport/[screen]/actions";
 import { AssignDialog } from "./assign-dialog";
+import { TimesDialog } from "./corrections";
 import { PhotoInput } from "./photo-input";
 import { TRIP_TONES, hm, localNow, money, when } from "./shared";
 
@@ -37,6 +38,7 @@ function TripsBoard({ initial, options, canManage }) {
   const toast = useToastManager();
   const [rows, setRows] = useState(initial);
   const [open, setOpen] = useState(null);
+  const [fixing, setFixing] = useState(null); // an ended trip being corrected
   const [step, setStep] = useState(null); // {trip, kind: "start"|"complete", km, at}
   const [editing, setEditing] = useState(null);
   const [cancelling, setCancelling] = useState(null);
@@ -137,6 +139,8 @@ function TripsBoard({ initial, options, canManage }) {
     ...r,
     window: when(r.started_at ?? r.planned_start_at),
     driver_label: `${r.driver ?? ""}${r.driver_phone ? ` · ${r.driver_phone}` : ""}`,
+    // Whether the driver accepted it in the app (user, 2026-12-03).
+    accepted_label: r.status === "SCHEDULED" ? (r.accepted_at ? t("trip.accepted", { when: when(r.accepted_at) }) : t("trip.not_accepted")) : null,
   }));
   const info = (label, value) => (
     <div className="flex min-w-0 flex-col gap-0.5 border-b border-border pb-2">
@@ -170,7 +174,7 @@ function TripsBoard({ initial, options, canManage }) {
           { key: "window", label: t("trip.f.window") },
           { key: "destination", label: t("trip.f.destination") },
           { key: "reg_no", label: t("f.vehicle"), type: "mono" },
-          { key: "driver_label", label: t("f.driver") },
+          { key: "driver_label", label: t("f.driver"), sub: "accepted_label" },
           { key: "passengers", label: t("req.f.passengers"), type: "number" },
           { key: "distance_km", label: t("trip.f.distance"), type: "number" },
           { key: "pay_total", label: t("trip.f.pay_total"), type: "number", format: money },
@@ -180,8 +184,23 @@ function TripsBoard({ initial, options, canManage }) {
           { key: "open", label: t("view"), icon: <Eye className="size-4" />, onClick: view },
           { key: "start", label: t("trip.start_btn"), icon: <Play className="size-4" />, onClick: (r) => setStep({ trip: r, kind: "start", km: "", photo_id: null, at: localNow() }), disabled: (r) => r.status !== "SCHEDULED" },
           { key: "end", label: t("trip.end_btn"), icon: <Flag className="size-4" />, onClick: (r) => setStep({ trip: r, kind: "complete", km: "", photo_id: null, at: localNow() }), disabled: (r) => r.status !== "STARTED" },
+          // An ended trip corrected (2026-12-03): its times and km, with the reason; the driver's pay worked out again.
+          ...(canManage ? [{ key: "fix", label: t("fix.edit"), icon: <Pencil className="size-4" />, onClick: (r) => setFixing(r), disabled: (r) => r.status !== "COMPLETED" }] : []),
         ]}
       />
+
+      {fixing ? (
+        <TimesDialog
+          entity="TRIP"
+          row={fixing}
+          withKm={!fixing.by_day}
+          onClose={() => setFixing(null)}
+          onDone={() => {
+            setFixing(null);
+            reload();
+          }}
+        />
+      ) : null}
 
       {open ? (
         <Modal open onOpenChange={(next) => !next && setOpen(null)} title={`${t("trip.one")} — ${open.trip_no}`} className="max-h-[92vh] max-w-4xl overflow-y-auto">

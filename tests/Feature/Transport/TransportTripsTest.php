@@ -189,6 +189,17 @@ class TransportTripsTest extends TestCase
         $this->as()->postJson("/api/v1/transport/trips/{$trip}/start", ['km' => 1280, 'photo_id' => $this->photo(), 'at' => "{$friday}T09:00"])->assertOk();
         $this->as()->postJson("/api/v1/transport/trips/{$trip}/complete", ['km' => 1300, 'photo_id' => $this->photo(), 'at' => "{$friday}T14:00"])->assertOk()
             ->assertJsonPath('data.holiday', true)->assertJsonPath('data.holiday_bill', '500.00')->assertJsonPath('data.ot_minutes', 0)->assertJsonPath('data.pay_total', '500.00');
+
+        // Correction (2026-12-03): the Wednesday trip really ended at 16:30 — no OT; km corrected; logged with the reason.
+        $wed = DB::table('tms_trips')->whereDate('started_at', '>=', $wednesday)->orderBy('started_at')->value('trip_no');
+        $this->as()->patchJson("/api/v1/transport/trips/{$wed}/correct", ['started_at' => "{$wednesday}T08:00", 'ended_at' => "{$wednesday}T16:30", 'start_km' => 1000, 'end_km' => 1250])
+            ->assertUnprocessable()->assertJsonValidationErrors('reason');
+        $this->as()->patchJson("/api/v1/transport/trips/{$wed}/correct", ['reason' => 'Driver wrote the wrong time', 'started_at' => "{$wednesday}T08:00", 'ended_at' => "{$wednesday}T07:00", 'start_km' => 1000, 'end_km' => 1250])
+            ->assertUnprocessable()->assertJsonValidationErrors('ended_at');
+        $this->as()->patchJson("/api/v1/transport/trips/{$wed}/correct", ['reason' => 'Driver wrote the wrong time', 'started_at' => "{$wednesday}T08:00", 'ended_at' => "{$wednesday}T16:30", 'start_km' => 1000, 'end_km' => 1250])
+            ->assertOk()->assertJsonPath('data.pay_total', '0.00');
+        $this->as()->getJson("/api/v1/transport/trips/{$wed}")->assertJsonPath('data.distance_km', 250)->assertJsonPath('data.ot_minutes', 0);
+        $this->as()->getJson('/api/v1/transport/corrections/TRIP/'.DB::table('tms_trips')->where('trip_no', $wed)->value('id'))->assertJsonPath('data.0.changes.end_km', ['1265', '1250']);
     }
 
     public function test_a_rental_vehicle_runs_by_the_day(): void

@@ -1,0 +1,19 @@
+[
+  {"goto": "/transport/maintenance-bills"},
+  {"wait": 6000},
+  {"shot": "90-all-vehicles"},
+  {"fill": "Find a vehicle", "sel": "input[aria-label='Find a vehicle']", "text": "9103"},
+  {"wait": 800},
+  {"click": "button:has-text('DM-DA-11-9103')", "after": 8000},
+  {"shot": "91-statement-9103"},
+  {"printpdf": "role=button[name='Print']", "as": "92-print-9103"},
+  {"download": "role=button[name='Excel'] >> nth=0", "as": "93-excel-9103", "timeout": 60000},
+  {"fill": "Find a vehicle", "sel": "input[aria-label='Find a vehicle']", "text": "4571"},
+  {"wait": 800},
+  {"click": "button:has-text('DM-CHA-52-4571')", "after": 8000},
+  {"shot": "94-statement-4571"},
+  {"fill": "Find a vehicle", "sel": "input[aria-label='Find a vehicle']", "text": "7042"},
+  {"wait": 800},
+  {"click": "button:has-text('7042')", "after": 8000},
+  {"shot": "95-statement-7042"}
+]

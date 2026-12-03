@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use App\Modules\Transport\Http\Controllers\Api\TmsAdvanceApiController;
+use App\Modules\Transport\Http\Controllers\Api\TmsBillPostingApiController;
+use App\Modules\Transport\Http\Controllers\Api\TmsCorrectionApiController;
 use App\Modules\Transport\Http\Controllers\Api\TmsDriverAppApiController;
 use App\Modules\Transport\Http\Controllers\Api\TmsDriverPayApiController;
 use App\Modules\Transport\Http\Controllers\Api\TmsMeterChangeApiController;
@@ -36,6 +38,7 @@ Route::middleware(['api.auth', 'throttle:api'])->group(function (): void {
     Route::post('/transport/mobile/sign-out', [TmsDriverAppApiController::class, 'signOut'])->name('transport.mobile.sign-out');
     // Part 2: what the driver does — the same actions as the web's, under the app's own names (its token opens only these).
     Route::post('/transport/mobile/photos', TmsPhotoApiController::class)->name('transport.mobile.photos');
+    Route::post('/transport/mobile/trips/{trip}/accept', [TmsTripApiController::class, 'accept'])->name('transport.mobile.trips.accept');
     Route::post('/transport/mobile/trips/{trip}/start', [TmsTripApiController::class, 'start'])->name('transport.mobile.trips.start');
     Route::post('/transport/mobile/trips/{trip}/complete', [TmsTripApiController::class, 'complete'])->name('transport.mobile.trips.complete');
     Route::post('/transport/mobile/trips/{trip}/expenses', [TmsTripApiController::class, 'addExpense'])->name('transport.mobile.trips.expenses');
@@ -51,6 +54,26 @@ Route::middleware(['api.auth', 'throttle:api'])->group(function (): void {
     Route::delete('/transport/drivers/{driver}/app-pin', [TmsDriverAppApiController::class, 'revoke'])->name('transport.drivers.app-revoke');
     Route::get('/transport/options', TmsOptionsApiController::class)->name('transport.options');
     Route::get('/transport/maintenance-bills', [TmsMaintenanceBillApiController::class, 'index'])->name('transport.bills.index');
+    // Corrections (2026-12-03): edit or cancel while still Transport's, with the reason; take a hand-over back first; every step logged.
+    Route::get('/transport/corrections/{entity}/{id}', [TmsCorrectionApiController::class, 'history'])->name('transport.corrections.history');
+    Route::patch('/transport/maintenance-bills/{bill}', [TmsCorrectionApiController::class, 'editBill'])->name('transport.bills.edit');
+    Route::post('/transport/maintenance-bills/{bill}/cancel', [TmsCorrectionApiController::class, 'cancelBill'])->name('transport.bills.cancel');
+    Route::patch('/transport/maintenance/{job}', [TmsCorrectionApiController::class, 'editJob'])->name('transport.maintenance.edit');
+    Route::post('/transport/maintenance/{job}/cancel', [TmsCorrectionApiController::class, 'cancelJob'])->name('transport.maintenance.cancel');
+    Route::patch('/transport/trips/{trip}/correct', [TmsCorrectionApiController::class, 'editTrip'])->name('transport.trips.correct');
+    Route::patch('/transport/duties/{duty}/correct', [TmsCorrectionApiController::class, 'editDuty'])->name('transport.duties.correct');
+    Route::post('/transport/rental-bills/{bill}/reopen', [TmsCorrectionApiController::class, 'reopenRentalBill'])->name('transport.rental-bills.reopen');
+    Route::post('/transport/driver-pay/{pay}/reopen', [TmsCorrectionApiController::class, 'reopenDriverPay'])->name('transport.driver-pay.reopen');
+    Route::post('/transport/advances/{advance}/reopen', [TmsCorrectionApiController::class, 'reopenAdvance'])->name('transport.advances.reopen');
+    // Bills posted to Accounts (2026-12-03): posting = handing them over, on a posting list; undo with a reason; history.
+    Route::post('/transport/maintenance-bills/post', [TmsBillPostingApiController::class, 'post'])->name('transport.bills.post');
+    Route::get('/transport/maintenance-bills/postings', [TmsBillPostingApiController::class, 'lists'])->name('transport.bills.postings');
+    Route::get('/transport/maintenance-bills/postings/{no}', [TmsBillPostingApiController::class, 'show'])->name('transport.bills.postings.show');
+    Route::post('/transport/maintenance-bills/{bill}/undo', [TmsBillPostingApiController::class, 'undo'])->name('transport.bills.undo');
+    Route::get('/transport/maintenance-bills/{bill}/posting', [TmsBillPostingApiController::class, 'history'])->name('transport.bills.posting');
+    Route::get('/transport/maintenance-bills/filters', [TmsMaintenanceBillApiController::class, 'filters'])->name('transport.bills.filters');
+    Route::get('/transport/maintenance-bills/statement', [TmsMaintenanceBillApiController::class, 'statement'])->name('transport.bills.statement');
+    Route::get('/transport/maintenance-bills/export', [TmsMaintenanceBillApiController::class, 'export'])->name('transport.bills.export');
     Route::get('/transport/maintenance-bills/summary', [TmsMaintenanceBillApiController::class, 'summary'])->name('transport.bills.summary');
     Route::get('/transport/maintenance-bills/{bill}', [TmsMaintenanceBillApiController::class, 'show'])->name('transport.bills.show');
 
@@ -65,6 +88,7 @@ Route::middleware(['api.auth', 'throttle:api'])->group(function (): void {
     Route::post('/transport/trips', [TmsTripApiController::class, 'store'])->name('transport.trips.store');
     Route::get('/transport/trips/{trip}', [TmsTripApiController::class, 'show'])->name('transport.trips.show');
     Route::patch('/transport/trips/{trip}', [TmsTripApiController::class, 'update'])->name('transport.trips.update');
+    Route::post('/transport/trips/{trip}/accept', [TmsTripApiController::class, 'accept'])->name('transport.trips.accept');
     Route::post('/transport/trips/{trip}/start', [TmsTripApiController::class, 'start'])->name('transport.trips.start');
     Route::post('/transport/trips/{trip}/complete', [TmsTripApiController::class, 'complete'])->name('transport.trips.complete');
     Route::post('/transport/trips/{trip}/cancel', [TmsTripApiController::class, 'cancel'])->name('transport.trips.cancel');

@@ -189,6 +189,14 @@
             "title": "আপনাকে ট্রিপ :trip দেওয়া হয়েছে",
             "body": ":vehicle · :to · :when · :n জন — যাঁদের তুলবেন: :who"
         },
+        "TMS_TRIP_ACCEPTED": {
+            "title": "চালক আপনার রিকোয়েস্ট :no গ্রহণ করেছেন",
+            "body": ":driver (:phone) · :vehicle · :when"
+        },
+        "TMS_TRIP_STARTED": {
+            "title": "আপনার গাড়ি রওনা হয়েছে — :no",
+            "body": ":driver (:phone) · :vehicle"
+        },
         "MAINTENANCE_DUE": {
             "title": "মেইনটেনেন্স নির্ধারিত: :asset",
             "body": ":plan-এর নির্ধারিত সময় :due_at।"

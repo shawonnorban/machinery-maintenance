@@ -44,6 +44,9 @@ function screenOf(n) {
 
     return { pathname: "/attention/[kind]", params: { kind: e.startsWith("OS_") ? "os" : "ds", ...(serials ? { serials } : {}) } };
   }
+  // A transport request's news (vehicle given, driver accepted, on the way, refused): the requester's own list.
+  if (e.startsWith("TMS_REQUEST_") && e !== "TMS_REQUEST_NEW") return "/transport";
+  if (e === "TMS_TRIP_ACCEPTED" || e === "TMS_TRIP_STARTED") return "/transport";
 
   return null;
 }

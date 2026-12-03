@@ -191,6 +191,10 @@ class TmsTripApiController extends ApiController
             return ApiResponse::ok(['needs_confirm' => true, 'warnings' => $check['warnings']]);
         }
         $changed = $vehicle !== $row->vehicle_id || $driver !== $row->driver_id;
+        // Another driver must accept it afresh.
+        if ($driver !== $row->driver_id) {
+            $row->fill(['accepted_at' => null, 'accepted_by' => null]);
+        }
         $row->update(['vehicle_id' => $vehicle, 'driver_id' => $driver, 'duty_id' => self::dutyOf($vehicle, CarbonImmutable::instance($row->planned_start_at)),
             'warnings' => $check['warnings'] ?: null, 'remarks' => array_key_exists('remarks', $d) ? $d['remarks'] : $row->remarks]);
         if ($changed) {
@@ -227,9 +231,31 @@ class TmsTripApiController extends ApiController
         $at = ! empty($d['at']) ? TransportTime::fromLocal($d['at']) : now();
         DB::transaction(function () use ($row, $d, $at, $own): void {
             $row->update(['status' => 'STARTED', 'start_km' => $own ? (int) $d['km'] : null, 'start_photo_id' => $own ? $d['photo_id'] : null,
-                'started_at' => $at, 'started_by' => $this->caller()->auditUserId()]);
+                'started_at' => $at, 'started_by' => $this->caller()->auditUserId(),
+                // Started without accepting first: starting accepts it.
+                'accepted_at' => $row->accepted_at ?? $at, 'accepted_by' => $row->accepted_by ?? $this->caller()->auditUserId()]);
             TmsRequest::query()->where('trip_id', $row->id)->where('status', 'ASSIGNED')->update(['status' => 'IN_PROGRESS']);
         });
+        TransportNotices::driverStep($row->fresh(), 'TMS_TRIP_STARTED', $this->caller()->auditUserId());
+
+        return ApiResponse::ok($this->present(collect([$row->fresh()]))[0]);
+    }
+
+    /**
+     * The driver accepts the trip he is given (user, 2026-12-03); the people
+     * who asked for it hear that he has, with his phone. Sent again, it
+     * answers the same.
+     */
+    public function accept(string $trip): JsonResponse
+    {
+        $row = $this->find($trip, driverMay: true);
+        if ($row->accepted_at === null) {
+            if ($row->status !== 'SCHEDULED') {
+                throw ValidationException::withMessages(['status' => __('transport.trip.v.not_scheduled')]);
+            }
+            $row->update(['accepted_at' => now(), 'accepted_by' => $this->caller()->auditUserId()]);
+            TransportNotices::driverStep($row, 'TMS_TRIP_ACCEPTED', $this->caller()->auditUserId());
+        }
 
         return ApiResponse::ok($this->present(collect([$row->fresh()]))[0]);
     }
@@ -411,7 +437,7 @@ class TmsTripApiController extends ApiController
                 'driver_id' => $t->driver_id, 'driver' => $dr?->name, 'driver_phone' => $dr?->phone, 'driver_type' => $dr?->driver_type,
                 'planned_start_at' => TransportTime::field($t->planned_start_at), 'planned_end_at' => TransportTime::field($t->planned_end_at),
                 'day' => TransportTime::local($t->planned_start_at)->toDateString(),
-                'started_at' => TransportTime::field($t->started_at), 'ended_at' => TransportTime::field($t->ended_at),
+                'accepted_at' => TransportTime::field($t->accepted_at), 'started_at' => TransportTime::field($t->started_at), 'ended_at' => TransportTime::field($t->ended_at),
                 'start_km' => $t->start_km, 'end_km' => $t->end_km, 'distance_km' => $t->end_km !== null && $t->start_km !== null ? $t->end_km - $t->start_km : null,
                 'passengers' => $t->passengers, 'request_nos' => ($requests[$t->id] ?? collect())->pluck('request_no')->all(),
                 'warnings' => $t->warnings ?? [], 'holiday' => $t->holiday, 'duty_minutes' => $t->duty_minutes,

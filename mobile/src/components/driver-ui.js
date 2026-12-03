@@ -9,12 +9,12 @@ import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { Image, Linking, Pressable, View } from "react-native";
 import { useFocusEffect } from "expo-router";
 import Storage from "expo-sqlite/kv-store";
-import { CloudOff, Flag, MapPin, Phone, Play, Plus, RefreshCw, Trash2, UserRound, Users } from "lucide-react-native";
+import { CheckCircle2, CloudOff, Flag, MapPin, Phone, Play, Plus, RefreshCw, Trash2, UserRound, Users } from "lucide-react-native";
 import { clock12 } from "../../../frontend/src/lib/clock";
 import { Button, Text } from "./ui";
 import { SectionCard, StatusPill } from "./hero";
 import { BreakdownForm, ExpenseForm, FuelForm, StepForm } from "./driver-forms";
-import { dropAction, retryAction, sendActions, waiting } from "../lib/driver-queue";
+import { dropAction, keepAction, retryAction, sendActions, waiting } from "../lib/driver-queue";
 import { apiUrl, currentServer } from "../lib/server";
 import { t } from "../lib/i18n";
 import { useSession } from "../lib/session";
@@ -170,6 +170,9 @@ export function DayState({ duty, starting, ending }) {
 /** One trip: when, its number and state, where to, the vehicle, each pickup with the phone to call, its steps and expenses. */
 export const TripCard = memo(function TripCard({ trip, actions, onStep, showDate = false }) {
   const colors = useColors();
+  const { call } = useSession();
+  const accepting = waiting(actions, tripPath(trip.trip_no, "accept"));
+  const accepted = Boolean(trip.accepted_at) || accepting;
   const starting = waiting(actions, tripPath(trip.trip_no, "start"));
   const ending = waiting(actions, tripPath(trip.trip_no, "complete"));
   const status = ending ? "COMPLETED" : starting && trip.status === "SCHEDULED" ? "STARTED" : trip.status;
@@ -223,10 +226,36 @@ export const TripCard = memo(function TripCard({ trip, actions, onStep, showDate
           {m("expenses_line", { n: trip.expenses.length, amount: money(spent) })}
         </Text>
       ) : null}
+      {status === "SCHEDULED" && accepted ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space[1.5] }}>
+          <CheckCircle2 size={16} color={colors.success} />
+          <Text variant="small" style={{ color: colors.success, fontFamily: fonts.semibold }}>
+            {m("accepted")}
+          </Text>
+        </View>
+      ) : null}
+      {onStep && status === "SCHEDULED" && !accepted && !starting ? (
+        <Text variant="small" tone="foregroundMuted">
+          {m("accept_hint")}
+        </Text>
+      ) : null}
       {onStep ? (
         <View style={{ flexDirection: "row", gap: space[2], marginTop: space[1] }}>
+          {/* Accept first (user, 2026-12-03) — the people hear he is coming; starting also accepts. */}
+          {status === "SCHEDULED" && !accepted && !starting ? (
+            <Button
+              icon={CheckCircle2}
+              onPress={() => {
+                keepAction(tripPath(trip.trip_no, "accept"), {}, {}, `${m("accept")} · ${trip.trip_no}`);
+                sendActions(call).catch(() => 0);
+              }}
+              style={{ flex: 1 }}
+            >
+              {m("accept")}
+            </Button>
+          ) : null}
           {status === "SCHEDULED" && !starting ? (
-            <Button icon={Play} onPress={() => onStep("start", trip)} style={{ flex: 1 }}>
+            <Button variant={accepted ? "primary" : "outline"} icon={Play} onPress={() => onStep("start", trip)} style={{ flex: 1 }}>
               {m("start")}
             </Button>
           ) : null}

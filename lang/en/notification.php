@@ -201,6 +201,14 @@ return [
             'title' => 'Trip :trip given to you',
             'body' => ':vehicle · :to · :when · :n passenger(s) — pick up: :who',
         ],
+        'TMS_TRIP_ACCEPTED' => [
+            'title' => 'Driver accepted your transport request :no',
+            'body' => ':driver (:phone) · :vehicle · :when',
+        ],
+        'TMS_TRIP_STARTED' => [
+            'title' => 'Your vehicle is on the way — :no',
+            'body' => ':driver (:phone) · :vehicle',
+        ],
         'MAINTENANCE_DUE' => [
             'title' => 'Maintenance due: :asset',
             'body' => ':plan is due on :due_at.',

@@ -136,6 +136,8 @@ class Notification extends BaseModel
         'TMS_REQUEST_REJECTED',
         'TMS_TRIP_ASSIGNED',
         'TMS_BREAKDOWN',
+        'TMS_TRIP_ACCEPTED',
+        'TMS_TRIP_STARTED',
 
         // Addressed to platform staff rather than to anybody inside a tenant,
         // and so carrying a null company_id. The customer has their own

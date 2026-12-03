@@ -1,0 +1,6 @@
+[
+  {"goto": "/transport/maintenance"},
+  {"wait": 8000},
+  {"click": "role=button[name='Correct'] >> nth=0", "after": 8000},
+  {"shot": "j1-job-correct"}
+]

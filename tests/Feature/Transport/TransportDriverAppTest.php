@@ -204,6 +204,50 @@ class TransportDriverAppTest extends TestCase
         $this->as()->get("/api/v1/chat/avatars/{$driverUser}")->assertOk();
     }
 
+    /**
+     * An employee asks from the app, Transport gives the vehicle, the driver
+     * accepts, starts and ends it — and the employee sees each step and hears
+     * of the acceptance and the start (user, 2026-12-03).
+     */
+    public function test_an_employee_asks_and_the_driver_accepts_starts_and_ends(): void
+    {
+        $employee = TenantFixture::user($this->delta, 'EMPLOYEE', 'karim@delta.test');
+        $mine = fn () => $this->withToken(app(IssueApiToken::class)->forUser($employee, $this->delta->id, 'Phone')['plain']);
+        $mine()->getJson('/api/v1/auth/me')->assertOk()->assertJsonPath('data.company.transport', true);
+        $tomorrow = now('Asia/Dhaka')->addDay()->toDateString();
+        $no = $mine()->postJson('/api/v1/transport/requests', ['from_place' => 'Mirpur 10 circle', 'to_place' => 'NCL', 'trip_kind' => 'ONE_WAY',
+            'depart_date' => $tomorrow, 'depart_time' => '08:30', 'extra_passengers' => 1, 'with_me' => true, 'purpose' => 'Buyer visit'])->assertCreated()->assertJsonPath('data.status', 'PENDING')
+            // "Me" counts the requester though he is not in HR.
+            ->assertJsonPath('data.passengers', 2)->assertJsonPath('data.passenger_names', [$employee->name])->json('data.request_no');
+
+        $this->as()->postJson("/api/v1/transport/drivers/{$this->driver}/app-pin", ['pin' => '418273'])->assertOk();
+        $trip = $this->as()->postJson('/api/v1/transport/trips', ['request_nos' => [$no], 'vehicle_id' => $this->hiace, 'confirm' => true])->assertCreated()->json('data.trip_no');
+        $mine()->getJson("/api/v1/transport/requests/{$no}")->assertJsonPath('data.status', 'ASSIGNED')->assertJsonPath('data.driver', 'Jalal Uddin')->assertJsonPath('data.accepted_at', null);
+        $this->as()->getJson("/api/v1/transport/trips/{$trip}")->assertJsonPath('data.accepted_at', null);
+
+        $token = $this->postJson('/api/v1/transport/mobile/sign-in', ['company_code' => 'DAL', 'driver_id' => 'RD-0001', 'pin' => '418273'])->json('data.access_token');
+        $app = fn () => $this->withToken($token);
+        $app()->postJson("/api/v1/transport/mobile/trips/{$trip}/accept", ['client_ref' => 'a1'])->assertOk()->assertJsonPath('data.status', 'SCHEDULED');
+        $accepted = $mine()->getJson("/api/v1/transport/requests/{$no}")->json('data.accepted_at');
+        $this->assertNotNull($accepted);
+        $app()->postJson("/api/v1/transport/mobile/trips/{$trip}/accept", ['client_ref' => 'a1'])->assertOk();
+        $this->assertSame(1, DB::table('notifications')->where('user_id', $employee->id)->where('event_type', 'TMS_TRIP_ACCEPTED')->count());
+        $app()->getJson('/api/v1/transport/mobile/trips')->assertJsonPath('data.trips.0.accepted_at', $accepted);
+
+        $app()->postJson("/api/v1/transport/mobile/trips/{$trip}/start", ['at' => "{$tomorrow}T08:35"])->assertOk()->assertJsonPath('data.status', 'STARTED');
+        $mine()->getJson("/api/v1/transport/requests/{$no}")->assertJsonPath('data.status', 'IN_PROGRESS')->assertJsonPath('data.started_at', "{$tomorrow}T08:35");
+        $this->assertSame(1, DB::table('notifications')->where('user_id', $employee->id)->where('event_type', 'TMS_TRIP_STARTED')->count());
+        $app()->postJson("/api/v1/transport/mobile/trips/{$trip}/accept")->assertOk();
+        $app()->postJson("/api/v1/transport/mobile/trips/{$trip}/complete", ['at' => "{$tomorrow}T09:40"])->assertOk();
+        $mine()->getJson('/api/v1/transport/requests?scope=mine')->assertJsonPath('data.0.status', 'COMPLETED')->assertJsonPath('data.0.ended_at', "{$tomorrow}T09:40");
+
+        // Where the platform has Transport off, nobody asks.
+        DB::table('company_modules')->where('company_id', $this->delta->id)->update(['enabled' => false]);
+        LicensedModules::forget();
+        $mine()->getJson('/api/v1/auth/me')->assertJsonPath('data.company.transport', false);
+        $mine()->postJson('/api/v1/transport/requests', ['from_place' => 'Mirpur', 'to_place' => 'NCL', 'trip_kind' => 'ONE_WAY', 'depart_date' => $tomorrow, 'depart_time' => '08:30', 'purpose' => 'x'])->assertForbidden();
+    }
+
     private function tripToday(string $today): string
     {
         $tripId = (string) Str::ulid();

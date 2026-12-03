@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { CheckCheck, Eye, HandCoins, Plus, Save, Trash2 } from "lucide-react";
+import { CheckCheck, Eye, HandCoins, Plus, Save, Trash2, Undo2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { RecordsGrid } from "@/components/erp/records-grid";
 import { Modal } from "@/components/ui/modal";
@@ -12,7 +12,8 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useToastManager } from "@/components/ui/toast";
 import { useT } from "@/lib/i18n";
-import { advanceGive, advanceLine, advanceLineRemove, advanceSave, advanceSettle, advanceShow, advances } from "@/app/(app)/transport/[screen]/actions";
+import { advanceGive, advanceLine, advanceLineRemove, advanceReopen, advanceSave, advanceSettle, advanceShow, advances } from "@/app/(app)/transport/[screen]/actions";
+import { ReasonDialog } from "./corrections";
 import { PhotoInput } from "./photo-input";
 import { money, when } from "./shared";
 
@@ -68,6 +69,7 @@ function AdvancesBoard({ initial, drivers, vehicles, canManage, canApprove }) {
   const [rows, setRows] = useState(initial);
   const [giving, setGiving] = useState(null);
   const [open, setOpen] = useState(null); // the advance shown, with its ticks and the line being written
+  const [reopening, setReopening] = useState(null);
   const [busy, startTransition] = useTransition();
   const fail = (r) => toast.add({ title: Object.values(r.errors ?? {})[0]?.[0] ?? r.message, type: "danger" });
   const statuses = { OPEN: t("adv.status.OPEN"), SETTLED: t("adv.status.SETTLED") };
@@ -157,7 +159,11 @@ function AdvancesBoard({ initial, drivers, vehicles, canManage, canApprove }) {
           { key: "days_open", label: t("adv.f.days_open"), type: "number" },
           { key: "status", label: t("f.status"), type: "badge", labels: statuses, tones: { OPEN: "warning", SETTLED: "success" } },
         ]}
-        rowActions={[{ key: "view", label: t("view"), icon: <Eye className="size-4" />, onClick: view }]}
+        rowActions={[
+          { key: "view", label: t("view"), icon: <Eye className="size-4" />, onClick: view },
+          // A settled advance opened again to correct it (2026-12-03), with the reason.
+          ...(canApprove ? [{ key: "reopen", label: t("fix.reopen"), icon: <Undo2 className="size-4" />, onClick: (r) => setReopening(r), disabled: (r) => r.status !== "SETTLED" }] : []),
+        ]}
       />
 
       {giving ? (
@@ -376,6 +382,20 @@ function AdvancesBoard({ initial, drivers, vehicles, canManage, canApprove }) {
             ) : null}
           </div>
         </Modal>
+      ) : null}
+      {reopening ? (
+        <ReasonDialog
+          title={t("fix.reopen_title", { no: reopening.advance_no })}
+          description={t("fix.reopen_advance_hint")}
+          confirmLabel={t("fix.reopen")}
+          danger={false}
+          run={(reason) => advanceReopen(reopening.advance_no, reason)}
+          onClose={() => setReopening(null)}
+          onDone={async () => {
+            setReopening(null);
+            await reload();
+          }}
+        />
       ) : null}
     </>
   );

@@ -58,6 +58,9 @@ export function orderFeatures(permissions = []) {
 
 const ht = (key) => t("mobile", `home.${key}`);
 
+/** Transport's requests show for an e-mail sign-in whose company has Transport switched on. */
+export const transportOn = (session) => session?.kind === "EMAIL" && Boolean(session?.me?.company?.transport);
+
 /**
  * Home's quick access (user, 2026-11-28): Chat, Order, Budget, Production,
  * then Machines, Breakdown, Work Order, Maintenance — each drawn with the
@@ -71,6 +74,8 @@ export function quickAccess({ session, access, machines }) {
   const has = (p) => perms.includes(p);
   const list = [
     email ? { key: "chat", label: ht("q_chat"), image: "chat", color: accents.green, href: "/chat" } : null,
+    // Ask for a vehicle (user, 2026-12-03): everyone of a company the platform switched Transport on for.
+    transportOn(session) ? { key: "transport", label: t("mobile", "treq.tile"), icon: Truck, color: accents.teal, href: "/transport" } : null,
     has("ordersummary.view") || has("devsample.view") ? { key: "orders", label: ht("q_order"), image: "order", color: accents.blue, href: { pathname: "/order" } } : null,
     has("prebudget.view") || has("prebudget.update") || has("approval.ticket.create") ? { key: "budgets", label: ht("q_budget"), image: "budget", color: accents.orange, href: { pathname: "/budgets" } } : null,
     access.length ? { key: "production", label: ht("q_production"), image: "production", color: accents.purple, href: "/production" } : null,

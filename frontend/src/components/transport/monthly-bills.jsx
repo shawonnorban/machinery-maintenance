@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Banknote, BadgeCheck, Calculator, Pencil, Send } from "lucide-react";
+import { Banknote, BadgeCheck, Calculator, Pencil, Send, Undo2 } from "lucide-react";
 import { RecordsGrid } from "@/components/erp/records-grid";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
@@ -18,7 +18,10 @@ import {
   rentalBillsGenerate,
   rentalBillStep,
   rentalBillUpdate,
+  rentalBillReopen,
+  driverPayReopen,
 } from "@/app/(app)/transport/[screen]/actions";
+import { ReasonDialog } from "./corrections";
 import { money } from "./shared";
 
 const STATUS_TONES = { DRAFT: "warning", APPROVED: "info", PAID: "success" };
@@ -68,6 +71,7 @@ function RentalBills({ initial, canManage, canApprove }) {
   const toast = useToastManager();
   const [data, setData] = useState(initial);
   const [editing, setEditing] = useState(null);
+  const [reopening, setReopening] = useState(null);
   const [busy, startTransition] = useTransition();
   const fail = (r) => toast.add({ title: Object.values(r.errors ?? {})[0]?.[0] ?? r.message, type: "danger" });
   const run = (fn, done) =>
@@ -122,10 +126,25 @@ function RentalBills({ initial, canManage, canApprove }) {
             ? [
                 { key: "approve", label: t("cost.approve"), icon: <BadgeCheck className="size-4" />, onClick: (r) => run(() => rentalBillStep(r.bill_no, "approve")), disabled: (r) => r.status !== "DRAFT" },
                 { key: "pay", label: t("cost.mark_paid"), icon: <Banknote className="size-4" />, onClick: (r) => run(() => rentalBillStep(r.bill_no, "pay", { paid_on: today() })), disabled: (r) => r.status !== "APPROVED" },
+                // One step back with the reason (2026-12-03): Paid → Approved, Approved → Draft — to correct the month.
+                { key: "reopen", label: t("fix.take_back"), icon: <Undo2 className="size-4" />, onClick: (r) => setReopening(r), disabled: (r) => r.status === "DRAFT" },
               ]
             : []),
         ]}
       />
+      {reopening ? (
+        <ReasonDialog
+          title={t("fix.take_back_title", { no: reopening.bill_no })}
+          description={t(reopening.status === "PAID" ? "fix.take_back_paid" : "fix.take_back_approved")}
+          confirmLabel={t("fix.take_back")}
+          run={(reason) => rentalBillReopen(reopening.bill_no, reason)}
+          onClose={() => setReopening(null)}
+          onDone={() => {
+            setReopening(null);
+            run(async () => ({ status: "ok" }));
+          }}
+        />
+      ) : null}
       {editing ? (
         <Modal open onOpenChange={(n) => !n && setEditing(null)} title={t("cost.vendor_bill_title", { no: editing.row.bill_no })}>
           <div className="flex flex-col gap-3">
@@ -172,6 +191,7 @@ function DriverPay({ initial, canManage, canApprove }) {
   const [data, setData] = useState(initial);
   const [paying, setPaying] = useState(null);
   const [sent, setSent] = useState(null);
+  const [reopening, setReopening] = useState(null);
   const [busy, startTransition] = useTransition();
   const fail = (r) => toast.add({ title: Object.values(r.errors ?? {})[0]?.[0] ?? r.message, type: "danger" });
   const companyReady = data.rows.some((r) => r.driver_type === "COMPANY" && r.status !== "DRAFT");
@@ -240,10 +260,24 @@ function DriverPay({ initial, canManage, canApprove }) {
                 { key: "approve", label: t("cost.approve"), icon: <BadgeCheck className="size-4" />, onClick: (r) => run(() => driverPayStep(r.id, "approve")), disabled: (r) => r.status !== "DRAFT" },
                 // A company driver is paid with his salary (Send to Payroll); a rental driver directly.
                 { key: "pay", label: t("cost.pay_driver"), icon: <Banknote className="size-4" />, onClick: (r) => setPaying({ row: r, payment_method: "CASH", payment_ref: "", paid_on: today() }), disabled: (r) => r.status !== "APPROVED" || r.driver_type === "COMPANY" },
+                { key: "reopen", label: t("fix.take_back"), icon: <Undo2 className="size-4" />, onClick: (r) => setReopening(r), disabled: (r) => r.status === "DRAFT" || Boolean(r.payroll_sent_at) },
               ]
             : []
         }
       />
+      {reopening ? (
+        <ReasonDialog
+          title={t("fix.take_back_title", { no: `${reopening.driver} · ${data.month}` })}
+          description={t(reopening.status === "PAID" ? "fix.take_back_paid" : "fix.take_back_approved")}
+          confirmLabel={t("fix.take_back")}
+          run={(reason) => driverPayReopen(reopening.id, reason)}
+          onClose={() => setReopening(null)}
+          onDone={() => {
+            setReopening(null);
+            run(async () => ({ status: "ok" }));
+          }}
+        />
+      ) : null}
       {paying ? (
         <Modal open onOpenChange={(n) => !n && setPaying(null)} title={t("cost.pay_title_one", { driver: paying.row.driver, amount: money(paying.row.total) })}>
           <div className="flex flex-col gap-3">

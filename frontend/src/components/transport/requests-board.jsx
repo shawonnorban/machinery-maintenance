@@ -29,7 +29,8 @@ function RequestsBoard({ admin = false, initial, options }) {
   const t = useT("transport");
   const toast = useToastManager();
   const [rows, setRows] = useState(initial);
-  const [assigning, setAssigning] = useState(null);
+  const [assigning, setAssigning] = useState(null); // {request, also: [request nos ticked with it]}
+  const [ticked, setTicked] = useState(() => new Set());
   const [asking, setAsking] = useState(null); // {row, kind: "cancel"|"reject"}
   const [reason, setReason] = useState("");
   const [pending, startTransition] = useTransition();
@@ -40,6 +41,17 @@ function RequestsBoard({ admin = false, initial, options }) {
       const result = await requestsList(admin ? "all" : "mine", {});
       if (result.status === "ok") setRows(result.data);
     });
+  }
+
+  // Several waiting requests ticked, one vehicle for them all (user, 2026-12-03) — one day's only, as one trip.
+  function giveTicked() {
+    const chosen = rows.filter((r) => ticked.has(r.request_no) && r.status === "PENDING").sort((a, b) => a.depart_at.localeCompare(b.depart_at));
+    if (chosen.length === 0) return;
+    if (new Set(chosen.map((r) => r.depart_day)).size > 1) {
+      toast.add({ title: t("req.one_day_only"), type: "danger" });
+      return;
+    }
+    setAssigning({ request: chosen[0], also: chosen.slice(1).map((r) => r.request_no) });
   }
 
   function decide() {
@@ -58,6 +70,7 @@ function RequestsBoard({ admin = false, initial, options }) {
   }
 
   const waiting = rows.filter((r) => r.status === "PENDING");
+  const tickedWaiting = waiting.filter((r) => ticked.has(r.request_no)).length;
   const columns = [
     { key: "request_no", label: t("req.f.request_no"), type: "mono" },
     ...(admin ? [{ key: "requested_by", label: t("req.f.requested_by") }] : []),
@@ -79,7 +92,7 @@ function RequestsBoard({ admin = false, initial, options }) {
   const open = (r) => ["PENDING", "ASSIGNED"].includes(r.status);
   const rowActions = admin
     ? [
-        { key: "assign", label: t("req.give_vehicle"), icon: <CarFront className="size-4" />, onClick: (r) => setAssigning(r), disabled: (r) => r.status !== "PENDING" },
+        { key: "assign", label: t("req.give_vehicle"), icon: <CarFront className="size-4" />, onClick: (r) => setAssigning({ request: r, also: [] }), disabled: (r) => r.status !== "PENDING" },
         { key: "reject", label: t("req.reject"), icon: <XCircle className="size-4" />, onClick: (r) => setAsking({ row: r, kind: "reject" }), disabled: (r) => r.status !== "PENDING" },
         { key: "cancel", label: t("req.cancel"), icon: <Ban className="size-4" />, onClick: (r) => setAsking({ row: r, kind: "cancel" }), disabled: (r) => r.status !== "ASSIGNED" },
       ]
@@ -105,7 +118,15 @@ function RequestsBoard({ admin = false, initial, options }) {
           exportLabel: t("bill.excel"),
           searchLabel: t("bill.filters"),
           pick: { key: "status", label: t("f.status"), all: t("all"), options: STATUSES.map((s) => ({ value: s, label: status[s] })) },
+          action: admin ? (
+            <Button size="sm" onClick={giveTicked} disabled={tickedWaiting === 0}>
+              <CarFront className="size-4" />
+              {t("req.give_ticked", { n: tickedWaiting })}
+            </Button>
+          ) : null,
         }}
+        rowKey="request_no"
+        select={admin ? { keys: ticked, onChange: setTicked, can: (r) => r.status === "PENDING", allLabel: t("req.tick_all"), rowLabel: t("req.tick") } : undefined}
         emptyText={t(admin ? "req.empty_all" : "req.empty_mine")}
         columns={columns}
         rowActions={rowActions}
@@ -128,12 +149,14 @@ function RequestsBoard({ admin = false, initial, options }) {
 
       {assigning ? (
         <AssignDialog
-          request={assigning}
+          request={assigning.request}
+          also={assigning.also}
           pending={waiting}
           options={options}
           onClose={() => setAssigning(null)}
           onDone={() => {
             setAssigning(null);
+            setTicked(new Set());
             reload();
           }}
         />

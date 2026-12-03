@@ -170,6 +170,8 @@ class AuthController extends ApiController
                 'id' => $company->id,
                 'name' => $company->name,
                 'logo_url' => $company->logoUrl(),
+                // The app shows Transport (ask for a vehicle) only where the platform switched it on.
+                'transport' => \App\Modules\Platform\Support\LicensedModules::isEnabled($company->id, 'TRANSPORT'),
             ],
             'kind' => $caller->isMachine() ? 'CLIENT' : 'USER',
             'name' => $caller->label(),

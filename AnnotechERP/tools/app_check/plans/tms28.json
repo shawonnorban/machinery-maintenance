@@ -1,0 +1,12 @@
+[
+  {"goto": "/transport/requests"},
+  {"wait": 6000},
+  {"click": "input[aria-label='Tick request TR-2612-0010']", "after": 300},
+  {"click": "input[aria-label='Tick request TR-2612-0011']", "after": 500},
+  {"click": "role=button[name='Give One Vehicle (2)']", "after": 3000},
+  {"pick": "Vehicle", "sel": "role=dialog >> [data-slot=select-trigger] >> nth=0", "option": "DM-GHA-15-7788"},
+  {"wait": 3000},
+  {"shot": "b1-dialog"},
+  {"click": "role=dialog >> role=button[name='Give Vehicle']", "after": 15000},
+  {"shot": "b2-after"}
+]

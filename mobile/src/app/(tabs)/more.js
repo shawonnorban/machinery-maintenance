@@ -7,13 +7,13 @@
  */
 import { Alert as Ask, Pressable, View } from "react-native";
 import { router } from "expo-router";
-import { Bell, ChevronRight, CircleUserRound, FileClock, Info, LogOut, Menu, MessageCircle } from "lucide-react-native";
+import { Bell, ChevronRight, CircleUserRound, FileClock, Info, LogOut, Menu, MessageCircle, Truck } from "lucide-react-native";
 import { Avatar, Badge, Button, FeatureTile, Screen, Text } from "../../components/ui";
 import { IconDisc, PageHero, SectionCard, useUnreadCount } from "../../components/hero";
 import { TilesCard } from "../../components/home-premium";
 import { useAccess } from "../../components/manage";
 import { useChatUnread } from "../../lib/chat";
-import { machineFeatures, orderFeatures, tallyFeatures } from "../../lib/features";
+import { machineFeatures, orderFeatures, tallyFeatures, transportOn } from "../../lib/features";
 import { t } from "../../lib/i18n";
 import { useMachineAccess } from "../../lib/machines";
 import { useSection } from "../../lib/section";
@@ -44,6 +44,7 @@ export default function More() {
     { key: "account", label: m("acct.title"), icon: CircleUserRound, image: "account", color: accents.blue, href: "/account" },
     { key: "about", label: m("about.title"), icon: Info, image: "about", color: accents.purple, href: "/about" },
     // Reports and Support (user, 2026-11-28).
+    ...(transportOn(session) ? [{ key: "transport", label: t("mobile", "treq.tile"), icon: Truck, color: accents.teal, href: "/transport" }] : []),
     ...(access.length ? [{ key: "reports", label: m("home.q_reports"), icon: Info, image: "review", color: accents.purple, href: "/reports" }] : []),
     ...(pin ? [] : [{ key: "support", label: m("home.q_support"), icon: Info, image: "about", color: accents.teal, href: "/support" }]),
   ];

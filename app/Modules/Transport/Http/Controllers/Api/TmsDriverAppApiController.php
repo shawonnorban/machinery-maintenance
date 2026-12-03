@@ -288,7 +288,7 @@ class TmsDriverAppApiController extends ApiController
 
             return [
                 'trip_no' => $t->trip_no, 'status' => $t->status, 'destination' => $t->destination, 'passengers' => $t->passengers,
-                'planned_start' => TransportTime::field($t->planned_start_at), 'started_at' => TransportTime::field($t->started_at), 'ended_at' => TransportTime::field($t->ended_at),
+                'planned_start' => TransportTime::field($t->planned_start_at), 'accepted_at' => TransportTime::field($t->accepted_at), 'started_at' => TransportTime::field($t->started_at), 'ended_at' => TransportTime::field($t->ended_at),
                 'vehicle_id' => $t->vehicle_id, 'reg_no' => $v?->reg_no, 'vehicle' => $v?->name, 'by_day' => $v?->ownership === 'RENTAL', 'start_km' => $t->start_km, 'end_km' => $t->end_km,
                 'expenses' => ($expenses[$t->id] ?? collect())->map(fn ($e) => ['kind' => $e->kind, 'amount' => $e->amount, 'note' => $e->note, 'receipt' => (bool) $e->receipt_photo_id])->values()->all(),
                 'pickups' => ($requests[$t->id] ?? collect())->map(fn (TmsRequest $r) => [

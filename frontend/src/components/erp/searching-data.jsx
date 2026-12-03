@@ -7,6 +7,7 @@ import { Plus, RefreshCw, RotateCcw, Search } from "lucide-react";
 import { Select } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { DatePicker } from "@/components/ui/date-picker";
+import { MultiPick } from "@/components/erp/multi-pick";
 import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useT } from "@/lib/i18n";
@@ -33,8 +34,9 @@ import { useT } from "@/lib/i18n";
 function SearchingData({ fields, values, onSearch, actions = null, addHref = null, title, inline = false, onRefresh }) {
   const t = useT("erp");
   const router = useRouter();
-  const blank = () => Object.fromEntries(fields.map((f) => [f.name, ""]));
-  const [draft, setDraft] = useState(() => ({ ...blank(), ...Object.fromEntries(fields.map((f) => [f.name, values?.[f.name] ?? ""])) }));
+  // `multi` fields hold a list (a dropdown of many ticks); the rest a single value.
+  const blank = () => Object.fromEntries(fields.map((f) => [f.name, f.type === "multi" ? [] : ""]));
+  const [draft, setDraft] = useState(() => ({ ...blank(), ...Object.fromEntries(fields.map((f) => [f.name, values?.[f.name] ?? (f.type === "multi" ? [] : "")])) }));
   const set = (name, value) => setDraft((d) => ({ ...d, [name]: value }));
 
   return (
@@ -51,7 +53,9 @@ function SearchingData({ fields, values, onSearch, actions = null, addHref = nul
         {fields.map((field) => (
           <label key={field.name} className={cn("flex min-w-0 flex-col gap-1.5", inline && "min-w-44 flex-1")}>
             <span className="text-[13px] font-semibold text-foreground">{field.label}</span>
-            {field.type === "select" ? (
+            {field.type === "multi" ? (
+              <MultiPick options={field.options ?? []} value={draft[field.name] ?? []} onChange={(value) => set(field.name, value)} placeholder={field.placeholder ?? t("all")} ariaLabel={field.label} limit={field.limit} />
+            ) : field.type === "select" ? (
               <Select
                 value={draft[field.name] ?? ""}
                 onValueChange={(value) => set(field.name, value ?? "")}

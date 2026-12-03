@@ -538,8 +538,9 @@ const settings = fleetScreen({
 });
 
 async function maintenanceBills() {
-  const [options, initial] = await Promise.all([apiFetch("/transport/options"), apiFetch("/transport/maintenance-bills/summary?by=reg_no")]);
-  return <MaintenanceBills initial={initial} vehicles={options.vehicles.map((v) => ({ value: v.reg_no, label: `${v.reg_no} — ${v.name}` }))} />;
+  // Transport's own workbook layout (user, 2026-12-03): the vehicles down the left, the chosen one's statement by month.
+  const [initial, lists, options] = await Promise.all([apiFetch("/transport/maintenance-bills/summary?by=reg_no"), apiFetch("/transport/maintenance-bills/filters"), apiFetch("/transport/options")]);
+  return <MaintenanceBills initial={initial} lists={lists} workshops={options.workshops ?? []} />;
 }
 
 /** New Request (step 2): the pickup point, where to, when, who travels, the phone the driver calls and why — straight to the Transport admin. */
@@ -597,7 +598,7 @@ async function trips({ permissions }) {
 async function dailyDuty({ permissions }) {
   const [initial, options] = await Promise.all([apiFetch("/transport/duties"), apiFetch("/transport/options")]);
   const canRun = permissions.includes("transport.manage") || permissions.includes("transport.trip");
-  return <DailyDuty initial={initial} drivers={options.drivers} canRun={canRun} />;
+  return <DailyDuty initial={initial} drivers={options.drivers} canRun={canRun} canManage={permissions.includes("transport.manage")} />;
 }
 
 const vehicleOptions = (options) => options.vehicles.map((v) => ({ value: v.id, label: `${v.reg_no} — ${v.name}` }));

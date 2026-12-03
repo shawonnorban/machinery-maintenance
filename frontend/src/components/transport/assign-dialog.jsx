@@ -23,9 +23,9 @@ import { when } from "./shared";
  * in maintenance, no driver), what only warns in amber (papers, licence).
  * Saving with warnings asks once more and keeps them on the trip.
  *
- * @param {{ request?: object, pending?: object[], trip?: object, options: {vehicles: object[], drivers: object[]}, onClose: () => void, onDone: () => void }} props
+ * @param {{ request?: object, also?: string[], pending?: object[], trip?: object, options: {vehicles: object[], drivers: object[]}, onClose: () => void, onDone: () => void }} props
  */
-function AssignDialog({ request, pending = [], trip, options, onClose, onDone }) {
+function AssignDialog({ request, also = [], pending = [], trip, options, onClose, onDone }) {
   const t = useT("transport");
   const toast = useToastManager();
   const editing = Boolean(trip);
@@ -39,7 +39,8 @@ function AssignDialog({ request, pending = [], trip, options, onClose, onDone })
         : [],
     [request, pending],
   );
-  const [picked, setPicked] = useState(() => new Set(request ? [request.request_no] : []));
+  // `also`: the requests ticked together on the list (user, 2026-12-03: several people, one vehicle) — already in.
+  const [picked, setPicked] = useState(() => new Set(request ? [request.request_no, ...also] : []));
   const chosen = request ? [request, ...mates].filter((r) => picked.has(r.request_no)) : [];
   const passengers = editing ? trip.passengers : chosen.reduce((n, r) => n + Number(r.passengers || 0), 0);
   const start = editing ? trip.planned_start_at : chosen.map((r) => r.depart_at).sort()[0];

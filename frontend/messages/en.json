@@ -12651,6 +12651,7 @@
         "saved_note": "Saved records are written to the database and recorded in the audit trail.",
         "no_records": "No records yet.",
         "no_match": "No record matches the search.",
+        "pick_more": "Showing :n of :total — type to narrow.",
         "select": "Select…",
         "first_page": "First page",
         "previous_page": "Previous page",
@@ -36286,6 +36287,9 @@
             "latest": "Latest notifications"
         },
         "drv": {
+            "accept": "Accept",
+            "accepted": "Accepted",
+            "accept_hint": "Accept the trip so the people know you will come.",
             "tab": {
                 "dashboard": "Dashboard",
                 "trips": "Trips",
@@ -37004,6 +37008,82 @@
             "edited": "edited",
             "attachment": "📎 Attachment"
         },
+        "treq": {
+            "to_type": "Type the place, or tap one below",
+            "to_new_place": "A place not in the list — it is sent as you wrote it.",
+            "to_all": "See all places",
+            "am_hint": "Morning",
+            "pm_hint": "Afternoon / night",
+            "title": "Transport",
+            "tile": "Transport",
+            "new": "Ask for a Vehicle",
+            "new_title": "Ask for a Vehicle",
+            "seg": {
+                "open": "Open",
+                "past": "Past"
+            },
+            "empty_open": "No open request. Press \"Ask for a Vehicle\" to ask for one.",
+            "empty_past": "No earlier request.",
+            "step": {
+                "PENDING": "Waiting for Transport",
+                "ASSIGNED": "Vehicle given",
+                "ACCEPTED": "Driver accepted",
+                "IN_PROGRESS": "On the way",
+                "COMPLETED": "Done",
+                "REJECTED": "Not approved",
+                "CANCELLED": "Cancelled",
+                "NO_SHOW": "Missed"
+            },
+            "steps": {
+                "asked": "Asked",
+                "vehicle": "Vehicle",
+                "accepted": "Accepted",
+                "going": "On the way",
+                "done": "Done"
+            },
+            "driver": "Driver",
+            "vehicle": "Vehicle",
+            "call_driver": "Call :phone",
+            "people": ":n person(s)",
+            "reason": "Reason: :reason",
+            "cancel": "Cancel Request",
+            "cancel_ask": "Cancel request :no?",
+            "cancel_yes": "Yes, cancel",
+            "keep": "No",
+            "made": "Request :no sent. Transport has been told; you will hear when a vehicle is given.",
+            "from": "Pickup point",
+            "from_hint": "Where the driver picks you up — road, building, landmark.",
+            "to": "Going to",
+            "to_pick": "Choose the place",
+            "to_other": "Another place (write it)",
+            "to_write": "Write the place",
+            "kind": "Trip",
+            "kind_one": "One way",
+            "kind_round": "Round trip",
+            "date": "Date",
+            "today": "Today",
+            "tomorrow": "Tomorrow",
+            "time": "Starting time",
+            "time_pick": "Choose the time",
+            "hour": "Hour",
+            "minute": "Minute",
+            "done": "Done",
+            "who": "Who travels",
+            "me": "Me",
+            "add_person": "Add a colleague",
+            "pick_person": "Choose a colleague",
+            "guests": "Guests (not in the company)",
+            "phone": "Phone for the driver",
+            "phone_hint": "Left empty, your own phone is given.",
+            "purpose": "Purpose",
+            "remarks": "Remarks",
+            "send": "Send Request",
+            "need_from": "Write the pickup point.",
+            "need_to": "Choose or write where you are going.",
+            "need_time": "Choose the starting time.",
+            "need_who": "Choose who travels.",
+            "need_purpose": "Write the purpose."
+        },
         "acct": {
             "title": "Account",
             "employee_info": "Employee information",
@@ -37378,6 +37458,14 @@
             "TMS_TRIP_ASSIGNED": {
                 "title": "Trip :trip given to you",
                 "body": ":vehicle · :to · :when · :n passenger(s) — pick up: :who"
+            },
+            "TMS_TRIP_ACCEPTED": {
+                "title": "Driver accepted your transport request :no",
+                "body": ":driver (:phone) · :vehicle · :when"
+            },
+            "TMS_TRIP_STARTED": {
+                "title": "Your vehicle is on the way — :no",
+                "body": ":driver (:phone) · :vehicle"
             },
             "MAINTENANCE_DUE": {
                 "title": "Maintenance due: :asset",
@@ -52182,7 +52270,7 @@
             "drivers": "Company drivers (HR employees) and rental drivers (the vendor's, with an RD- code for the driver app), their licence and usual vehicles.",
             "rental-vendors": "Who hires out vehicles and drivers.",
             "rental-contracts": "A vendor's vehicle and how it is billed: by km, by day, a monthly amount or by trip. The rental driver's night bill and OT are paid to the driver separately.",
-            "maintenance-bills": "Workshop bills of each vehicle. The old bills were brought over from norbangroup-erp; new maintenance comes in a later step.",
+            "maintenance-bills": "The maintenance of each vehicle as Transport keeps it: pick a vehicle on the left — its bills by month, the lines of every bill, the Sub Total of each month and the Grand Total. Print it, or take the Excel (one vehicle, or every vehicle a sheet each).",
             "destinations": "Places trips go to, with the one-way distance.",
             "pay-settings": "Duty hours, the night bill (company drivers only), OT (rental drivers) and holiday pay — by the hour or a fixed amount — and the daily duty limit, separately for company and rental drivers. A change is a new row from a date on."
         },
@@ -52256,6 +52344,42 @@
             "limit_hint": "Above this many duty hours in a day a warning is shown; nothing is blocked."
         },
         "bill": {
+            "year": "Year",
+            "bill_no": "Bill No",
+            "workshop": "Workshop",
+            "item": "Item",
+            "statement_title": "Summary of Vehicle Maintenance",
+            "car_no": "Car No",
+            "vehicles_title": "Vehicles (:count)",
+            "find_vehicle": "Find a vehicle",
+            "all": "All Vehicles",
+            "overview_title": "All Vehicles (:count)",
+            "n_bills": ":n bill(s)",
+            "month_of": "Month of : :month",
+            "sub_total": "Sub Total",
+            "grand_total": "Grand Total",
+            "col": {
+                "posting": "Posting",
+                "bill_no": "Bill / Invoice No",
+                "date": "Bill Date",
+                "workshop": "Workshop Name",
+                "type": "Type of Maintenance",
+                "qty": "Qty",
+                "unit": "Unit",
+                "amount": "Amount"
+            },
+            "kpi": {
+                "bills": "Bills",
+                "total": "Grand Total",
+                "workshops": "Workshops",
+                "last": "Last Bill"
+            },
+            "print": "Print",
+            "excel_all": "Excel — All Vehicles",
+            "excel_wait": "Making the workbook — every vehicle takes about half a minute.",
+            "period": "Period",
+            "loading": "Loading…",
+            "no_bills": "No bill for this vehicle under these filters.",
             "edit_btn": "Edit",
             "tabs": {
                 "reg_no": "By Registration No",
@@ -52298,6 +52422,10 @@
             "close": "Close"
         },
         "req": {
+            "give_ticked": "Give One Vehicle (:n)",
+            "tick": "Tick request",
+            "tick_all": "Tick all waiting requests on this page",
+            "one_day_only": "One vehicle takes the requests of one day only — tick requests of the same day.",
             "factory": "Factory",
             "form_title": "Transport Request",
             "form_hint": "Your pickup point and where you go — pick from the list or write the place. The driver calls the contact phone.",
@@ -52364,6 +52492,8 @@
             }
         },
         "trip": {
+            "accepted": "Driver accepted · :when",
+            "not_accepted": "Driver has not accepted yet",
             "no_own_driver": "This vehicle has no driver — choose one.",
             "alternative": "Alternative driver (the vehicle's driver is absent)",
             "alt_driver": "Alternative Driver",
@@ -52614,10 +52744,12 @@
                 "OTHER": "Other"
             },
             "status": {
+                "VOID": "Cancelled",
                 "OPEN": "Open",
                 "CLOSED": "Closed"
             },
             "f": {
+                "odometer": "Odometer (km)",
                 "job_no": "Job No",
                 "kind": "Type",
                 "problem": "Problem / Work",
@@ -52930,6 +53062,122 @@
             "licence_hint": "The licence card, number and expiry readable.",
             "saved": "Photos saved.",
             "col": "Photo"
+        },
+        "post": {
+            "history": "History of this bill's posting",
+            "status": {
+                "NONE": "Not posted",
+                "POSTED": "Posted"
+            },
+            "posted_done": "Posting list :no made — :n bill(s) posted to Accounts.",
+            "post_title": "Post :n Bill(s) to Accounts",
+            "post_hint": "Posting hands the bills to Accounts — the rest is theirs. They go on one posting list (POST-…) with this day; print it to go with the bills. For old bills, put in the day they were posted.",
+            "posted_on": "Posted On",
+            "posted_by": "Posted By",
+            "note": "Note",
+            "post_btn": "Post to Accounts",
+            "undone": "Posting taken back.",
+            "history_title": "Bill :no",
+            "action": {
+                "POSTED": "Posted to Accounts",
+                "POSTED_UNDONE": "Posting taken back"
+            },
+            "no_history": "Not posted yet.",
+            "undo_posted": "Take the posting back",
+            "reason": "Reason",
+            "undo_btn": "Take Back",
+            "sheet_title": "Maintenance Bills Posted to Accounts",
+            "sign_transport": "Posted by (Transport)",
+            "sign_received": "Received by (Accounts)",
+            "lists_title": "Posting Lists",
+            "posting_no": "Posting No",
+            "no_lists": "No bill has been posted yet.",
+            "filter": "Posting",
+            "left_unposted": "Not posted :amount",
+            "lists_btn": "Posting Lists",
+            "tick_open": "Tick all not posted",
+            "untick": "Clear (:n)",
+            "post_n": "Post to Accounts (:n)",
+            "tick_bill": "Tick bill :no",
+            "made_title": "Posting list :no made",
+            "made_desc": ":n bill(s), :amount in all. Print the list to go with the bills.",
+            "print_sheet": "Print Posting List",
+            "v": {
+                "already_posted": "Already posted: :nos.",
+                "nothing_to_undo": "This bill is not posted — nothing to take back."
+            }
+        },
+        "fix": {
+            "log_title": "Corrections",
+            "action": {
+                "EDIT": "Corrected",
+                "CANCEL": "Cancelled",
+                "REOPEN": "Taken back"
+            },
+            "field": {
+                "bill_no": "Bill No",
+                "bill_date": "Bill Date",
+                "workshop": "Workshop",
+                "paid_by": "Paid By",
+                "remarks": "Remarks",
+                "total_amount": "Amount",
+                "lines": "Lines",
+                "kind": "Type",
+                "problem": "Problem",
+                "odometer_km": "Odometer",
+                "status": "Status",
+                "started_at": "Started",
+                "ended_at": "Ended",
+                "start_km": "Start km",
+                "end_km": "End km",
+                "pay_total": "Driver pay",
+                "paid_on": "Paid on",
+                "payment_method": "Paid by",
+                "spent": "Spent",
+                "balance": "Balance",
+                "settled_on": "Settled on"
+            },
+            "reason": "Reason",
+            "save": "Save Correction",
+            "saved": "Correction saved.",
+            "saved_regenerate": "Correction saved — generate the month's driver pay / rental bill again.",
+            "edit": "Correct",
+            "cancel": "Cancel",
+            "trip_title": "Correct Trip :no",
+            "duty_title": "Correct the Day — :no",
+            "times_hint": "The right start and end (and km). The driver's OT and holiday pay are worked out again. Locked once the month's pay or rental bill is approved — take it back first.",
+            "bill_title": "Correct Bill :no",
+            "bill_hint": "Only while the bill is not posted to Accounts. A changed amount reaches Accounts as a draft JV for the difference.",
+            "add_line": "Add Line",
+            "remove_line": "Remove line",
+            "edit_bill": "Correct Bill",
+            "cancel_bill": "Cancel Bill",
+            "posted_locked": "Posted to Accounts — take the posting back first to correct it.",
+            "cancel_bill_title": "Cancel Bill :no",
+            "cancel_bill_hint": "The bill leaves every list and total; its draft JV is reversed. The record stays, marked cancelled.",
+            "job_title": "Correct Job :no",
+            "cancel_job_title": "Cancel Job :no",
+            "cancel_job_hint": "A job opened by mistake. The vehicle comes back into service if no other job is open on it.",
+            "cancel_job": "Cancel Job",
+            "job_cancelled": "Job :no cancelled.",
+            "take_back": "Take Back",
+            "take_back_title": "Take Back :no",
+            "take_back_paid": "The payment is taken back — it becomes Approved again (a vendor's fines settled with it become unpaid).",
+            "take_back_approved": "The approval is taken back — it becomes Draft, to be corrected and approved again.",
+            "reopen": "Reopen",
+            "reopen_title": "Reopen :no",
+            "reopen_advance_hint": "The advance opens again to correct its lines; settle it again afterwards.",
+            "v": {
+                "trip_not_ended": "Only an ended trip is corrected here.",
+                "duty_not_ended": "Only an ended day is corrected here.",
+                "nothing_to_reopen": "Nothing to take back.",
+                "in_payroll": "Already sent to HR Payroll — HR must take it out first.",
+                "bill_not_closed": "Only a closed bill is corrected or cancelled.",
+                "bill_posted": "This bill is posted to Accounts — take the posting back first.",
+                "job_not_open": "Only an open job is corrected or cancelled here.",
+                "pay_approved": "The driver's pay for :month is approved — take it back first.",
+                "rent_approved": "The vehicle's rental bill for :month is approved — take it back first."
+            }
         },
         "sched": {
             "search": "Search",

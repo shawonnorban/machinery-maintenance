@@ -66,15 +66,36 @@ async function bills(filters) {
   }
 }
 
+/** Filters as a query: a list goes as `key[]` once per value (the bills' multi-select dropdowns). */
+function billQuery(values) {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(values ?? {})) {
+    if (Array.isArray(value)) value.forEach((v) => query.append(`${key}[]`, v));
+    else if (value) query.append(key, value);
+  }
+  return query;
+}
+
 /** The bills grouped by registration no, vehicle (name) or workshop, under the same filters. */
 async function billSummary(by, filters) {
-  const query = new URLSearchParams(
-    Object.entries({ by, ...(filters ?? {}) }).filter(([, v]) => v),
-  );
+  const query = billQuery({ by, ...(filters ?? {}) });
   try {
     return {
       status: "ok",
       data: await apiFetch(`/transport/maintenance-bills/summary?${query}`),
+    };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+/** One vehicle's maintenance statement (Transport's own workbook layout), under the same filters. */
+async function billStatement(vehicle, filters) {
+  const query = billQuery({ vehicle, ...(filters ?? {}) });
+  try {
+    return {
+      status: "ok",
+      data: await apiFetch(`/transport/maintenance-bills/statement?${query}`),
     };
   } catch (error) {
     return fail(error);
@@ -92,6 +113,55 @@ async function bill(id) {
   } catch (error) {
     return fail(error);
   }
+}
+
+/** Bills posted to Accounts (2026-12-03): post ticked bills (a posting list), undo one, its history, the posting lists. */
+async function billsPost(payload) {
+  return call("POST", "/maintenance-bills/post", payload);
+}
+async function billPostingUndo(id, reason) {
+  return call("POST", `/maintenance-bills/${encodeURIComponent(id)}/undo`, { reason });
+}
+async function billPostingHistory(id) {
+  return call("GET", `/maintenance-bills/${encodeURIComponent(id)}/posting`);
+}
+async function billPostings() {
+  return call("GET", "/maintenance-bills/postings");
+}
+async function billPostingShow(no) {
+  return call("GET", `/maintenance-bills/postings/${encodeURIComponent(no)}`);
+}
+
+/** Corrections (2026-12-03): a record's log; edit or cancel while still Transport's; take a hand-over back. */
+async function correctionHistory(entity, id) {
+  return call("GET", `/corrections/${entity}/${encodeURIComponent(id)}`);
+}
+async function billEdit(id, payload) {
+  return call("PATCH", `/maintenance-bills/${encodeURIComponent(id)}`, payload);
+}
+async function billCancel(id, reason) {
+  return call("POST", `/maintenance-bills/${encodeURIComponent(id)}/cancel`, { reason });
+}
+async function jobEdit(no, payload) {
+  return call("PATCH", `/maintenance/${encodeURIComponent(no)}`, payload);
+}
+async function jobCancel(no, reason) {
+  return call("POST", `/maintenance/${encodeURIComponent(no)}/cancel`, { reason });
+}
+async function tripCorrect(no, payload) {
+  return call("PATCH", `/trips/${encodeURIComponent(no)}/correct`, payload);
+}
+async function dutyCorrect(id, payload) {
+  return call("PATCH", `/duties/${encodeURIComponent(id)}/correct`, payload);
+}
+async function rentalBillReopen(no, reason) {
+  return call("POST", `/rental-bills/${encodeURIComponent(no)}/reopen`, { reason });
+}
+async function driverPayReopen(id, reason) {
+  return call("POST", `/driver-pay/${encodeURIComponent(id)}/reopen`, { reason });
+}
+async function advanceReopen(no, reason) {
+  return call("POST", `/advances/${encodeURIComponent(no)}/reopen`, { reason });
 }
 
 /** Step 2: one call to the Transport API, answered as {status: "ok", data} or the error. */
@@ -291,6 +361,22 @@ export {
   bills,
   bill,
   billSummary,
+  billStatement,
+  billsPost,
+  billPostingUndo,
+  billPostingHistory,
+  billPostings,
+  billPostingShow,
+  correctionHistory,
+  billEdit,
+  billCancel,
+  jobEdit,
+  jobCancel,
+  tripCorrect,
+  dutyCorrect,
+  rentalBillReopen,
+  driverPayReopen,
+  advanceReopen,
   createRequest,
   requestsList,
   cancelRequest,

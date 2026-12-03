@@ -11,9 +11,11 @@ import { useT } from "@/lib/i18n";
  * A select that takes many values, shown as tags — Brickland's "Floor List"
  * and "Buyer" pickers. Same height, border and focus ring as Select.
  *
- * @param {{ options: { value: string, label: string }[], value: string[], onChange: (v: string[]) => void, placeholder?: string, disabled?: boolean, ariaLabel?: string }} props
+ * `limit`: a long list (thousands of bill nos) draws only its first matches; typing narrows it.
+ *
+ * @param {{ options: { value: string, label: string }[], value: string[], onChange: (v: string[]) => void, placeholder?: string, disabled?: boolean, ariaLabel?: string, limit?: number }} props
  */
-function MultiPick({ options, value, onChange, placeholder = "Select…", disabled = false, ariaLabel }) {
+function MultiPick({ options, value, onChange, placeholder = "Select…", disabled = false, ariaLabel, limit }) {
   const t = useT("erp");
   const [query, setQuery] = useState("");
   const chosen = useMemo(() => new Set(value), [value]);
@@ -65,12 +67,13 @@ function MultiPick({ options, value, onChange, placeholder = "Select…", disabl
             ) : null}
             <div className="overflow-y-auto p-1">
               {visible.length === 0 ? <p className="px-3 py-2 text-sm text-foreground-subtle">{t("no_match")}</p> : null}
-              {visible.map((o) => (
+              {(limit ? visible.slice(0, limit) : visible).map((o) => (
                 <label key={o.value} className="flex cursor-pointer items-center gap-2 rounded-sm px-3 py-2 text-sm hover:bg-surface-muted">
                   <Checkbox checked={chosen.has(o.value)} onCheckedChange={(c) => toggle(o.value, c === true)} />
                   {o.label}
                 </label>
               ))}
+              {limit && visible.length > limit ? <p className="px-3 py-2 text-xs text-foreground-subtle">{t("pick_more", { n: limit, total: visible.length })}</p> : null}
             </div>
           </Popover.Popup>
         </Popover.Positioner>

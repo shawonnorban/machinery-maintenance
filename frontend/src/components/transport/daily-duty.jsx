@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { ChevronLeft, ChevronRight, Flag, Play } from "lucide-react";
+import { ChevronLeft, ChevronRight, Flag, Pencil, Play } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import { useToastManager } from "@/components/ui/toast";
 import { useT } from "@/lib/i18n";
 import { duties as loadDuties, dutyEnd, dutyStart } from "@/app/(app)/transport/[screen]/actions";
 import { PhotoInput } from "./photo-input";
+import { TimesDialog } from "./corrections";
 import { hm, localNow, money, when } from "./shared";
 
 /** "2026-12-05" moved by `days`. */
@@ -44,13 +45,14 @@ function Thumb({ url, label, onOpen }) {
  *
  * @param {{ initial: object, drivers: object[], canRun: boolean }} props
  */
-function DailyDuty({ initial, drivers, canRun }) {
+function DailyDuty({ initial, drivers, canRun, canManage = false }) {
   const t = useT("transport");
   const toast = useToastManager();
   const [data, setData] = useState(initial);
   const [day, setDay] = useState(initial.date);
   const [step, setStep] = useState(null); // {kind: "start"|"end", vehicle?, duty?, km, photo_id, at, alternative, driver_id}
   const [preview, setPreview] = useState(null); // {url, title}
+  const [fixing, setFixing] = useState(null); // an ended day being corrected
   const [busy, startTransition] = useTransition();
 
   function go(next) {
@@ -202,6 +204,11 @@ function DailyDuty({ initial, drivers, canRun }) {
                         <Flag /> {t("duty.end_btn")}
                       </Button>
                     ) : null}
+                    {canManage && d?.status === "CLOSED" ? (
+                      <Button size="sm" variant="outline" onClick={() => setFixing({ ...d, reg_no: v.reg_no })}>
+                        <Pencil /> {t("fix.edit")}
+                      </Button>
+                    ) : null}
                   </td>
                 </tr>
               );
@@ -209,6 +216,19 @@ function DailyDuty({ initial, drivers, canRun }) {
           </tbody>
         </table>
       </section>
+
+      {fixing ? (
+        <TimesDialog
+          entity="DUTY"
+          row={fixing}
+          withKm
+          onClose={() => setFixing(null)}
+          onDone={() => {
+            setFixing(null);
+            go(day);
+          }}
+        />
+      ) : null}
 
       {preview ? (
         <Modal open onOpenChange={(next) => !next && setPreview(null)} title={preview.title} className="max-w-3xl">

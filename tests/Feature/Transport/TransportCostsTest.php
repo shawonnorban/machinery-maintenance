@@ -118,6 +118,72 @@ class TransportCostsTest extends TestCase
         $this->assertSame('AVAILABLE', DB::table('tms_vehicles')->where('id', $this->sedan)->value('status'));
         $this->as()->getJson("/api/v1/erp/transport-service-plans/{$plan}")->assertJsonPath('data.last_km', 4810)->assertJsonPath('data.last_on', '2026-12-03')->assertJsonPath('data.state', 'OK');
         $this->as()->getJson('/api/v1/transport/maintenance-bills/summary?by=workshop')->assertJsonPath('data.rows.0.key', 'N.Islam Automobiles')->assertJsonPath('data.rows.0.amount', '4100.00');
+        // The vehicle's statement, as Transport's workbook lays it out: by month, the bill with its lines, Sub Total, Grand Total.
+        $reg = (string) DB::table('tms_vehicles')->where('id', $this->sedan)->value('reg_no');
+        $this->as()->getJson('/api/v1/transport/maintenance-bills/statement?vehicle='.urlencode($reg))->assertOk()
+            ->assertJsonPath('data.reg_no', $reg)->assertJsonPath('data.total', 4100)->assertJsonPath('data.months.0.label', 'December-2026')
+            ->assertJsonPath('data.months.0.bills.0.bill_no', '1234')->assertJsonPath('data.months.0.bills.0.workshop', 'N.Islam Automobiles')
+            ->assertJsonPath('data.months.0.bills.0.lines.0.item', 'Engine oil')->assertJsonPath('data.months.0.bills.0.lines.0.unit', 'LTR')->assertJsonPath('data.months.0.subtotal', 4100);
+        $this->as()->getJson('/api/v1/transport/maintenance-bills/statement?vehicle='.urlencode($reg).'&from=2027-01-01')->assertOk()->assertJsonPath('data', null);
+        // The dropdowns (year, bill no, workshop, item), each taking several.
+        $this->as()->getJson('/api/v1/transport/maintenance-bills/filters')->assertOk()->assertJsonPath('data.years', [2026])->assertJsonPath('data.bill_nos', ['1234'])
+            ->assertJsonPath('data.workshops', ['N.Islam Automobiles'])->assertJsonPath('data.items', ['Engine oil', 'Oil filter']);
+        $this->as()->getJson('/api/v1/transport/maintenance-bills/statement?vehicle='.urlencode($reg).'&years[]=2025&years[]=2026&items[]=Oil%20filter&workshops[]=N.Islam%20Automobiles')
+            ->assertOk()->assertJsonPath('data.bills', 1);
+        $this->as()->getJson('/api/v1/transport/maintenance-bills/summary?by=reg_no&bill_nos[]=999')->assertJsonPath('data.summary.bills', 0);
+
+        // Posting (2026-12-03): posting = handing the bill to Accounts, on a posting list; taken back only with a reason.
+        $billId = (string) DB::table('tms_maintenance_bills')->where('job_no', $job)->value('id');
+        $this->as()->getJson('/api/v1/transport/maintenance-bills/statement?vehicle='.urlencode($reg))->assertJsonPath('data.months.0.bills.0.posting.status', 'NONE')
+            ->assertJsonPath('data.posting.none', 4100);
+        $manager = app(IssueApiToken::class)->forUser(TenantFixture::user($this->delta, 'FACTORY_MANAGER', 'fm.post@delta.test'), $this->delta->id, 'Test token')['plain'];
+        $this->withToken($manager)->postJson('/api/v1/transport/maintenance-bills/post', ['bill_ids' => [$billId], 'posted_on' => '2026-12-03'])->assertForbidden();
+        $list = $this->as()->postJson('/api/v1/transport/maintenance-bills/post', ['bill_ids' => [$billId], 'posted_on' => '2026-12-03', 'note' => 'December file'])->assertCreated()
+            ->assertJsonPath('data.bills.0.bill_no', '1234')->assertJsonPath('data.amount', '4100')->json('data.posting_no');
+        $this->assertMatchesRegularExpression('/^POST-\d{4}-0001$/', $list);
+        $this->as()->postJson('/api/v1/transport/maintenance-bills/post', ['bill_ids' => [$billId], 'posted_on' => '2026-12-03'])->assertUnprocessable()->assertJsonValidationErrors('bill_ids');
+        $this->as()->getJson('/api/v1/transport/maintenance-bills/statement?vehicle='.urlencode($reg))->assertJsonPath('data.months.0.bills.0.posting.status', 'POSTED')
+            ->assertJsonPath('data.months.0.bills.0.posting.posting_no', $list)->assertJsonPath('data.posting.posted', 4100);
+        $this->as()->getJson('/api/v1/transport/maintenance-bills/summary?by=reg_no&posting[]=NONE')->assertJsonPath('data.summary.bills', 0);
+        $this->as()->getJson('/api/v1/transport/maintenance-bills/postings')->assertJsonPath('data.0.posting_no', $list)->assertJsonPath('data.0.bills', 1);
+        $this->as()->getJson("/api/v1/transport/maintenance-bills/postings/{$list}")->assertOk()->assertJsonPath('data.note', 'December file');
+        $this->as()->postJson("/api/v1/transport/maintenance-bills/{$billId}/undo", [])->assertUnprocessable()->assertJsonValidationErrors('reason');
+        $this->as()->postJson("/api/v1/transport/maintenance-bills/{$billId}/undo", ['reason' => 'Wrong bill handed over'])->assertOk()->assertJsonPath('data.status', 'NONE');
+        $this->as()->postJson("/api/v1/transport/maintenance-bills/{$billId}/undo", ['reason' => 'again'])->assertUnprocessable();
+        $this->as()->getJson("/api/v1/transport/maintenance-bills/{$billId}/posting")->assertOk()->assertJsonCount(2, 'data.rows')
+            ->assertJsonPath('data.rows.0.action', 'POSTED_UNDONE')->assertJsonPath('data.rows.1.action', 'POSTED');
+        // Corrections (2026-12-03): a bill not posted is corrected with the reason, every change logged; once posted it is locked.
+        $fix = ['reason' => 'Oil was 5 litres', 'bill_no' => '1234', 'bill_date' => '2026-12-03', 'workshop_id' => $workshop,
+            'lines' => [['item_name' => 'Engine oil', 'quantity' => 5, 'unit' => 'LTR', 'amount' => 4000], ['item_name' => 'Oil filter', 'quantity' => 1, 'unit' => 'PCS', 'amount' => 900]]];
+        $this->as()->patchJson("/api/v1/transport/maintenance-bills/{$billId}", array_merge($fix, ['reason' => '']))->assertUnprocessable()->assertJsonValidationErrors('reason');
+        $this->as()->patchJson("/api/v1/transport/maintenance-bills/{$billId}", $fix)->assertOk()->assertJsonPath('data.total_amount', '4900.00');
+        $this->as()->getJson('/api/v1/transport/maintenance-bills/statement?vehicle='.urlencode($reg))->assertJsonPath('data.total', 4900)->assertJsonPath('data.months.0.bills.0.lines.0.qty', 5);
+        $log = $this->as()->getJson("/api/v1/transport/corrections/BILL/{$billId}")->assertOk()->assertJsonPath('data.0.action', 'EDIT')->assertJsonPath('data.0.reason', 'Oil was 5 litres')->json('data.0.changes');
+        $this->assertSame(['4100', '4900'], $log['total_amount']);
+        $this->as()->postJson('/api/v1/transport/maintenance-bills/post', ['bill_ids' => [$billId], 'posted_on' => '2026-12-03'])->assertCreated();
+        $this->as()->patchJson("/api/v1/transport/maintenance-bills/{$billId}", $fix)->assertUnprocessable()->assertJsonValidationErrors('reason');
+        $this->as()->postJson("/api/v1/transport/maintenance-bills/{$billId}/cancel", ['reason' => 'x'])->assertUnprocessable();
+        $this->as()->postJson("/api/v1/transport/maintenance-bills/{$billId}/undo", ['reason' => 'Correct it first'])->assertOk();
+        // An open job is corrected or cancelled; the vehicle comes back into service.
+        $other = $this->as()->postJson('/api/v1/transport/maintenance', ['vehicle_id' => $this->sedan, 'kind' => 'BREAKDOWN', 'problem' => 'Noise'])->assertCreated()->json('data.job_no');
+        $this->as()->patchJson("/api/v1/transport/maintenance/{$other}", ['reason' => 'Wrong kind', 'kind' => 'OTHER', 'problem' => 'AC noise'])->assertOk();
+        $this->assertSame('OTHER', DB::table('tms_maintenance_bills')->where('job_no', $other)->value('kind'));
+        $this->as()->postJson("/api/v1/transport/maintenance/{$other}/cancel", ['reason' => 'Opened by mistake'])->assertOk()->assertJsonPath('data.status', 'VOID');
+        $this->assertSame('AVAILABLE', DB::table('tms_vehicles')->where('id', $this->sedan)->value('status'));
+        $this->as()->getJson("/api/v1/transport/maintenance/{$other}")->assertJsonPath('data.status', 'VOID');
+        // An old bill is posted with its day put in by hand.
+        $this->as()->postJson('/api/v1/transport/maintenance-bills/post', ['bill_ids' => [$billId], 'posted_on' => '2025-06-30'])->assertCreated();
+        $book = $this->as()->get('/api/v1/transport/maintenance-bills/export?vehicle='.urlencode($reg));
+        $book->assertOk()->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        $path = tempnam(sys_get_temp_dir(), 'vm').'.xlsx';
+        file_put_contents($path, $book->streamedContent());
+        $sheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($path)->getActiveSheet();
+        $this->assertSame('Month Of : December-2026', $sheet->getCell('A4')->getValue());
+        $this->assertSame('1234', (string) $sheet->getCell('A5')->getValue());
+        $this->assertSame('Sub Total', $sheet->getCell('A7')->getValue());
+        $this->assertSame('=SUM(G5:G6)', $sheet->getCell('G7')->getValue());
+        $this->assertTrue(isset($sheet->getMergeCells()['A5:A6']));
+        @unlink($path);
         $this->as()->postJson("/api/v1/transport/maintenance/{$job}/close", ['bill_no' => '1', 'bill_date' => '2026-12-03', 'workshop_id' => $workshop, 'lines' => [['item_name' => 'x', 'amount' => 1]]])->assertUnprocessable();
 
         // A name written another way is merged into the right workshop: its bills move and take the name.
@@ -163,6 +229,13 @@ class TransportCostsTest extends TestCase
         $this->as()->postJson("/api/v1/transport/rental-bills/generate?month={$month}")->assertJsonPath('data.made', 0)->assertJsonPath('data.rows.0.km', 400);
         $this->as()->postJson("/api/v1/transport/rental-bills/{$bill['bill_no']}/pay", ['paid_on' => $day->addDays(5)->toDateString()])->assertOk()->assertJsonPath('data.status', 'PAID');
         $this->assertSame('PAID', DB::table('tms_fines')->where('case_no', 'DMP-778899')->value('status'));
+        // Taken back (2026-12-03): Paid → Approved (the vendor's fine unpaid again) → Draft.
+        $this->as()->postJson("/api/v1/transport/rental-bills/{$bill['bill_no']}/reopen", ['reason' => 'Payment not made yet'])->assertOk()->assertJsonPath('data.status', 'APPROVED');
+        $this->assertSame('UNPAID', DB::table('tms_fines')->where('case_no', 'DMP-778899')->value('status'));
+        $this->as()->postJson("/api/v1/transport/rental-bills/{$bill['bill_no']}/reopen", ['reason' => 'Days to check'])->assertOk()->assertJsonPath('data.status', 'DRAFT');
+        $this->as()->postJson("/api/v1/transport/rental-bills/{$bill['bill_no']}/reopen", ['reason' => 'again'])->assertUnprocessable();
+        $this->as()->postJson("/api/v1/transport/rental-bills/{$bill['bill_no']}/approve")->assertOk();
+        $this->as()->postJson("/api/v1/transport/rental-bills/{$bill['bill_no']}/pay", ['paid_on' => $day->addDays(5)->toDateString()])->assertOk();
 
         // By km, a second contract of another month: km × rate.
         $this->as()->patchJson("/api/v1/erp/transport-contracts/{$contract}", ['billing_type' => 'KM', 'rate' => 25])->assertOk();
@@ -186,6 +259,17 @@ class TransportCostsTest extends TestCase
         $this->as()->postJson("/api/v1/transport/driver-pay/{$pay['id']}/pay", [])->assertUnprocessable()->assertJsonValidationErrors('payment_method');
         $this->as()->postJson("/api/v1/transport/driver-pay/{$pay['id']}/pay", ['payment_method' => 'BKASH', 'payment_ref' => 'TX99'])->assertOk()
             ->assertJsonPath('data.status', 'PAID')->assertJsonPath('data.payment_method', 'BKASH');
+
+        // Corrections: a day of an approved month is locked; the approval and the payment are taken back first, then the day corrected.
+        $dutyId = (string) DB::table('tms_duties')->whereDate('duty_date', $day->toDateString())->value('id');
+        $correct = ['reason' => 'He left at 20:00', 'started_at' => $day->toDateString().'T07:00', 'ended_at' => $day->toDateString().'T20:00', 'start_km' => 5000, 'end_km' => 5100];
+        $this->as()->patchJson("/api/v1/transport/duties/{$dutyId}/correct", $correct)->assertUnprocessable()->assertJsonValidationErrors('reason');
+        $this->as()->postJson("/api/v1/transport/driver-pay/{$pay['id']}/reopen", ['reason' => 'Paid by mistake'])->assertOk()->assertJsonPath('data.status', 'APPROVED');
+        $this->as()->postJson("/api/v1/transport/driver-pay/{$pay['id']}/reopen", ['reason' => 'A day is wrong'])->assertOk()->assertJsonPath('data.status', 'DRAFT');
+        $this->as()->patchJson("/api/v1/transport/duties/{$dutyId}/correct", $correct)->assertOk()->assertJsonPath('data.pay_total', '120.00')->assertJsonPath('data.regenerate', true);
+        $this->as()->postJson("/api/v1/transport/driver-pay/generate?month={$month}")->assertOk()->assertJsonPath('data.rows.0.total', '180.00');
+        $this->as()->getJson("/api/v1/transport/corrections/DUTY/{$dutyId}")->assertJsonPath('data.0.changes.ended_at.1', $day->toDateString().'T20:00');
+        $this->as()->getJson("/api/v1/transport/corrections/DRIVER_PAY/{$pay['id']}")->assertJsonCount(2, 'data');
 
         // Only who may approve approves.
         $manager = app(IssueApiToken::class)->forUser(TenantFixture::user($this->delta, 'FACTORY_MANAGER', 'manager@delta.test'), $this->delta->id, 'Test token')['plain'];

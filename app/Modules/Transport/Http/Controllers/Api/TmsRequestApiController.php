@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Transport\Http\Controllers\Api;
 
+use App\Modules\Platform\Support\LicensedModules;
 use App\Modules\Transport\Models\TmsRequest;
 use App\Modules\Transport\Models\TmsRequestPassenger;
 use App\Modules\Transport\Models\TmsTrip;
@@ -82,6 +83,8 @@ class TmsRequestApiController extends ApiController
             'depart_at' => ['nullable', 'date'],
             'passenger_ids' => ['nullable', 'string', 'max:8000'],
             'extra_passengers' => ['nullable', 'integer', 'min:0', 'max:200'],
+            // The requester travels too (the app's "Me"), whether or not he is in HR.
+            'with_me' => ['nullable', 'boolean'],
             'purpose' => ['required', 'string', 'max:2000'],
             'remarks' => ['nullable', 'string', 'max:2000'],
         ]);
@@ -99,9 +102,13 @@ class TmsRequestApiController extends ApiController
         $me = TransportTime::employeeOf($user, $company);
         $ids = array_values(array_unique(array_filter(explode(',', (string) ($data['passenger_ids'] ?? '')))));
         $people = DB::table('hr_employees')->where('company_id', $company)->whereIn('id', $ids)->get(['id', 'name', 'mobile']);
-        // With nobody named, the requester travels.
-        if ($people->isEmpty() && $me && (int) ($data['extra_passengers'] ?? 0) === 0) {
-            $people = collect([(object) ['id' => $me->id, 'name' => $me->name, 'mobile' => $me->mobile]]);
+        // With nobody named, the requester travels; so does he when he says so (by HR record, else by his login's name).
+        $self = $me ? (object) ['id' => $me->id, 'name' => $me->name, 'mobile' => $me->mobile] : null;
+        if (! empty($data['with_me']) && ! $people->contains(fn ($p) => $me && $p->id === $me->id)) {
+            $self ??= (object) ['id' => null, 'name' => (string) DB::table('users')->where('id', $user)->value('name'), 'mobile' => DB::table('users')->where('id', $user)->value('phone')];
+            $people->prepend($self);
+        } elseif ($people->isEmpty() && $self && (int) ($data['extra_passengers'] ?? 0) === 0) {
+            $people = collect([$self]);
         }
         $count = max(1, $people->count() + (int) ($data['extra_passengers'] ?? 0));
 
@@ -168,6 +175,8 @@ class TmsRequestApiController extends ApiController
         if ($this->caller()->isMachine() || ! $this->caller()->auditUserId()) {
             abort(403);
         }
+        // Only where the platform has switched Transport on for the company.
+        abort_unless(LicensedModules::isEnabled((string) app(TenantContext::class)->companyId(), 'TRANSPORT'), 403);
     }
 
     /** A trip left with no request of its own is cancelled. */
@@ -182,6 +191,12 @@ class TmsRequestApiController extends ApiController
             return;
         }
         $left > 0 ? $trip->update(['passengers' => $left]) : $trip->update(['status' => 'CANCELLED', 'cancel_reason' => __($reasonKey)]);
+    }
+
+    /** A raw (UTC) time column, as the screens read it. */
+    private static function at(?string $value): ?string
+    {
+        return $value ? TransportTime::field(\Carbon\CarbonImmutable::parse($value, 'UTC')) : null;
     }
 
     private function find(string $no): TmsRequest
@@ -207,7 +222,7 @@ class TmsRequestApiController extends ApiController
         $destinations = DB::table('tms_destinations')->whereIn('id', $rows->pluck('from_destination_id')->merge($rows->pluck('to_destination_id'))->filter()->unique())->pluck('name', 'id');
         $users = DB::table('users')->whereIn('id', $rows->pluck('requested_by')->merge($rows->pluck('decided_by'))->filter()->unique())->pluck('name', 'id');
         $trips = DB::table('tms_trips as t')->join('tms_vehicles as v', 'v.id', '=', 't.vehicle_id')->join('tms_drivers as d', 'd.id', '=', 't.driver_id')
-            ->whereIn('t.id', $rows->pluck('trip_id')->filter()->unique())->get(['t.id', 't.trip_no', 't.status', 'v.reg_no', 'v.name as vehicle', 'd.name as driver', 'd.phone as driver_phone'])->keyBy('id');
+            ->whereIn('t.id', $rows->pluck('trip_id')->filter()->unique())->get(['t.id', 't.trip_no', 't.status', 't.accepted_at', 't.started_at', 't.ended_at', 'v.reg_no', 'v.name as vehicle', 'd.name as driver', 'd.phone as driver_phone'])->keyBy('id');
         $factory = __('transport.req.factory');
 
         return $rows->map(function (TmsRequest $r) use ($passengers, $destinations, $users, $trips, $factory): array {
@@ -226,6 +241,8 @@ class TmsRequestApiController extends ApiController
                 'requested_by' => $users[$r->requested_by] ?? null, 'decided_by' => $users[$r->decided_by] ?? null,
                 'trip_no' => $trip?->trip_no, 'trip_status' => $trip?->status, 'reg_no' => $trip?->reg_no, 'vehicle' => $trip?->vehicle,
                 'driver' => $trip?->driver, 'driver_phone' => $trip?->driver_phone,
+                // The driver's steps, for the requester's app (user, 2026-12-03).
+                'accepted_at' => self::at($trip?->accepted_at), 'started_at' => self::at($trip?->started_at), 'ended_at' => self::at($trip?->ended_at),
                 'created_at' => $r->created_at?->toIso8601String(),
             ];
         })->all();

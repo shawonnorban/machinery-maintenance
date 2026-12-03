@@ -52,6 +52,7 @@ return [
     'saved_note' => 'Saved records are written to the database and recorded in the audit trail.',
     'no_records' => 'No records yet.',
     'no_match' => 'No record matches the search.',
+    'pick_more' => 'Showing :n of :total — type to narrow.',
     'select' => 'Select…',
     'first_page' => 'First page',
     'previous_page' => 'Previous page',

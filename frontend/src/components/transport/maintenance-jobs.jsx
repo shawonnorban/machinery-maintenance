@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Eye, Plus, Trash2, Wrench, CheckCheck } from "lucide-react";
+import { Ban, Eye, Pencil, Plus, Trash2, Wrench, CheckCheck } from "lucide-react";
 import { RecordsGrid } from "@/components/erp/records-grid";
 import { UomSelect } from "@/components/erp/uom-select";
 import { Modal } from "@/components/ui/modal";
@@ -11,7 +11,8 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useToastManager } from "@/components/ui/toast";
 import { useT } from "@/lib/i18n";
-import { maintenanceClose, maintenanceList, maintenanceOpen, maintenanceShow } from "@/app/(app)/transport/[screen]/actions";
+import { jobCancel, jobEdit, maintenanceClose, maintenanceList, maintenanceOpen, maintenanceShow } from "@/app/(app)/transport/[screen]/actions";
+import { CorrectionLog, ReasonDialog } from "./corrections";
 import { localNow, money, when } from "./shared";
 
 const KINDS = ["PREVENTIVE", "BREAKDOWN", "OTHER"];
@@ -33,6 +34,7 @@ function MaintenanceJobs({ initial, vehicles, plans, workshops }) {
   const [opening, setOpening] = useState(null);
   const [closing, setClosing] = useState(null);
   const [viewing, setViewing] = useState(null);
+  const [fixing, setFixing] = useState(null); // {job, kind: "edit"|"cancel", form}
   const [busy, startTransition] = useTransition();
   const kinds = Object.fromEntries(KINDS.map((k) => [k, t(`mt.kind.${k}`)]));
   const fail = (result) => toast.add({ title: Object.values(result.errors ?? {})[0]?.[0] ?? result.message, type: "danger" });
@@ -97,7 +99,7 @@ function MaintenanceJobs({ initial, vehicles, plans, workshops }) {
           title: t("mt.title", { count: rows.length }),
           exportLabel: t("bill.excel"),
           searchLabel: t("bill.filters"),
-          pick: { key: "status", label: t("f.status"), all: t("all"), options: ["OPEN", "CLOSED"].map((s) => ({ value: s, label: t(`mt.status.${s}`) })) },
+          pick: { key: "status", label: t("f.status"), all: t("all"), options: ["OPEN", "CLOSED", "VOID"].map((s) => ({ value: s, label: t(`mt.status.${s}`) })) },
           action: (
             <Button onClick={() => setOpening({ vehicle_id: "", kind: "BREAKDOWN", service_plan_id: "", problem: "", odometer_km: "", opened_at: localNow() })}>
               <Plus /> {t("mt.new")}
@@ -114,7 +116,7 @@ function MaintenanceJobs({ initial, vehicles, plans, workshops }) {
           { key: "days_out", label: t("mt.f.days_out"), type: "number" },
           { key: "workshop_name", label: t("f.workshop") },
           { key: "total_amount", label: t("f.amount"), type: "number", format: money },
-          { key: "status", label: t("f.status"), type: "badge", labels: { OPEN: t("mt.status.OPEN"), CLOSED: t("mt.status.CLOSED") }, tones: { OPEN: "warning", CLOSED: "success" } },
+          { key: "status", label: t("f.status"), type: "badge", labels: { OPEN: t("mt.status.OPEN"), CLOSED: t("mt.status.CLOSED"), VOID: t("mt.status.VOID") }, tones: { OPEN: "warning", CLOSED: "success", VOID: "neutral" } },
         ]}
         rowActions={[
           { key: "view", label: t("view"), icon: <Eye className="size-4" />, onClick: view },
@@ -126,8 +128,69 @@ function MaintenanceJobs({ initial, vehicles, plans, workshops }) {
               setClosing({ job: r, form: { bill_no: "", bill_date: localNow().slice(0, 10), workshop_id: "", paid_by: "COMPANY", odometer_km: r.odometer_km ?? "", closed_at: localNow() }, lines: [blankLine(), blankLine()] }),
             disabled: (r) => r.status !== "OPEN",
           },
+          // A wrong open job corrected or cancelled, with the reason (2026-12-03); a closed one is corrected on Maintenance Bills.
+          { key: "fix", label: t("fix.edit"), icon: <Pencil className="size-4" />, onClick: (r) => setFixing({ job: r, kind: "edit", form: { kind: r.kind, problem: r.problem ?? "", odometer_km: r.odometer_km ?? "", reason: "" } }), disabled: (r) => r.status !== "OPEN" },
+          { key: "cancel", label: t("fix.cancel"), icon: <Ban className="size-4" />, onClick: (r) => setFixing({ job: r, kind: "cancel" }), disabled: (r) => r.status !== "OPEN" },
         ]}
       />
+
+      {fixing?.kind === "edit" ? (
+        <Modal open onOpenChange={(next) => !next && setFixing(null)} title={t("fix.job_title", { no: fixing.job.job_no })} className="max-w-xl">
+          <div className="flex flex-col gap-3">
+            <label className="flex flex-col gap-1.5 text-sm font-semibold">
+              {t("mt.f.kind")} *
+              <Select value={fixing.form.kind} onValueChange={(v) => setFixing((f) => ({ ...f, form: { ...f.form, kind: v } }))} options={KINDS.map((k) => ({ value: k, label: kinds[k] }))} aria-label={t("mt.f.kind")} />
+            </label>
+            <label className="flex flex-col gap-1.5 text-sm font-semibold">
+              {t("mt.f.problem")} *
+              <Textarea rows={3} value={fixing.form.problem} onChange={(e) => setFixing((f) => ({ ...f, form: { ...f.form, problem: e.target.value } }))} />
+            </label>
+            <label className="flex flex-col gap-1.5 text-sm font-semibold">
+              {t("mt.f.odometer")}
+              <Input type="number" min="0" value={fixing.form.odometer_km} onChange={(e) => setFixing((f) => ({ ...f, form: { ...f.form, odometer_km: e.target.value } }))} />
+            </label>
+            <label className="flex flex-col gap-1.5 text-sm font-semibold">
+              {t("fix.reason")} *
+              <Textarea rows={2} value={fixing.form.reason} onChange={(e) => setFixing((f) => ({ ...f, form: { ...f.form, reason: e.target.value } }))} />
+            </label>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setFixing(null)}>
+                {t("bill.close")}
+              </Button>
+              <Button
+                disabled={busy || !fixing.form.reason.trim() || !fixing.form.problem.trim()}
+                onClick={() =>
+                  startTransition(async () => {
+                    const f = fixing.form;
+                    const result = await jobEdit(fixing.job.job_no, { reason: f.reason, kind: f.kind, problem: f.problem, odometer_km: f.odometer_km === "" ? null : f.odometer_km });
+                    if (result.status !== "ok") return fail(result);
+                    toast.add({ title: t("fix.saved"), type: "success" });
+                    setFixing(null);
+                    reload();
+                  })
+                }
+              >
+                {t("fix.save")}
+              </Button>
+            </div>
+            <CorrectionLog entity="JOB" id={fixing.job.id} />
+          </div>
+        </Modal>
+      ) : null}
+      {fixing?.kind === "cancel" ? (
+        <ReasonDialog
+          title={t("fix.cancel_job_title", { no: fixing.job.job_no })}
+          description={t("fix.cancel_job_hint")}
+          confirmLabel={t("fix.cancel_job")}
+          run={(reason) => jobCancel(fixing.job.job_no, reason)}
+          onClose={() => setFixing(null)}
+          onDone={() => {
+            toast.add({ title: t("fix.job_cancelled", { no: fixing.job.job_no }), type: "success" });
+            setFixing(null);
+            reload();
+          }}
+        />
+      ) : null}
 
       {opening ? (
         <Modal open onOpenChange={(next) => !next && setOpening(null)} title={t("mt.new")}>

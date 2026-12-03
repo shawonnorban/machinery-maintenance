@@ -1,0 +1,20 @@
+[
+  {"goto": "/transport/maintenance-bills"},
+  {"wait": 8000},
+  {"fill": "Find a vehicle", "sel": "input[aria-label='Find a vehicle']", "text": "7042"},
+  {"wait": 800},
+  {"click": "button:has-text('7042')", "after": 10000},
+  {"click": "input[aria-label='Tick bill 1591']", "after": 400},
+  {"click": "input[aria-label='Tick bill 1123']", "after": 600},
+  {"shot": "f1-ticked"},
+  {"click": "role=button[name='Post to Accounts (2)']", "after": 2500},
+  {"shot": "f2-post-dialog"},
+  {"click": "role=dialog >> role=button[name='Post to Accounts']", "after": 15000},
+  {"shot": "f3-made"},
+  {"printpdf": "role=dialog >> role=button[name='Print Posting List']", "as": "f4-posting-list"},
+  {"press": "Escape"},
+  {"wait": 12000},
+  {"shot": "f5-statement"},
+  {"click": "button[title=\"History of this bill's posting\"] >> nth=2", "after": 20000},
+  {"shot": "f6-history"}
+]

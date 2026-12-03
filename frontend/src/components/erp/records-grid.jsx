@@ -92,7 +92,7 @@ function isActive(value) {
  * that card's table: upper-case headings that do not sort, a blank action
  * heading, every row and no pager.
  */
-function RecordsGrid({ columns, rows, rowKey = "id", lockedField, exportName = "records", edit, remove, deleteDescription, deleteLabels: deleteLabelsProp, rowAction, rowOpen, rowActions, searchable = true, header, emptyText, emptyState, plain = false, rowLink, view }) {
+function RecordsGrid({ columns, rows, rowKey = "id", lockedField, exportName = "records", edit, remove, deleteDescription, deleteLabels: deleteLabelsProp, rowAction, rowOpen, rowActions, searchable = true, header, emptyText, emptyState, plain = false, rowLink, view, select }) {
   const t = useT("erp");
   const router = useRouter();
   const toastManager = useToastManager();
@@ -150,6 +150,8 @@ function RecordsGrid({ columns, rows, rowKey = "id", lockedField, exportName = "
   const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const current = Math.min(page, pages);
   const shown = filtered.slice((current - 1) * pageSize, current * pageSize);
+  // The rows on this page that may be ticked (`select.can`).
+  const selectable = select ? shown.filter((row) => select.can?.(row) ?? true) : [];
   const from = filtered.length === 0 ? 0 : (current - 1) * pageSize + 1;
   const to = Math.min(current * pageSize, filtered.length);
 
@@ -384,6 +386,7 @@ function RecordsGrid({ columns, rows, rowKey = "id", lockedField, exportName = "
             {/* Columns sharing a `group` sit under one heading, Brickland's two-row header ("DAY (8:30-20:30)" over Qty and Roll). */}
             {grouped ? (
               <tr className="bg-brand text-left text-brand-foreground">
+                {select ? <th rowSpan={2} className="w-10 px-3" /> : null}
                 {groupSpans(columns).map(({ column, index, span }) =>
                   column.group ? (
                     <th key={`g-${index}`} colSpan={span} className="border-b border-l border-white/20 px-4 py-2 text-center text-xs font-semibold tracking-wide whitespace-nowrap uppercase first:border-l-0">
@@ -398,6 +401,18 @@ function RecordsGrid({ columns, rows, rowKey = "id", lockedField, exportName = "
             ) : null}
             <tr className="bg-brand text-left text-brand-foreground">
               {/* Two columns may read one field ("Active?" and "Status"), so the key carries the position too. */}
+              {select && !grouped ? (
+                // `select`: tick rows for a job done to several at once (Transport — one vehicle for many requests).
+                <th className="w-10 px-3">
+                  <input
+                    type="checkbox"
+                    aria-label={select.allLabel ?? t("select")}
+                    className="size-4 accent-white"
+                    checked={selectable.length > 0 && selectable.every((row) => select.keys.has(row[rowKey]))}
+                    onChange={(event) => select.onChange(new Set(event.target.checked ? selectable.map((row) => row[rowKey]) : []))}
+                  />
+                </th>
+              ) : null}
               {columns.map((column, index) => (grouped && !column.group ? null : headCell(column, index)))}
               {hasActions && !grouped ? <th className="px-4 py-3 text-right text-[13px] font-semibold tracking-wide uppercase">{plain ? <span className="sr-only">{t("action")}</span> : t("action")}</th> : null}
             </tr>
@@ -405,7 +420,7 @@ function RecordsGrid({ columns, rows, rowKey = "id", lockedField, exportName = "
           <tbody>
             {shown.length === 0 ? (
               <tr>
-                <td colSpan={columns.length + (hasActions ? 1 : 0)} className="px-4 py-10 text-center text-foreground-muted">
+                <td colSpan={columns.length + (hasActions ? 1 : 0) + (select ? 1 : 0)} className="px-4 py-10 text-center text-foreground-muted">
                   {rows.length === 0 && !filtering ? (emptyText ?? t("no_records")) : t("no_match")}
                 </td>
               </tr>
@@ -413,7 +428,25 @@ function RecordsGrid({ columns, rows, rowKey = "id", lockedField, exportName = "
               shown.map((row) => {
                 const locked = lockedField ? Boolean(row[lockedField]) : false;
                 return (
-                  <tr key={row[rowKey]} className="border-b border-border last:border-0 hover:bg-surface-muted/50">
+                  <tr key={row[rowKey]} className={cn("border-b border-border last:border-0 hover:bg-surface-muted/50", select?.keys.has(row[rowKey]) && "bg-brand-subtle/60")}>
+                    {select ? (
+                      <td className="w-10 px-3 align-middle">
+                        {(select.can?.(row) ?? true) ? (
+                          <input
+                            type="checkbox"
+                            aria-label={`${select.rowLabel ?? t("select")} ${row[rowKey]}`}
+                            className="size-4 accent-[var(--color-brand)]"
+                            checked={select.keys.has(row[rowKey])}
+                            onChange={(event) => {
+                              const next = new Set(select.keys);
+                              if (event.target.checked) next.add(row[rowKey]);
+                              else next.delete(row[rowKey]);
+                              select.onChange(next);
+                            }}
+                          />
+                        ) : null}
+                      </td>
+                    ) : null}
                     {columns.map((column, index) => (
                       <td key={`${index}-${column.key}`} className={cn("px-4 py-3.5 align-middle", alignClass(column))}>
                         <Cell column={column} row={row} t={t} />

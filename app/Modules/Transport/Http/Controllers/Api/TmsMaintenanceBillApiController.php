@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Transport\Http\Controllers\Api;
 
+use App\Modules\Transport\Support\MaintenanceStatement;
 use App\Shared\Http\Api\ApiController;
 use App\Shared\Http\Api\ApiResponse;
 use App\Shared\Tenancy\TenantContext;
@@ -12,6 +13,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Maintenance Bills (AnnotechERP 39): the workshop bills brought over from
@@ -68,16 +71,19 @@ class TmsMaintenanceBillApiController extends ApiController
         [$group, $label] = self::GROUPS[$by];
         $query = $this->filtered($request);
 
-        $total = (clone $query)->selectRaw('count(*) as bills, coalesce(sum(b.total_amount), 0) as amount, count(distinct b.vehicle_id) as vehicles')->first();
+        $total = (clone $query)->selectRaw("count(*) as bills, coalesce(sum(b.total_amount), 0) as amount, count(distinct b.vehicle_id) as vehicles,
+            coalesce(sum(case when b.posting_status <> 'POSTED' then b.total_amount else 0 end), 0) as unposted")->first();
         $rows = $query->groupByRaw($group)
             ->selectRaw("{$label} as \"key\", count(*) as bills, count(distinct b.vehicle_id) as vehicles, count(distinct coalesce(nullif(trim(b.workshop_name), ''), '—')) as workshops,
                 coalesce(sum(b.total_amount), 0) as amount, min(b.bill_date) as first_date, max(b.bill_date) as last_date,
+                coalesce(sum(case when b.posting_status <> 'POSTED' then b.total_amount else 0 end), 0) as unposted,
                 string_agg(distinct v.reg_no, ', ') as reg_nos, string_agg(distinct v.name, ', ') as names")
             ->orderByRaw('sum(b.total_amount) desc')->get()
             ->map(fn ($r): array => [
                 'key' => (string) $r->key, 'bills' => (int) $r->bills, 'vehicles' => (int) $r->vehicles, 'workshops' => (int) $r->workshops,
                 'amount' => (string) $r->amount, 'average' => $r->bills ? (string) round((float) $r->amount / (int) $r->bills, 2) : '0',
                 'first_date' => $r->first_date, 'last_date' => $r->last_date,
+                'unposted' => (string) $r->unposted,
                 // What sits under the group: a vehicle's name for a registration, the registrations of a model or a workshop.
                 'detail' => $by === 'reg_no' ? $r->names : $r->reg_nos,
             ])->all();
@@ -85,7 +91,50 @@ class TmsMaintenanceBillApiController extends ApiController
         return ApiResponse::ok([
             'by' => $by,
             'rows' => $rows,
-            'summary' => ['bills' => (int) $total->bills, 'amount' => (string) $total->amount, 'vehicles' => (int) $total->vehicles, 'groups' => count($rows)],
+            'summary' => ['bills' => (int) $total->bills, 'amount' => (string) $total->amount, 'vehicles' => (int) $total->vehicles, 'groups' => count($rows), 'unposted' => (string) $total->unposted],
+            // What the page lets this person do with the bills' posting.
+            'can' => ['post' => $this->caller()->can('transport.manage')],
+        ]);
+    }
+
+    /**
+     * One vehicle's statement, laid out as Transport's own workbook (user,
+     * 2026-12-03): the bills by month, newest first, each with its lines, a
+     * Sub Total per month and the Grand Total. The same filters narrow it.
+     */
+    public function statement(Request $request): JsonResponse
+    {
+        $this->allow('transport.view');
+        $request->validate(['vehicle' => ['required', 'string', 'max:32']]);
+        $found = MaintenanceStatement::for($this->filtered($request));
+
+        return ApiResponse::ok($found[0] ?? null);
+    }
+
+    /** The statement as that workbook: one vehicle, or every vehicle (a sheet each) when none is named. */
+    public function export(Request $request): StreamedResponse
+    {
+        $this->allow('transport.view');
+        $statements = MaintenanceStatement::for($this->filtered($request));
+        $company = (string) DB::table('companies')->where('id', app(TenantContext::class)->companyId())->value('name');
+        $book = MaintenanceStatement::book($statements, $company);
+        $name = 'Vehicle-Maintenance-'.($request->filled('vehicle') ? preg_replace('/[^A-Za-z0-9-]/', '', (string) $request->input('vehicle')).'-' : '').now('Asia/Dhaka')->format('Y-m-d').'.xlsx';
+
+        return response()->streamDownload(fn () => (new Xlsx($book))->save('php://output'), $name, ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
+    }
+
+    /** The dropdowns' lists: the years, bill nos, workshops and items the company's bills have. */
+    public function filters(): JsonResponse
+    {
+        $this->allow('transport.view');
+        $bills = DB::table('tms_maintenance_bills as b')->where('b.company_id', app(TenantContext::class)->companyId())->where('b.status', 'CLOSED');
+
+        return ApiResponse::ok([
+            'years' => (clone $bills)->whereNotNull('b.bill_date')->selectRaw('distinct extract(year from b.bill_date)::int as y')->orderByDesc('y')->pluck('y')->map(fn ($y) => (int) $y)->all(),
+            'bill_nos' => (clone $bills)->whereNotNull('b.bill_no')->where('b.bill_no', '!=', '')->distinct()->orderBy('b.bill_no')->pluck('b.bill_no')->all(),
+            'workshops' => (clone $bills)->selectRaw("distinct coalesce(nullif(trim(b.workshop_name), ''), '—') as w")->orderBy('w')->pluck('w')->all(),
+            'items' => DB::table('tms_maintenance_bill_lines as l')->joinSub($bills->select('b.id'), 'x', 'x.id', '=', 'l.bill_id')
+                ->whereNotNull('l.item_name')->distinct()->orderBy('l.item_name')->pluck('l.item_name')->all(),
         ]);
     }
 
@@ -113,6 +162,12 @@ class TmsMaintenanceBillApiController extends ApiController
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date'],
             'q' => ['nullable', 'string', 'max:100'],
+            // The page's dropdowns, each taking several (user, 2026-12-03): years, bill nos, workshops, items.
+            'years' => ['nullable', 'array', 'max:50'], 'years.*' => ['integer', 'min:1990', 'max:2100'],
+            'bill_nos' => ['nullable', 'array', 'max:500'], 'bill_nos.*' => ['string', 'max:100'],
+            'workshops' => ['nullable', 'array', 'max:200'], 'workshops.*' => ['string', 'max:255'],
+            'items' => ['nullable', 'array', 'max:500'], 'items.*' => ['string', 'max:255'],
+            'posting' => ['nullable', 'array', 'max:2'], 'posting.*' => [Rule::in(['NONE', 'POSTED'])],
         ]);
         $like = fn (string $text): string => '%'.str_replace(['%', '_'], ['\%', '\_'], $text).'%';
 
@@ -128,6 +183,11 @@ class TmsMaintenanceBillApiController extends ApiController
                 : $q->whereRaw('trim(b.workshop_name) = ?', [$w]))
             ->when($filters['from'] ?? null, fn ($q, $d) => $q->whereDate('b.bill_date', '>=', $d))
             ->when($filters['to'] ?? null, fn ($q, $d) => $q->whereDate('b.bill_date', '<=', $d))
+            ->when($filters['years'] ?? null, fn ($q, $years) => $q->whereIn(DB::raw('extract(year from b.bill_date)::int'), array_map('intval', $years)))
+            ->when($filters['bill_nos'] ?? null, fn ($q, $nos) => $q->whereIn('b.bill_no', $nos))
+            ->when($filters['posting'] ?? null, fn ($q, $states) => $q->whereIn('b.posting_status', $states))
+            ->when($filters['workshops'] ?? null, fn ($q, $names) => $q->whereIn(DB::raw("coalesce(nullif(trim(b.workshop_name), ''), '—')"), $names))
+            ->when($filters['items'] ?? null, fn ($q, $items) => $q->whereExists(fn ($e) => $e->from('tms_maintenance_bill_lines as l')->whereColumn('l.bill_id', 'b.id')->whereIn('l.item_name', $items)))
             ->when($filters['q'] ?? null, function ($q, $text) use ($like): void {
                 $q->where(fn ($w) => $w->where('b.bill_no', 'ilike', $like($text))->orWhere('b.workshop_name', 'ilike', $like($text))
                     ->orWhereExists(fn ($e) => $e->from('tms_maintenance_bill_lines as l')->whereColumn('l.bill_id', 'b.id')->where('l.item_name', 'ilike', $like($text))));

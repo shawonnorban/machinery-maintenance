@@ -48,6 +48,23 @@ final class TransportNotices
         ], '/transport/trips', 'INFO', $actor, 'tms_trip', $trip->id);
     }
 
+    /**
+     * The driver accepted (TMS_TRIP_ACCEPTED) or started (TMS_TRIP_STARTED)
+     * the trip: each person who asked for it hears, with his name and phone
+     * (user, 2026-12-03).
+     */
+    public static function driverStep(TmsTrip $trip, string $event, ?string $actor): void
+    {
+        $vehicle = DB::table('tms_vehicles')->where('id', $trip->vehicle_id)->value('reg_no');
+        $driver = DB::table('tms_drivers')->where('id', $trip->driver_id)->first(['name', 'phone']);
+        foreach (TmsRequest::query()->where('trip_id', $trip->id)->whereIn('status', ['ASSIGNED', 'IN_PROGRESS'])->get() as $request) {
+            SheetNotices::send([$request->requested_by], $event, fn () => [
+                'no' => $request->request_no, 'vehicle' => (string) $vehicle, 'driver' => (string) $driver?->name, 'phone' => $driver?->phone ?? '—',
+                'when' => TransportTime::local($request->depart_at)->format('d/m/Y h:i A'),
+            ], '/transport/my-requests', 'INFO', $actor, 'tms_request', $request->id);
+        }
+    }
+
     /** A breakdown reported (from a driver's phone, or opened as one): the Transport admins hear at once. */
     public static function breakdown(\App\Modules\Transport\Models\TmsMaintenanceBill $job, string $reg, ?string $actor): void
     {

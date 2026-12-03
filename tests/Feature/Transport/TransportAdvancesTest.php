@@ -124,6 +124,11 @@ class TransportAdvancesTest extends TestCase
         $this->as()->postJson("/api/v1/transport/advances/{$first}/settle", ['note' => 'Returned 1,000 in cash'])->assertOk()
             ->assertJsonPath('data.status', 'SETTLED')->assertJsonPath('data.spent', '4000.00')->assertJsonPath('data.balance', '1000.00')->assertJsonPath('data.settled_on', $today);
         $this->as()->postJson("/api/v1/transport/advances/{$first}/lines", ['kind' => 'WASH', 'amount' => 100])->assertUnprocessable()->assertJsonValidationErrors('status');
+        // A settled advance opened again to correct it (2026-12-03), then settled afresh.
+        $this->as()->postJson("/api/v1/transport/advances/{$first}/reopen", ['reason' => 'A receipt was missed'])->assertOk()->assertJsonPath('data.status', 'OPEN');
+        $this->as()->postJson("/api/v1/transport/advances/{$first}/lines", ['kind' => 'WASH', 'amount' => 100])->assertOk()->assertJsonPath('data.spent', '4100.00');
+        $this->as()->postJson("/api/v1/transport/advances/{$first}/settle", [])->assertOk()->assertJsonPath('data.balance', '900.00');
+        $this->as()->postJson("/api/v1/transport/advances/{$first}/reopen", [])->assertUnprocessable()->assertJsonValidationErrors('reason');
         $this->assertNotNull(DB::table('tms_fuel_entries')->where('id', $fuel)->value('advance_id'));
         $this->as()->getJson('/api/v1/transport/advances?status=OPEN')->assertOk()->assertJsonCount(1, 'data');
     }
