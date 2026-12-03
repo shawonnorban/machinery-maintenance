@@ -142,13 +142,14 @@ export function SessionProvider({ children }) {
     }
   }, [call]);
 
-  // The token, once; then the server, at start, on coming back, and every half minute.
+  // The token, once; then the server, at start, on coming back, and every two minutes (half a minute until
+  // 2026-12-04: two requests a phone every 30 s kept the server's few workers busy).
   useEffect(() => {
     let live = true;
     takeSaved().then(() => {
       if (live) refresh().catch(() => {});
     });
-    const timer = setInterval(() => AppState.currentState === "active" && refresh().catch(() => {}), 30000);
+    const timer = setInterval(() => AppState.currentState === "active" && refresh().catch(() => {}), 120000);
 
     return () => {
       live = false;

@@ -15,6 +15,7 @@ import { CalendarDays, CheckCircle2, ChevronRight, Clock, LayoutGrid, Package, S
 import { Alert, Button, Dropdown, Text } from "./ui";
 import { StatusPill } from "./hero";
 import { serverNow } from "../lib/clock";
+import { apiUrl, currentServer } from "../lib/server";
 import { useSession } from "../lib/session";
 import { t } from "../lib/i18n";
 import { fonts, space } from "../theme/tokens";
@@ -44,9 +45,26 @@ function rangeOf(period) {
 
 /* ── A card ─────────────────────────────────────────────────────────── */
 
+/**
+ * An order's artwork for the phone: the small copy the list carries, else the
+ * picture itself fetched with the session — the server makes no small copy of
+ * a big JPEG (its GD reads no JPEG), and those showed only the box icon.
+ */
+export function artworkSource(row, bearer) {
+  if (row?.artwork_thumb) return { uri: row.artwork_thumb };
+  const id = row?.values?.artwork;
+  const server = currentServer();
+  if (!id || !server) return null;
+
+  return { uri: `${apiUrl(server)}/files/${id}/download`, headers: { Authorization: `Bearer ${bearer()}` } };
+}
+
 const OrderCard = memo(function OrderCard({ row }) {
   const colors = useColors();
+  const { bearer } = useSession();
   const v = row.values ?? {};
+  const [broken, setBroken] = useState(false);
+  const art = broken ? null : artworkSource(row, bearer);
   const out = shipped(v);
   const figure = (label, value, color, first) => (
     <View style={{ flex: 1, alignItems: "center", gap: 2, borderLeftWidth: first ? 0 : 1, borderLeftColor: colors.line }}>
@@ -68,8 +86,8 @@ const OrderCard = memo(function OrderCard({ row }) {
       style={({ pressed }) => [{ borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: pressed ? colors.tableHead : colors.surface, paddingHorizontal: 14, paddingTop: 14, paddingBottom: 12, gap: 12 }, subtle(colors)]}
     >
       <View style={{ flexDirection: "row", gap: space[3] }}>
-        {row.artwork_thumb ? (
-          <Image source={{ uri: row.artwork_thumb }} style={{ width: 56, height: 56, borderRadius: 12, backgroundColor: colors.surfaceMuted }} resizeMode="cover" />
+        {art ? (
+          <Image source={art} onError={() => setBroken(true)} resizeMethod="resize" style={{ width: 56, height: 56, borderRadius: 12, backgroundColor: colors.surfaceMuted }} resizeMode="cover" />
         ) : (
           <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: colors.brandSubtle, alignItems: "center", justifyContent: "center" }}>
             <Package size={24} color={colors.primary} strokeWidth={2.2} />

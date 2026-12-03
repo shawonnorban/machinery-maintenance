@@ -11,7 +11,7 @@ import { CheckCircle2, Clock, Factory, FileClock, Layers, Package, Ship, X } fro
 import { Alert, DetailRow, PillTabs, Screen, Text } from "../../components/ui";
 import { HeroBell, PageHero, SectionCard, StatusPill } from "../../components/hero";
 import { ChangeLog } from "../../components/change-log";
-import { list, num, pieces, shipped } from "../../components/order-list";
+import { artworkSource, list, num, pieces, shipped } from "../../components/order-list";
 import { apiUrl, currentServer } from "../../lib/server";
 import { t } from "../../lib/i18n";
 import { useSession } from "../../lib/session";
@@ -56,6 +56,7 @@ export default function OrderView() {
   const [error, setError] = useState(null);
   const [tab, setTab] = useState("view");
   const [big, setBig] = useState(false);
+  const [broken, setBroken] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -71,6 +72,8 @@ export default function OrderView() {
   const title = list(v.style_number_name) || ot("order_one");
   const server = currentServer();
   const full = v.artwork && server ? { uri: `${apiUrl(server)}/files/${v.artwork}/download`, headers: { Authorization: `Bearer ${bearer()}` } } : null;
+  // The small copy, else the picture itself (a big JPEG has no small copy on the server).
+  const art = row && !broken ? artworkSource(row, bearer) : null;
 
   return (
     <Screen bleed header={<PageHero title={title} subtitle={v.buyer} icon={Package} onBack={() => (router.canGoBack() ? router.back() : router.replace("/order"))} right={<HeroBell />} />}>
@@ -93,9 +96,9 @@ export default function OrderView() {
         <View style={{ gap: space[4] }}>
           {/* The order at a glance: its artwork top left (a tap shows it large), then style, buyer, job and shipment status. */}
           <View style={{ flexDirection: "row", gap: space[3], padding: space[3], borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface }}>
-            <Pressable accessibilityRole="imagebutton" accessibilityLabel={ot("f.artwork")} onPress={() => row.artwork_thumb && setBig(true)}>
-              {row.artwork_thumb ? (
-                <Image source={{ uri: row.artwork_thumb }} style={{ width: 112, height: 112, borderRadius: 12, backgroundColor: colors.surfaceMuted }} resizeMode="contain" />
+            <Pressable accessibilityRole="imagebutton" accessibilityLabel={ot("f.artwork")} onPress={() => art && setBig(true)}>
+              {art ? (
+                <Image source={art} onError={() => setBroken(true)} resizeMethod="resize" style={{ width: 112, height: 112, borderRadius: 12, backgroundColor: colors.surfaceMuted }} resizeMode="contain" />
               ) : (
                 <View style={{ width: 112, height: 112, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: colors.brandSubtle }}>
                   <Package size={36} color={colors.brand} />

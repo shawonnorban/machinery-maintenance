@@ -17,9 +17,10 @@ use Throwable;
  * page; a click still opens the full picture.
  *
  * A small picture (most artwork is a few KB) goes as it is. A bigger one is
- * shrunk to 160 px on its longest side, once, and kept beside the file — as
- * PNG: this server's GD reads and writes PNG, GIF and BMP but has no JPEG or
- * WebP support, so a big JPEG it cannot read is left to load on its own.
+ * shrunk to 160 px on its longest side, once, and kept beside the file, as
+ * PNG. GD reads JPEG and WebP since the image fix of 2026-12-04 (before it,
+ * a big JPEG had no small copy and the phone showed only an icon); a picture
+ * GD still cannot read is left to load on its own.
  */
 final class Thumbnails
 {

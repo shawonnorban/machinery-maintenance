@@ -12,7 +12,9 @@ import { noteServerTime } from "./clock";
 
 export const APP_VERSION = Constants.expoConfig?.version ?? "0";
 // A development computer running Docker, the emulator and Metro together answers slower than a server does.
-export const DEADLINE_MS = (__DEV__ && Number(process.env.EXPO_PUBLIC_DEV_DEADLINE_MS)) || 8000;
+// 15 s (was 8 s until 2026-12-04): on mobile data, with the server busy, a list or the bell often took longer
+// and the screen said "did not answer in time" though the answer was coming.
+export const DEADLINE_MS = (__DEV__ && Number(process.env.EXPO_PUBLIC_DEV_DEADLINE_MS)) || 15000;
 
 export class ApiError extends Error {
   constructor(status, body, timedOut = false) {

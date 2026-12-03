@@ -16,7 +16,7 @@ RUN apk update && apk add --no-cache \
         postgresql-client \
         bash git curl unzip icu-data-full \
         icu-dev postgresql-dev libzip-dev oniguruma-dev linux-headers \
-        libpng-dev libjpeg-turbo-dev freetype-dev \
+        libpng-dev libjpeg-turbo-dev libwebp-dev freetype-dev \
     && apk add --no-cache --virtual .build-deps $PHPIZE_DEPS
 
 # Extensions this app actually uses:
@@ -25,9 +25,12 @@ RUN apk update && apk add --no-cache \
 #                      ApprovalRule condition matching use bccomp)
 #   pcntl/posix/sockets -> queue workers and the Reverb websocket server
 #   gd/zip          -> imports/exports and image handling
-RUN docker-php-ext-configure gd --with-freetype --with-jpeg \
-    && docker-php-ext-install pdo_pgsql pgsql \
+#   gd is configured right before it is built (2026-12-04): configured first and
+#   built after the others, it came out without JPEG, so list thumbnails
+#   (Shared/Files/Support/Thumbnails) could not shrink a JPEG artwork.
+RUN docker-php-ext-install pdo_pgsql pgsql \
     && docker-php-ext-install intl zip bcmath \
+    && docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
     && docker-php-ext-install gd exif \
     && docker-php-ext-install pcntl posix sockets
 

@@ -31,6 +31,8 @@ x-backend: &backend
     - backend-vendor:/var/www/html/vendor
     - backend-bootstrap-cache:/var/www/html/bootstrap/cache
     - backend-storage-framework:/var/www/html/storage/framework
+    # More PHP-FPM workers than the image's 5 (docker/php/zz-pool.conf, 2026-12-04).
+    - ./docker/php/zz-pool.conf:/usr/local/etc/php-fpm.d/zz-pool.conf:ro
   env_file:
     - ./.env
   # Compose `environment` overrides `env_file`, so everything below is
