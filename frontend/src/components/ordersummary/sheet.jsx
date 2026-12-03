@@ -439,6 +439,30 @@ function Sheet({ mode, meta, data, queryString, act, config }) {
     [rows.length, shown.length],
   );
 
+  // The active cell kept in view (user, 2026-12-03: Tab moved to the next column but the sheet did not
+  // scroll): the active cell is the sheet's own state, not the browser's focus, so the sheet scrolls to it —
+  // right of the frozen columns and the row-number column, below the sticky header.
+  useEffect(() => {
+    const box = grid.current;
+    if (!active || !box) return;
+    const cell = box.querySelector(`td[data-cell="${active.row}:${active.col}"]`);
+    if (!cell) return;
+    const key = shown[active.col]?.key;
+    if (key === undefined || freeze.left[key] === undefined) {
+      // Everything sticky on the left: the row numbers and the frozen columns.
+      const stuck = Math.max(32, ...shown.filter((c) => freeze.left[c.key] !== undefined).map((c) => freeze.left[c.key] + widthOf(c)));
+      const left = cell.offsetLeft;
+      const right = left + cell.offsetWidth;
+      if (left < box.scrollLeft + stuck) box.scrollLeft = Math.max(0, left - stuck);
+      else if (right > box.scrollLeft + box.clientWidth) box.scrollLeft = right - box.clientWidth;
+    }
+    const head = box.querySelector("thead")?.offsetHeight ?? 0;
+    const top = cell.offsetTop;
+    const bottom = top + cell.offsetHeight;
+    if (top < box.scrollTop + head) box.scrollTop = Math.max(0, top - head);
+    else if (bottom > box.scrollTop + box.clientHeight) box.scrollTop = bottom - box.clientHeight;
+  }, [active, shown, freeze]);
+
   // The row components get stable handlers that read the latest state through this ref.
   const live = useRef({});
   // Factory changed on a row whose JOB No carries another factory's code: the number stays, a warning says so (user 2026-11-22).
@@ -1015,6 +1039,7 @@ const Row = memo(function Row({ row, ri, mode, shown, sources, open, canEdit, ti
         return (
           <td
             key={c.key}
+            data-cell={`${ri}:${ci}`}
             onClick={() => onCell(ri, ci)}
             style={frozenStyle(freeze.left[c.key], 5)}
             title={locked && open ? cfg.lockedTitle?.(c, row) : undefined}

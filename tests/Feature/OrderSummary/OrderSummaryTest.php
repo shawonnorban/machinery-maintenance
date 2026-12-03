@@ -620,6 +620,19 @@ class OrderSummaryTest extends TestCase
 
         $this->api($this->owner)->getJson('/api/v1/order-summary/dashboard')->assertOk()->assertJsonPath('data.totals.orders', 3)->assertJsonPath('data.totals.shipped', 1);
         $this->api($this->owner)->getJson('/api/v1/order-summary/audit-log')->assertOk()->assertJsonPath('data.page.total', 3);
+
+        // The app's order view (2026-12-03): one order whole, and only its own updates.
+        $one = $this->api($this->owner)->getJson('/api/v1/order-summary/orders?per_page=25')->assertOk()->json('data.rows.0');
+        $this->api($this->owner)->getJson("/api/v1/order-summary/orders/{$one['id']}")->assertOk()->assertJsonPath('data.id', $one['id'])->assertJsonPath('data.serial_no', $one['serial_no'])
+            ->assertJsonPath('data.values.buyer', $one['values']['buyer']);
+        $this->api($this->owner)->getJson('/api/v1/order-summary/orders/'.str_repeat('0', 26))->assertNotFound();
+        $this->api($this->owner)->getJson("/api/v1/order-summary/audit-log?order={$one['id']}")->assertOk()->assertJsonPath('data.page.total', 1)
+            ->assertJsonPath('data.entries.0.serial_no', $one['serial_no']);
+        // Ship Out / Shipment Pending with the count of each, and the phone's light list (no column totals).
+        $counts = $this->api($this->owner)->getJson('/api/v1/order-summary/orders?per_page=25&lite=1&ship_counts=1')->assertOk()->assertJsonPath('data.totals', [])->json('data.ship');
+        $this->assertSame([3, 1, 2], [$counts['all'], $counts['out'], $counts['pending']]);
+        $this->api($this->owner)->getJson('/api/v1/order-summary/orders?per_page=25&ship=out')->assertOk()->assertJsonPath('data.page.total', 1)->assertJsonPath('data.rows.0.values.shipment_status', 'Ship Out');
+        $this->api($this->owner)->getJson('/api/v1/order-summary/orders?per_page=25&ship=pending')->assertOk()->assertJsonPath('data.page.total', 2);
     }
 
     public function test_order_summary_picks_from_the_requisition_lists(): void

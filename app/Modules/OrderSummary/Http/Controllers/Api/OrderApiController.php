@@ -95,11 +95,23 @@ class OrderApiController extends ApiController
             'per_page' => ['nullable', Rule::in([...array_map('strval', self::PER_PAGE), 'all'])],
             'page' => ['nullable', 'integer', 'min:1'], 'q' => ['nullable', 'string', 'max:120'],
             'sort' => ['nullable', 'string', 'max:64'], 'dir' => ['nullable', Rule::in(['asc', 'desc'])],
+            // The app's order list (2026-12-03): Ship Out or still pending, and the count of each on the same filters.
+            'ship' => ['nullable', Rule::in(['out', 'pending'])], 'ship_counts' => ['nullable', 'boolean'],
+            // `lite`: the phone's list — no column totals or style count (worked over every row, seconds each).
+            'lite' => ['nullable', 'boolean'],
         ]);
+        $lite = $request->boolean('lite');
         $query = $this->filtered($request, $sheet);
         $total = (clone $query)->count();
-        $styles = $this->styleCount(clone $query);
-        $totals = $this->totals(clone $query, $sheet);
+        $ship = null;
+        if ($request->boolean('ship_counts')) {
+            $base = $this->filtered($request, $sheet, null, false);
+            $out = (clone $base)->whereRaw(self::SHIPPED_SQL)->count();
+            $ship = ['all' => (clone $base)->count(), 'out' => $out];
+            $ship['pending'] = $ship['all'] - $out;
+        }
+        $styles = $lite ? null : $this->styleCount(clone $query);
+        $totals = $lite ? [] : $this->totals(clone $query, $sheet);
         $all = $request->input('per_page') === 'all';
         $perPage = $all ? max($total, 1) : (int) $request->input('per_page', 50);
         $this->sort($query, $request, $sheet);
@@ -113,7 +125,19 @@ class OrderApiController extends ApiController
             'rows' => collect($page->items())->map(fn (OsOrder $o) => $this->row($o, $sheet))->all(),
             'page' => ['current' => $page->currentPage(), 'last' => $page->lastPage(), 'per_page' => $all ? 'all' : $perPage, 'total' => $total, 'all_total' => $this->scoped()->count(), 'styles' => $styles],
             'totals' => $totals,
-        ]);
+        ] + ($ship ? ['ship' => $ship] : []));
+    }
+
+    /** One order, as a list row with its artwork thumbnail (the app's order view, 2026-12-03); only one the caller may see. */
+    public function show(string $order): JsonResponse
+    {
+        $this->allow('ordersummary.view');
+        $sheet = $this->sheet();
+        $row = $this->scoped()->select('os_orders.*')->selectRaw(OrderStatus::sql().' as '.OrderStatus::KEY)->with(['creator:id,name', 'updater:id,name'])->whereKey($order)->first();
+        abort_if($row === null, 404);
+        $this->thumbs = Thumbnails::many([$row->values['artwork'] ?? null]);
+
+        return ApiResponse::ok($this->row($row, $sheet));
     }
 
     /**
@@ -572,9 +596,17 @@ class OrderApiController extends ApiController
      * (header filter values; "" is the blanks), `r[key][from|to]` (a date or
      * number range), `season`. `$except` leaves one column's own filter out.
      */
-    private function filtered(Request $request, Sheet $sheet, ?string $except = null): Builder
+    /** Shipped, as every report reads it (OrderPending::shipped): Shipment Status "Ship Out". */
+    private const SHIPPED_SQL = "LOWER(COALESCE(\"values\"->>'shipment_status', '')) = 'ship out'";
+
+    private function filtered(Request $request, Sheet $sheet, ?string $except = null, bool $withShip = true): Builder
     {
         $query = $this->scoped();
+        if ($withShip && $request->input('ship') === 'out') {
+            $query->whereRaw(self::SHIPPED_SQL);
+        } elseif ($withShip && $request->input('ship') === 'pending') {
+            $query->whereRaw('NOT ('.self::SHIPPED_SQL.')');
+        }
         $search = trim((string) $request->input('q', ''));
         if ($search !== '') {
             $query->whereRaw('LOWER("values"::text) LIKE ?', ['%'.mb_strtolower(addcslashes($search, '\\%_')).'%']);

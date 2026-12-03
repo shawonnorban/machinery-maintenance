@@ -331,11 +331,14 @@ class ReportApiController extends ApiController
     public function audit(Request $request): JsonResponse
     {
         $this->allow('ordersummary.view');
-        $data = $request->validate(['from' => ['nullable', 'date'], 'to' => ['nullable', 'date'], 'kind' => ['nullable', Rule::in(['CREATE', 'EDIT', 'DELETE', 'RECALC'])], 'user' => ['nullable', 'string', 'size:26'], 'q' => ['nullable', 'string', 'max:120'], 'page' => ['nullable', 'integer', 'min:1']]);
+        $data = $request->validate(['from' => ['nullable', 'date'], 'to' => ['nullable', 'date'], 'kind' => ['nullable', Rule::in(['CREATE', 'EDIT', 'DELETE', 'RECALC'])], 'user' => ['nullable', 'string', 'size:26'], 'q' => ['nullable', 'string', 'max:120'], 'page' => ['nullable', 'integer', 'min:1'],
+            // One order's updates (the app's order view, 2026-12-03).
+            'order' => ['nullable', 'string', 'size:26']]);
         $sheet = new Sheet($this->caller()->companyId);
         $labels = $sheet->columns->pluck('label', 'key');
         $users = DB::table('users')->pluck('name', 'id');
         $base = OsChange::query()->whereIn('order_id', $this->scoped(true)->select('id'))
+            ->when($data['order'] ?? null, fn ($q, $o) => $q->where('order_id', $o))
             ->when($data['kind'] ?? null, fn ($q, $k) => $q->where('kind', $k))
             ->when($data['user'] ?? null, fn ($q, $u) => $q->where('changed_by', $u))
             ->when($data['from'] ?? null, fn ($q, $d) => $q->whereRaw("(changed_at at time zone 'Asia/Dhaka')::date >= ?", [$d]))

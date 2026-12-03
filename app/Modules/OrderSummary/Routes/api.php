@@ -22,6 +22,7 @@ Route::middleware(['api.auth', 'throttle:api'])->prefix('order-summary')->name('
     // The orders a notification is about (the phone).
     Route::get('/orders/attention', [OrderApiController::class, 'attention'])->name('orders.attention');
     Route::get('/orders/export', [OrderApiController::class, 'export'])->name('orders.export');
+    Route::get('/orders/{order}', [OrderApiController::class, 'show'])->whereAlphaNumeric('order')->where('order', '[0-9A-Za-z]{26}')->name('orders.show');
     Route::get('/job-numbers', [OrderApiController::class, 'jobNumbers'])->name('job-numbers');
     Route::post('/orders', [OrderApiController::class, 'store'])->name('orders.store');
     Route::patch('/orders', [OrderApiController::class, 'update'])->name('orders.update');

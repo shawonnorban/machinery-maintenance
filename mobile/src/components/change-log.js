@@ -63,13 +63,14 @@ export function LogFilters({ kind, period, action, onPeriod, onAction }) {
 }
 
 /** `period` and `action` given: the caller shows the filters; else the log shows its own. */
-export function ChangeLog({ kind, period: givenPeriod, action: givenAction }) {
+/** `order`: one order's updates only (the app's order view, 2026-12-03) — every period by default. */
+export function ChangeLog({ kind, period: givenPeriod, action: givenAction, order }) {
   const spec = KINDS[kind] ?? KINDS["order-summary"];
   const at = (key, params) => t(spec.ns, `audit.${key}`, params);
   const { call } = useSession();
   const colors = useColors();
   const outside = givenPeriod !== undefined;
-  const [ownPeriod, setPeriod] = useState("7d");
+  const [ownPeriod, setPeriod] = useState(order ? "all" : "7d");
   const [ownAction, setAction] = useState("");
   const period = outside ? givenPeriod : ownPeriod;
   const action = outside ? givenAction : ownAction;
@@ -87,6 +88,7 @@ export function ChangeLog({ kind, period: givenPeriod, action: givenAction }) {
     if (back !== null) q.set("from", daysBack(back));
     if (action) q.set("kind", action);
     if (find) q.set("q", find);
+    if (order) q.set("order", order);
     setLoading(true);
     try {
       const data = await call(`${spec.path}?${q}`);
@@ -112,7 +114,7 @@ export function ChangeLog({ kind, period: givenPeriod, action: givenAction }) {
   return (
     <>
       {outside ? null : <LogFilters kind={kind} period={period} action={action} onPeriod={setPeriod} onAction={setAction} />}
-      <LogSearch value={typed} onChange={setTyped} placeholder={at("search")} />
+      {order ? null : <LogSearch value={typed} onChange={setTyped} placeholder={at("search")} />}
 
       {error && !pages ? <Alert>{error}</Alert> : null}
       {pages ? <LogSummary total={pages.page.total} period={period} action={action} at={at} /> : loading ? <Text tone="foregroundMuted">{t("mobile", "mgr.loading")}</Text> : null}
