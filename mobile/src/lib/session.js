@@ -13,6 +13,7 @@ import Storage from "expo-sqlite/kv-store";
 import { ApiError, request } from "./api";
 import { serverNow } from "./clock";
 import { phoneHeaders, thisPhone } from "./phone";
+import { unregisterPush } from "./push";
 import { checkPin, forget, known, qcKey, remember } from "./qcs";
 import { queueSession as queue, sendSessions as sendQueue } from "./taps";
 
@@ -84,6 +85,8 @@ export function SessionProvider({ children }) {
       setEnded(reason);
       if (reason) return;
       if (qc) sendQueue().catch(() => {});
+      // This phone stops getting the person's notifications first: the token must still be good for that.
+      if (s.kind !== "PIN" && bearer) await unregisterPush(request, bearer);
       if (s.kind === "DRIVER" && bearer) request("/transport/mobile/sign-out", { method: "POST", token: bearer }).catch(() => {});
       else if (s.kind !== "PIN" && bearer) request("/auth/logout", { method: "POST", token: bearer }).catch(() => {});
     },

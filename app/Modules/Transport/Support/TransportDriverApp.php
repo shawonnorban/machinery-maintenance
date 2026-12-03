@@ -47,7 +47,9 @@ final class TransportDriverApp
 
     /** The routes a driver's token opens; every other one refuses it, permission or not. */
     // Chat too, as every user has it (user, 2026-12-02).
-    private const ROUTES = ['api.v1.auth.me', 'api.v1.auth.permissions', 'api.v1.transport.mobile.*', 'api.v1.chat.*', 'api.v1.broadcasting.auth'];
+    private const ROUTES = ['api.v1.auth.me', 'api.v1.auth.permissions', 'api.v1.transport.mobile.*', 'api.v1.chat.*', 'api.v1.broadcasting.auth',
+        // His phone's token for push notifications, and his bell (2026-12-03).
+        'api.v1.push-devices.*', 'api.v1.notifications.*'];
 
     /** Sets the driver's PIN (given by Transport: he is asked to change it), making his login when he has none. */
     public static function grant(TmsDriver $driver, string $pin, ?string $by): void

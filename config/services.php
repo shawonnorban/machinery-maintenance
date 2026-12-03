@@ -40,6 +40,12 @@ return [
     // AI services (Claude, OpenAI, Gemini) are set per company in Settings → AI Services, not here.
 
     // Web Push: chat notifications that reach a browser that is closed (VAPID keys, one pair per install).
+    // Notifications to the phone (2026-12-03): the Firebase project's service-account key, a path
+    // (absolute, or under storage/app). Unset: no push, the in-app notification stands.
+    'fcm' => [
+        'credentials' => env('FCM_CREDENTIALS'),
+    ],
+
     'webpush' => [
         'public_key' => env('VAPID_PUBLIC_KEY'),
         'private_key' => env('VAPID_PRIVATE_KEY'),

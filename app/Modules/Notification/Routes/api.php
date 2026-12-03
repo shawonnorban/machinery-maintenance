@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\Notification\Http\Controllers\Api\EscalationRuleApiController;
 use App\Modules\Notification\Http\Controllers\Api\NotificationApiController;
+use App\Modules\Notification\Http\Controllers\Api\PushDeviceApiController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -12,6 +13,9 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware(['api.auth', 'throttle:api'])->group(function (): void {
     Route::get('/notifications', [NotificationApiController::class, 'index'])->name('notifications.index');
+    // The app's phone token for push notifications (2026-12-03).
+    Route::post('/push-devices', [PushDeviceApiController::class, 'store'])->name('push-devices.store');
+    Route::delete('/push-devices', [PushDeviceApiController::class, 'destroy'])->name('push-devices.destroy');
     Route::post('/notifications/{notification}/read', [NotificationApiController::class, 'markRead'])
         ->name('notifications.read');
     Route::post('/notifications/read-all', [NotificationApiController::class, 'markAllRead'])

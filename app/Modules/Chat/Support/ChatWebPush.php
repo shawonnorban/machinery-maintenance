@@ -33,14 +33,16 @@ final class ChatWebPush
     /** @param  Collection<int, \App\Modules\Chat\Models\ChatMember>  $members */
     public static function message(string $companyId, ChatMessage $message, ?Chat $chat, Collection $members): void
     {
-        if (! self::enabled() || $message->type === 'SYSTEM' || $message->deleted_at) {
+        if ($message->type === 'SYSTEM' || $message->deleted_at) {
             return;
         }
         // A muted chat still tells whoever the message mentions (as WhatsApp does).
         $named = collect($message->meta['mentions']['users'] ?? [])->pluck('id')->flip();
         $to = $members->whereNull('left_at')->where('user_id', '!=', $message->user_id)
             ->filter(fn ($m) => ! $m->muted || $named->has($m->user_id))->pluck('user_id')->values()->all();
-        if ($to === [] || ! ChatPushSubscription::query()->where('company_id', $companyId)->whereIn('user_id', $to)->exists()) {
+        // The same people on their phones (2026-12-03), from the queue.
+        \App\Modules\Notification\Support\MobilePush::chat($companyId, (string) $message->id, $to);
+        if (! self::enabled() || $to === [] || ! ChatPushSubscription::query()->where('company_id', $companyId)->whereIn('user_id', $to)->exists()) {
             return;
         }
         app()->terminating(fn () => self::deliver($companyId, $message, $chat, $to));

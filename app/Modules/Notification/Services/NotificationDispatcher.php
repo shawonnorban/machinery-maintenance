@@ -121,6 +121,8 @@ class NotificationDispatcher
         // Outside the transaction on purpose: a broadcast that throws must not
         // roll back the notification it was announcing.
         $this->broadcast($notification);
+        // And to the person's phones (2026-12-03), from the queue; it never throws.
+        \App\Modules\Notification\Support\MobilePush::notification($notification);
 
         return $notification;
     }

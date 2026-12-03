@@ -30,8 +30,8 @@ export function activityKind(n) {
   return { key: "other", tone: "neutral", icon: BellRing };
 }
 
-/** Where a notification opens in the app, if anywhere. */
-function screenOf(n) {
+/** Where a notification opens in the app, if anywhere (the bell's rows, and a pressed push). */
+export function screenOf(n) {
   if (n.entity_type === "breakdown" && n.entity_id) return { pathname: "/breakdown/[id]", params: { id: n.entity_id } };
   if (n.entity_type === "work_order" && n.entity_id) return { pathname: "/work-order/[id]", params: { id: n.entity_id } };
   const budget = /PB-[A-Z0-9-]+/.exec(`${n.title} ${n.body}`);
