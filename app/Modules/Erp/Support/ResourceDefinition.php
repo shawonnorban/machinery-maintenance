@@ -36,6 +36,15 @@ abstract class ResourceDefinition
     }
 
     /**
+     * What correcting or removing a saved row needs besides adding one; null
+     * (the default) when adding and correcting go together.
+     */
+    public function editPermission(): ?string
+    {
+        return null;
+    }
+
+    /**
      * Validation for a new row (`$row` null) or an edit.
      *
      * @return array<string, mixed>

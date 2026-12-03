@@ -68,6 +68,7 @@ class ResourceApiController extends ApiController
     public function update(Request $request, string $resource, string $id): JsonResponse
     {
         $definition = $this->definition($resource, manage: true);
+        $this->mayEdit($definition);
         $row = $this->row($definition, $id);
         $data = $this->validated($request, $definition, $row);
 
@@ -83,6 +84,7 @@ class ResourceApiController extends ApiController
     public function destroy(string $resource, string $id): JsonResponse
     {
         $definition = $this->definition($resource, manage: true);
+        $this->mayEdit($definition);
         if (! $definition->deletable()) {
             abort(405);
         }
@@ -101,6 +103,14 @@ class ResourceApiController extends ApiController
         }
 
         return ApiResponse::noContent();
+    }
+
+    /** A definition whose saved rows need more than adding them (`editPermission`) checks it too. */
+    private function mayEdit(ResourceDefinition $definition): void
+    {
+        if ($definition->editPermission() !== null) {
+            $this->allow($definition->editPermission());
+        }
     }
 
     private function definition(string $key, bool $manage): ResourceDefinition

@@ -27,7 +27,7 @@ const blankLine = () => ({ item_name: "", quantity: "", unit: "", amount: "" });
  *
  * @param {{ initial: object[], vehicles: object[], plans: object[], workshops: object[] }} props
  */
-function MaintenanceJobs({ initial, vehicles, plans, workshops }) {
+function MaintenanceJobs({ initial, vehicles, plans, workshops, canEdit = false }) {
   const t = useT("transport");
   const toast = useToastManager();
   const [rows, setRows] = useState(initial);
@@ -129,8 +129,12 @@ function MaintenanceJobs({ initial, vehicles, plans, workshops }) {
             disabled: (r) => r.status !== "OPEN",
           },
           // A wrong open job corrected or cancelled, with the reason (2026-12-03); a closed one is corrected on Maintenance Bills.
-          { key: "fix", label: t("fix.edit"), icon: <Pencil className="size-4" />, onClick: (r) => setFixing({ job: r, kind: "edit", form: { kind: r.kind, problem: r.problem ?? "", odometer_km: r.odometer_km ?? "", reason: "" } }), disabled: (r) => r.status !== "OPEN" },
-          { key: "cancel", label: t("fix.cancel"), icon: <Ban className="size-4" />, onClick: (r) => setFixing({ job: r, kind: "cancel" }), disabled: (r) => r.status !== "OPEN" },
+          ...(canEdit
+            ? [
+                { key: "fix", label: t("fix.edit"), icon: <Pencil className="size-4" />, onClick: (r) => setFixing({ job: r, kind: "edit", form: { kind: r.kind, problem: r.problem ?? "", odometer_km: r.odometer_km ?? "", reason: "" } }), disabled: (r) => r.status !== "OPEN" },
+                { key: "cancel", label: t("fix.cancel"), icon: <Ban className="size-4" />, onClick: (r) => setFixing({ job: r, kind: "cancel" }), disabled: (r) => r.status !== "OPEN" },
+              ]
+            : []),
         ]}
       />
 

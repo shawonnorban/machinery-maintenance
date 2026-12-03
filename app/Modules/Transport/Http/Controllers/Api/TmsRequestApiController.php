@@ -44,7 +44,7 @@ class TmsRequestApiController extends ApiController
         ]);
         $all = ($f['scope'] ?? 'mine') === 'all';
         if ($all) {
-            $this->allow('transport.manage');
+            $this->allowEither('transport.manage', 'transport.trip.approve');
         }
         $statuses = array_values(array_intersect(array_filter(explode(',', (string) ($f['status'] ?? ''))), self::STATUSES));
         $rows = TmsRequest::query()
@@ -138,7 +138,7 @@ class TmsRequestApiController extends ApiController
     {
         $row = $this->find($no);
         $reason = $request->validate(['reason' => ['nullable', 'string', 'max:1000']])['reason'] ?? null;
-        $manager = $this->caller()->can('transport.manage');
+        $manager = $this->caller()->can('transport.trip.approve');
         if (! $manager && $row->requested_by !== $this->caller()->auditUserId()) {
             abort(403);
         }
@@ -157,7 +157,8 @@ class TmsRequestApiController extends ApiController
     /** A Transport admin refuses a waiting request, with the reason. */
     public function reject(Request $request, string $no): JsonResponse
     {
-        $this->allow('transport.manage');
+        // Approving or refusing a request is the trip approver's (2026-12-03: HR Head), not every Transport entry.
+        $this->allow('transport.trip.approve');
         $row = $this->find($no);
         $reason = $request->validate(['reason' => ['required', 'string', 'max:1000']])['reason'];
         if ($row->status !== 'PENDING') {
@@ -204,7 +205,7 @@ class TmsRequestApiController extends ApiController
         $this->anyUser();
         $row = TmsRequest::query()->where('request_no', $no)->first();
         abort_if($row === null, 404);
-        if (! $this->caller()->can('transport.manage') && $row->requested_by !== $this->caller()->auditUserId()) {
+        if (! $this->caller()->can('transport.manage') && ! $this->caller()->can('transport.trip.approve') && $row->requested_by !== $this->caller()->auditUserId()) {
             abort(404);
         }
 

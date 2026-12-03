@@ -54,7 +54,7 @@ function MaintenanceBills({ initial, lists, workshops = [] }) {
   const [listsOpen, setListsOpen] = useState(false);
   const [postedSheet, setPostedSheet] = useState(null);
   const [fixing, setFixing] = useState(null); // {bill, kind: "edit"|"cancel"}
-  const can = groups?.can ?? { post: false };
+  const can = groups?.can ?? { post: false, edit: false };
   const allBills = useMemo(() => (statement?.months ?? []).flatMap((m) => m.bills), [statement]);
   const tickedBills = allBills.filter((b) => ticked.has(b.id));
   const toPost = tickedBills.filter((b) => b.posting.status !== "POSTED");

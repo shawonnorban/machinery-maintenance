@@ -93,7 +93,7 @@ class TmsMaintenanceBillApiController extends ApiController
             'rows' => $rows,
             'summary' => ['bills' => (int) $total->bills, 'amount' => (string) $total->amount, 'vehicles' => (int) $total->vehicles, 'groups' => count($rows), 'unposted' => (string) $total->unposted],
             // What the page lets this person do with the bills' posting.
-            'can' => ['post' => $this->caller()->can('transport.manage')],
+            'can' => ['post' => $this->caller()->can('transport.manage'), 'edit' => $this->caller()->can('transport.edit')],
         ]);
     }
 

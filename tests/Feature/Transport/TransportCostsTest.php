@@ -277,6 +277,38 @@ class TransportCostsTest extends TestCase
         $this->withToken($manager)->postJson("/api/v1/transport/driver-pay/generate?month={$month}")->assertForbidden();
     }
 
+    /**
+     * Entering, correcting and approving trips apart (user, 2026-12-03): the HR
+     * Executive sees every bill and enters; the HR Head also corrects and
+     * approves trips.
+     */
+    public function test_entry_correction_and_trip_approval_are_apart(): void
+    {
+        $ncl = (string) DB::table('factories')->where('company_id', $this->delta->id)->where('code', 'NCL')->value('id');
+        $token = fn (string $role, string $email) => app(IssueApiToken::class)->forUser(TenantFixture::user($this->delta, $role, $email, $ncl), $this->delta->id, 'Test token')['plain'];
+        $exec = $token('HR_EXECUTIVE', 'arif.khan@delta.test');
+        $head = $token('HR_HEAD', 'fkarim@delta.test');
+
+        // The Executive sees and enters…
+        $this->withToken($exec)->getJson('/api/v1/transport/maintenance-bills/summary?by=reg_no')->assertOk()->assertJsonPath('data.can.post', true)->assertJsonPath('data.can.edit', false);
+        $job = $this->withToken($exec)->postJson('/api/v1/transport/maintenance', ['vehicle_id' => $this->sedan, 'kind' => 'BREAKDOWN', 'problem' => 'Brake noise'])->assertCreated()->json('data.job_no');
+        $this->withToken($exec)->postJson('/api/v1/erp/transport-vendors', ['name' => 'Karim Rent-A-Car'])->assertCreated();
+        // …but does not correct, nor approve a trip.
+        $this->withToken($exec)->patchJson("/api/v1/transport/maintenance/{$job}", ['reason' => 'x', 'kind' => 'OTHER', 'problem' => 'y'])->assertForbidden();
+        $this->withToken($exec)->patchJson("/api/v1/erp/transport-vehicles/{$this->sedan}", ['reg_no' => 'DM-GA-11-0001', 'name' => 'Toyota Axio X', 'category' => 'SEDAN'])->assertForbidden();
+        $no = $this->withToken($exec)->postJson('/api/v1/transport/requests', ['from_place' => 'Mirpur', 'to_place' => 'NCL', 'trip_kind' => 'ONE_WAY',
+            'depart_date' => CarbonImmutable::now('Asia/Dhaka')->addDays(2)->toDateString(), 'depart_time' => '09:00', 'purpose' => 'Audit'])->assertCreated()->json('data.request_no');
+        $this->withToken($exec)->getJson('/api/v1/transport/requests?scope=all')->assertOk();
+        $this->withToken($exec)->postJson('/api/v1/transport/trips', ['request_nos' => [$no], 'vehicle_id' => $this->hiace, 'confirm' => true])->assertForbidden();
+        $this->withToken($exec)->postJson("/api/v1/transport/requests/{$no}/reject", ['reason' => 'No'])->assertForbidden();
+
+        // The Head corrects and approves.
+        $this->withToken($head)->getJson('/api/v1/transport/maintenance-bills/summary?by=reg_no')->assertJsonPath('data.can.edit', true);
+        $this->withToken($head)->patchJson("/api/v1/transport/maintenance/{$job}", ['reason' => 'Wrong kind', 'kind' => 'OTHER', 'problem' => 'Brake noise'])->assertOk();
+        $this->withToken($head)->patchJson("/api/v1/erp/transport-vehicles/{$this->sedan}", ['reg_no' => 'DM-GA-11-0001', 'name' => 'Toyota Axio X', 'category' => 'SEDAN', 'seats' => 4])->assertOk();
+        $this->withToken($head)->postJson('/api/v1/transport/trips', ['request_nos' => [$no], 'vehicle_id' => $this->hiace, 'confirm' => true])->assertCreated();
+    }
+
     private function duty(string $day, int $from, int $to, string $start = '08:00', string $end = '17:00'): void
     {
         $id = $this->as()->postJson('/api/v1/transport/duties', ['vehicle_id' => $this->hiace, 'km' => $from, 'photo_id' => $this->photo(), 'at' => "{$day}T{$start}"])->assertCreated()->json('data.id');

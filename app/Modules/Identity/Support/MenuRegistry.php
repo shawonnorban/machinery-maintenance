@@ -1176,7 +1176,7 @@ final class MenuRegistry
             ['TRANSPORT.NEW_REQUEST', 'TRANSPORT', 'TRANSPORT.OPERATIONS', 'transport.screens.new-request', '/transport/new-request', 'FilePlus2', null, ['transport'], true],
             ['TRANSPORT.MY_REQUESTS', 'TRANSPORT', 'TRANSPORT.OPERATIONS', 'transport.screens.my-requests', '/transport/my-requests', 'ListChecks', null, ['transport'], true],
             ['TRANSPORT.DUTIES', 'TRANSPORT', 'TRANSPORT.OPERATIONS', 'transport.screens.daily-duty', '/transport/daily-duty', 'Gauge', ['transport.manage', 'transport.view', 'transport.trip'], ['transport'], true],
-            ['TRANSPORT.REQUESTS', 'TRANSPORT', 'TRANSPORT.OPERATIONS', 'transport.screens.requests', '/transport/requests', 'Inbox', ['transport.manage'], ['transport'], true],
+            ['TRANSPORT.REQUESTS', 'TRANSPORT', 'TRANSPORT.OPERATIONS', 'transport.screens.requests', '/transport/requests', 'Inbox', ['transport.manage', 'transport.trip.approve'], ['transport'], true],
             ['TRANSPORT.TRIPS', 'TRANSPORT', 'TRANSPORT.OPERATIONS', 'transport.screens.trips', '/transport/trips', 'Route', ['transport.manage', 'transport.view', 'transport.trip'], ['transport'], true],
             ['TRANSPORT.SCHEDULE', 'TRANSPORT', 'TRANSPORT.OPERATIONS', 'transport.screens.vehicle-schedule', '/transport/vehicle-schedule', 'CalendarClock', ['transport.manage', 'transport.view'], ['transport'], true],
             // Transport (AnnotechERP 39) step 3: costs.

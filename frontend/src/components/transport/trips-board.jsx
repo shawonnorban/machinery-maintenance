@@ -31,9 +31,9 @@ const EXPENSES = ["TOLL", "PARKING", "FERRY", "FUEL", "OTHER"];
  * cancels a scheduled trip; a driver (`transport.trip`) sees and runs only
  * his own.
  *
- * @param {{ initial: object[], options: {vehicles: object[], drivers: object[]}, canManage: boolean }} props
+ * @param {{ initial: object[], options: {vehicles: object[], drivers: object[]}, canManage: boolean, canApprove?: boolean, canEdit?: boolean }} props
  */
-function TripsBoard({ initial, options, canManage }) {
+function TripsBoard({ initial, options, canManage, canApprove = false, canEdit = false }) {
   const t = useT("transport");
   const toast = useToastManager();
   const [rows, setRows] = useState(initial);
@@ -185,7 +185,7 @@ function TripsBoard({ initial, options, canManage }) {
           { key: "start", label: t("trip.start_btn"), icon: <Play className="size-4" />, onClick: (r) => setStep({ trip: r, kind: "start", km: "", photo_id: null, at: localNow() }), disabled: (r) => r.status !== "SCHEDULED" },
           { key: "end", label: t("trip.end_btn"), icon: <Flag className="size-4" />, onClick: (r) => setStep({ trip: r, kind: "complete", km: "", photo_id: null, at: localNow() }), disabled: (r) => r.status !== "STARTED" },
           // An ended trip corrected (2026-12-03): its times and km, with the reason; the driver's pay worked out again.
-          ...(canManage ? [{ key: "fix", label: t("fix.edit"), icon: <Pencil className="size-4" />, onClick: (r) => setFixing(r), disabled: (r) => r.status !== "COMPLETED" }] : []),
+          ...(canEdit ? [{ key: "fix", label: t("fix.edit"), icon: <Pencil className="size-4" />, onClick: (r) => setFixing(r), disabled: (r) => r.status !== "COMPLETED" }] : []),
         ]}
       />
 
@@ -328,7 +328,7 @@ function TripsBoard({ initial, options, canManage }) {
                     <span className="w-28">{t(`trip.cost.${e.kind}`)}</span>
                     <span className="w-28 text-right tabular-nums">{money(e.amount)}</span>
                     <span className="flex-1 text-foreground-muted">{e.note}</span>
-                    {canManage ? (
+                    {canEdit ? (
                       <button type="button" aria-label={t("trip.remove_cost")} onClick={() => removeCost(e.id)} className="text-foreground-muted hover:text-danger">
                         <Trash2 className="size-4" />
                       </button>
@@ -351,7 +351,8 @@ function TripsBoard({ initial, options, canManage }) {
             {open.cancel_reason ? <p className="text-sm text-foreground-muted">{t("trip.cancel_reason", { reason: open.cancel_reason })}</p> : null}
 
             <div className="flex flex-wrap justify-end gap-2">
-              {canManage && open.status === "SCHEDULED" ? (
+              {/* Changing or cancelling a trip is the trip approver's (2026-12-03). */}
+              {canApprove && open.status === "SCHEDULED" ? (
                 <>
                   <Button variant="outline" onClick={() => setEditing(open)}>
                     {t("trip.edit")}

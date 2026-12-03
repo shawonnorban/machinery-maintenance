@@ -60,6 +60,8 @@ const states = (t) => labels(t, "state", Object.keys(STATE_TONES));
 function fleetScreen(config) {
   return async function renderFleet({ t, permissions }) {
     const canManage = permissions.includes(config.manage ?? "transport.manage");
+    // Correcting a saved row needs transport.edit (2026-12-03) where adding is transport.manage; setup lists keep their own.
+    const canEdit = (config.manage ?? "transport.manage") === "transport.manage" ? permissions.includes("transport.edit") : canManage;
     const [rows, options] = await Promise.all([
       apiFetch(`/erp/${config.resource}`),
       config.options ? apiFetch("/transport/options") : Promise.resolve(null),
@@ -102,7 +104,7 @@ function fleetScreen(config) {
           fields: config.view ? config.view(extra) : [...config.columns(extra), { key: "remarks", label: t("f.remarks"), span: 2 }],
         }}
         edit={
-          canManage
+          canEdit
             ? {
                 fields: editFields,
                 columns: 2,
@@ -584,21 +586,21 @@ async function myRequests() {
   return <RequestsBoard initial={rows} />;
 }
 
-async function requests() {
+async function requests({ permissions }) {
   const [rows, options] = await Promise.all([apiFetch("/transport/requests?scope=all"), apiFetch("/transport/options")]);
-  return <RequestsBoard admin initial={rows} options={{ vehicles: options.vehicles, drivers: options.drivers }} />;
+  return <RequestsBoard admin canApprove={permissions.includes("transport.trip.approve")} initial={rows} options={{ vehicles: options.vehicles, drivers: options.drivers }} />;
 }
 
 async function trips({ permissions }) {
   const canManage = permissions.includes("transport.manage");
   const [rows, options] = await Promise.all([apiFetch("/transport/trips"), canManage ? apiFetch("/transport/options") : Promise.resolve({ vehicles: [], drivers: [] })]);
-  return <TripsBoard initial={rows} options={{ vehicles: options.vehicles, drivers: options.drivers }} canManage={canManage} />;
+  return <TripsBoard initial={rows} options={{ vehicles: options.vehicles, drivers: options.drivers }} canManage={canManage} canApprove={permissions.includes("transport.trip.approve")} canEdit={permissions.includes("transport.edit")} />;
 }
 
 async function dailyDuty({ permissions }) {
   const [initial, options] = await Promise.all([apiFetch("/transport/duties"), apiFetch("/transport/options")]);
   const canRun = permissions.includes("transport.manage") || permissions.includes("transport.trip");
-  return <DailyDuty initial={initial} drivers={options.drivers} canRun={canRun} canManage={permissions.includes("transport.manage")} />;
+  return <DailyDuty initial={initial} drivers={options.drivers} canRun={canRun} canManage={permissions.includes("transport.edit")} />;
 }
 
 const vehicleOptions = (options) => options.vehicles.map((v) => ({ value: v.id, label: `${v.reg_no} — ${v.name}` }));
@@ -704,9 +706,9 @@ const fines = fleetScreen({
   ],
 });
 
-async function maintenance() {
+async function maintenance({ permissions }) {
   const [rows, options, plans] = await Promise.all([apiFetch("/transport/maintenance"), apiFetch("/transport/options"), apiFetch("/erp/transport-service-plans")]);
-  return <MaintenanceJobs initial={rows} vehicles={options.vehicles.filter((v) => v.status !== "DISPOSED")} plans={plans} workshops={options.workshops} />;
+  return <MaintenanceJobs initial={rows} vehicles={options.vehicles.filter((v) => v.status !== "DISPOSED")} plans={plans} workshops={options.workshops} canEdit={permissions.includes("transport.edit")} />;
 }
 
 async function rentalBills({ permissions }) {

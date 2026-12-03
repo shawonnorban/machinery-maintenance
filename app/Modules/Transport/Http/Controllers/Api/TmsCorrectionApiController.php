@@ -39,8 +39,9 @@ use Illuminate\Validation\ValidationException;
  *    changed amount reaches Accounts by itself as a draft JV for the
  *    difference (a cancelled one, as its reversal).
  *
- * Corrections are Transport's (`transport.manage`); taking back an approval or
- * a payment is the approver's (`transport.approve`).
+ * Corrections need `transport.edit` (2026-12-03: entering is `transport.manage`,
+ * correcting is apart — the HR Head's, not the HR Executive's); taking back an
+ * approval or a payment is the approver's (`transport.approve`).
  */
 class TmsCorrectionApiController extends ApiController
 {
@@ -60,7 +61,7 @@ class TmsCorrectionApiController extends ApiController
     /** A maintenance bill corrected (number, date, workshop, who paid, lines) — only while it is not posted to Accounts. */
     public function editBill(Request $request, string $bill): JsonResponse
     {
-        $this->allow('transport.manage');
+        $this->allow('transport.edit');
         $row = $this->closedBill($bill);
         $company = app(TenantContext::class)->companyId();
         $d = $request->validate([
@@ -108,7 +109,7 @@ class TmsCorrectionApiController extends ApiController
     /** A wrong bill cancelled — it leaves every list and total; its draft JV is reversed. */
     public function cancelBill(Request $request, string $bill): JsonResponse
     {
-        $this->allow('transport.manage');
+        $this->allow('transport.edit');
         $row = $this->closedBill($bill);
         $reason = $request->validate(['reason' => ['required', 'string', 'max:1000']])['reason'];
         $row->update(['status' => 'VOID']);
@@ -122,7 +123,7 @@ class TmsCorrectionApiController extends ApiController
     /** An open job corrected: its kind, the problem, the odometer. */
     public function editJob(Request $request, string $job): JsonResponse
     {
-        $this->allow('transport.manage');
+        $this->allow('transport.edit');
         $row = $this->openJob($job);
         $d = $request->validate([
             'reason' => ['required', 'string', 'max:1000'],
@@ -140,7 +141,7 @@ class TmsCorrectionApiController extends ApiController
     /** A job opened by mistake cancelled; the vehicle is back in service when no other job is open on it. */
     public function cancelJob(Request $request, string $job): JsonResponse
     {
-        $this->allow('transport.manage');
+        $this->allow('transport.edit');
         $row = $this->openJob($job);
         $reason = $request->validate(['reason' => ['required', 'string', 'max:1000']])['reason'];
         DB::transaction(function () use ($row): void {
@@ -159,7 +160,7 @@ class TmsCorrectionApiController extends ApiController
     /** An ended trip's times (and an office vehicle's km) corrected; the driver's OT and holiday pay worked out again. */
     public function editTrip(Request $request, string $trip): JsonResponse
     {
-        $this->allow('transport.manage');
+        $this->allow('transport.edit');
         $row = TmsTrip::query()->where('trip_no', $trip)->first();
         abort_if($row === null, 404);
         if ($row->status !== 'COMPLETED') {
@@ -196,7 +197,7 @@ class TmsCorrectionApiController extends ApiController
     /** A rental vehicle's ended day corrected: its start and end km and times; the driver's OT worked out again. */
     public function editDuty(Request $request, string $duty): JsonResponse
     {
-        $this->allow('transport.manage');
+        $this->allow('transport.edit');
         $row = TmsDuty::query()->find($duty);
         abort_if($row === null, 404);
         if ($row->status !== 'CLOSED') {

@@ -57,7 +57,8 @@ class TmsBillPostingApiController extends ApiController
     /** A posting taken back, with the reason: the bill is Not posted again (and off its posting list). */
     public function undo(Request $request, string $bill): JsonResponse
     {
-        $this->allow('transport.manage');
+        // Taking a posting back is a correction (`transport.edit`), not an entry.
+        $this->allow('transport.edit');
         $row = $this->bills([$bill])->first();
         $reason = $request->validate(['reason' => ['required', 'string', 'max:1000']])['reason'];
         if ($row->posting_status !== 'POSTED') {

@@ -504,7 +504,10 @@ class PermissionSeeder extends Seeder
             // refuses every transport.* permission until the platform switches the module on.
             'transport' => [
                 'transport.view' => ['View the fleet: vehicles, papers, tyres and batteries, drivers, rental vendors and contracts, maintenance bills'],
-                'transport.manage' => ['Add and edit vehicles, papers (renew), tyres and batteries, drivers, rental vendors and contracts'],
+                'transport.manage' => ['Enter Transport records: vehicles, papers, drivers, fuel, maintenance and its bills, trips and days, and post bills to Accounts'],
+                // 2026-12-03: entering and correcting apart (HR Executive enters; HR Head also corrects and approves trips).
+                'transport.edit' => ['Correct or cancel entered Transport records (bills, jobs, trips, days, fleet lists) and take a posting back'],
+                'transport.trip.approve' => ['Approve transport requests: give a vehicle and driver, refuse, change or cancel a trip'],
                 'transport.setup' => ['Transport setup: destinations and the driver pay and duty settings'],
                 // Step 2: requests and trips.
                 'transport.request' => ['Raise a transport request and follow one\'s own requests'],

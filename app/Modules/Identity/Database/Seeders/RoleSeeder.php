@@ -456,7 +456,7 @@ class RoleSeeder extends Seeder
         // (Nothing shows until the platform switches the module on — LicensedModules.)
         // Step 2: everyone who works may raise a transport request.
         $transportRequest = ['transport.request'];
-        foreach (['FACTORY_ADMIN' => ['transport.view', 'transport.manage', 'transport.setup', 'transport.request', 'transport.approve'], 'FACTORY_MANAGER' => ['transport.view', 'transport.request'],
+        foreach (['FACTORY_ADMIN' => ['transport.view', 'transport.manage', 'transport.setup', 'transport.request', 'transport.approve', 'transport.edit', 'transport.trip.approve'], 'FACTORY_MANAGER' => ['transport.view', 'transport.request'],
             'COMPANY_ADMIN' => $transportRequest, 'MAINTENANCE_MANAGER' => $transportRequest, 'MAINTENANCE_ENGINEER' => $transportRequest, 'TECHNICIAN' => $transportRequest,
             'LINE_CHIEF' => $transportRequest, 'STORE_MANAGER' => $transportRequest, 'STOREKEEPER' => $transportRequest] as $code => $extra) {
             if (isset($matrix[$code]) && is_array($matrix[$code]['permissions'])) {
@@ -729,6 +729,13 @@ class RoleSeeder extends Seeder
         $stores = ['knitting.ystore.*', 'knitting.fstore.*', 'knitting.needle.*', 'finishing.store.*', 'dyehouse.chemstore.*', 'assembly.trims.*', 'knitting.master.view', 'finishing.master.view', 'dyehouse.master.view'];
         foreach (['STOREKEEPER' => 'EXECUTIVE', 'STORE_MANAGER' => 'HEAD'] as $code => $tier) {
             $matrix[$code]['permissions'] = array_values(array_unique([...$matrix[$code]['permissions'], ...RoleBlueprint::expand($stores, $tier, $all)]));
+        }
+        // Transport sits with HR & Administration at Norban (user, 2026-12-03): the HR Executive
+        // (Arifur Rahaman Khan) sees every Transport bill and enters; the HR Head (Fazlul Karim)
+        // also corrects what is entered and approves trips.
+        foreach (['HR_EXECUTIVE' => ['transport.view', 'transport.manage', 'transport.request'],
+            'HR_HEAD' => ['transport.view', 'transport.manage', 'transport.request', 'transport.edit', 'transport.trip.approve']] as $code => $extra) {
+            $matrix[$code]['permissions'] = array_values(array_unique([...$matrix[$code]['permissions'], ...$extra]));
         }
         $matrix['EMPLOYEE'] = ['name' => 'Employee', 'name_bn' => 'কর্মী', 'scope' => 'FACTORY', 'rank' => 900, 'permissions' => ['approval.ticket.create']];
 

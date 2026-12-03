@@ -168,7 +168,7 @@ function HistoryDialog({ bill, can, onClose, onDone, onEdit, onCancel }) {
           {data && data.rows.length === 0 ? <li className="text-sm text-foreground-muted">{t("post.no_history")}</li> : null}
         </ol>
         {/* Corrections (2026-12-03): while not posted the bill is corrected or cancelled here, with the reason. */}
-        {!posted && can.post ? (
+        {!posted && can.edit ? (
           <div className="flex flex-wrap justify-end gap-2">
             <Button variant="outline" size="sm" onClick={onEdit}>
               <Pencil className="size-4" />
@@ -180,9 +180,9 @@ function HistoryDialog({ bill, can, onClose, onDone, onEdit, onCancel }) {
             </Button>
           </div>
         ) : null}
-        {posted && can.post ? <p className="text-xs text-foreground-muted">{t("fix.posted_locked")}</p> : null}
+        {posted && can.edit ? <p className="text-xs text-foreground-muted">{t("fix.posted_locked")}</p> : null}
         <CorrectionLog entity="BILL" id={bill.id} />
-        {posted && can.post ? (
+        {posted && can.edit ? (
           <div className="flex flex-col gap-2 rounded-md border border-border bg-surface-muted/50 p-3">
             <label className="flex flex-col gap-1.5 text-sm font-semibold">
               {t("post.undo_posted")} — {t("post.reason")} *

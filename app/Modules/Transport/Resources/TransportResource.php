@@ -28,6 +28,15 @@ abstract class TransportResource extends ResourceDefinition
         return 'transport.manage';
     }
 
+    /**
+     * Correcting a saved fleet record needs `transport.edit` (2026-12-03: the
+     * HR Executive enters, the HR Head also corrects); setup lists keep their own.
+     */
+    public function editPermission(): ?string
+    {
+        return $this->managePermission() === 'transport.manage' ? 'transport.edit' : null;
+    }
+
     public function deletable(): bool
     {
         return false;

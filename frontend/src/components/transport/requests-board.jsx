@@ -25,7 +25,7 @@ const STATUSES = ["PENDING", "ASSIGNED", "IN_PROGRESS", "COMPLETED", "REJECTED",
  *
  * @param {{ admin?: boolean, initial: object[], options?: {vehicles: object[], drivers: object[]} }} props
  */
-function RequestsBoard({ admin = false, initial, options }) {
+function RequestsBoard({ admin = false, canApprove = false, initial, options }) {
   const t = useT("transport");
   const toast = useToastManager();
   const [rows, setRows] = useState(initial);
@@ -90,13 +90,16 @@ function RequestsBoard({ admin = false, initial, options }) {
     driver_label: r.driver ? `${r.driver}${r.driver_phone ? ` · ${r.driver_phone}` : ""}` : "",
   }));
   const open = (r) => ["PENDING", "ASSIGNED"].includes(r.status);
-  const rowActions = admin
+  // Giving a vehicle, refusing or cancelling is the trip approver's (2026-12-03: HR Head), not every Transport entry.
+  const rowActions = admin && canApprove
     ? [
         { key: "assign", label: t("req.give_vehicle"), icon: <CarFront className="size-4" />, onClick: (r) => setAssigning({ request: r, also: [] }), disabled: (r) => r.status !== "PENDING" },
         { key: "reject", label: t("req.reject"), icon: <XCircle className="size-4" />, onClick: (r) => setAsking({ row: r, kind: "reject" }), disabled: (r) => r.status !== "PENDING" },
         { key: "cancel", label: t("req.cancel"), icon: <Ban className="size-4" />, onClick: (r) => setAsking({ row: r, kind: "cancel" }), disabled: (r) => r.status !== "ASSIGNED" },
       ]
-    : [{ key: "cancel", label: t("req.cancel"), icon: <Ban className="size-4" />, onClick: (r) => setAsking({ row: r, kind: "cancel" }), disabled: (r) => !open(r) }];
+    : admin
+      ? []
+      : [{ key: "cancel", label: t("req.cancel"), icon: <Ban className="size-4" />, onClick: (r) => setAsking({ row: r, kind: "cancel" }), disabled: (r) => !open(r) }];
 
   return (
     <div className="flex flex-col gap-4" aria-busy={pending || undefined}>
@@ -118,7 +121,7 @@ function RequestsBoard({ admin = false, initial, options }) {
           exportLabel: t("bill.excel"),
           searchLabel: t("bill.filters"),
           pick: { key: "status", label: t("f.status"), all: t("all"), options: STATUSES.map((s) => ({ value: s, label: status[s] })) },
-          action: admin ? (
+          action: admin && canApprove ? (
             <Button size="sm" onClick={giveTicked} disabled={tickedWaiting === 0}>
               <CarFront className="size-4" />
               {t("req.give_ticked", { n: tickedWaiting })}
@@ -126,7 +129,7 @@ function RequestsBoard({ admin = false, initial, options }) {
           ) : null,
         }}
         rowKey="request_no"
-        select={admin ? { keys: ticked, onChange: setTicked, can: (r) => r.status === "PENDING", allLabel: t("req.tick_all"), rowLabel: t("req.tick") } : undefined}
+        select={admin && canApprove ? { keys: ticked, onChange: setTicked, can: (r) => r.status === "PENDING", allLabel: t("req.tick_all"), rowLabel: t("req.tick") } : undefined}
         emptyText={t(admin ? "req.empty_all" : "req.empty_mine")}
         columns={columns}
         rowActions={rowActions}

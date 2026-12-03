@@ -95,7 +95,7 @@ class TmsTripApiController extends ApiController
     /** What giving this vehicle (and driver) would run into — for the form's live hints. */
     public function check(Request $request): JsonResponse
     {
-        $this->allow('transport.manage');
+        $this->allow('transport.trip.approve');
         $d = $request->validate([
             'vehicle_id' => ['required', 'string'], 'driver_id' => ['nullable', 'string'],
             'planned_start_at' => ['required', 'date'], 'passengers' => ['nullable', 'integer', 'min:0'],
@@ -112,7 +112,7 @@ class TmsTripApiController extends ApiController
     /** Approve waiting requests by giving them a vehicle (and its driver): the trip. */
     public function store(Request $request): JsonResponse
     {
-        $this->allow('transport.manage');
+        $this->allow('transport.trip.approve');
         $company = app(TenantContext::class)->companyId();
         $d = $request->validate([
             'request_nos' => ['required', 'array', 'min:1'], 'request_nos.*' => ['string'],
@@ -167,7 +167,7 @@ class TmsTripApiController extends ApiController
     /** Change a scheduled trip's vehicle or driver — checked again. */
     public function update(Request $request, string $trip): JsonResponse
     {
-        $this->allow('transport.manage');
+        $this->allow('transport.trip.approve');
         $row = $this->find($trip);
         $company = app(TenantContext::class)->companyId();
         $d = $request->validate([
@@ -302,7 +302,7 @@ class TmsTripApiController extends ApiController
     /** Call off a scheduled trip; its requests wait again for another vehicle. */
     public function cancel(Request $request, string $trip): JsonResponse
     {
-        $this->allow('transport.manage');
+        $this->allow('transport.trip.approve');
         $row = $this->find($trip);
         $reason = $request->validate(['reason' => ['required', 'string', 'max:1000']])['reason'];
         if ($row->status !== 'SCHEDULED') {
@@ -354,7 +354,7 @@ class TmsTripApiController extends ApiController
 
     public function removeExpense(string $trip, string $expense): JsonResponse
     {
-        $this->allow('transport.manage');
+        $this->allow('transport.edit');
         $row = $this->find($trip);
         $e = TmsTripExpense::query()->where('trip_id', $row->id)->whereKey($expense)->first();
         if ($e) {
@@ -402,11 +402,11 @@ class TmsTripApiController extends ApiController
         } elseif ($driverMay) {
             $this->allowEither('transport.manage', 'transport.trip');
         } else {
-            $this->allow('transport.manage');
+            $this->allowEither('transport.manage', 'transport.trip.approve', 'transport.edit');
         }
         $row = TmsTrip::query()->where('trip_no', $no)->first();
         abort_if($row === null, 404);
-        $boss = $this->caller()->can('transport.manage') || ($read && $this->caller()->can('transport.view'));
+        $boss = $this->caller()->can('transport.manage') || $this->caller()->can('transport.trip.approve') || ($read && $this->caller()->can('transport.view'));
         if (! $boss && ! in_array($row->driver_id, $this->myDriverIds(), true)) {
             abort(404);
         }
