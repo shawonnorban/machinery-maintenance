@@ -101,6 +101,7 @@ return [
     'cutting_floor' => 'কাটিং ফ্লোর',
     'assembly_floor' => 'অ্যাসেম্বলি ফ্লোর',
     'production_tracking' => 'প্রোডাকশন ট্র্যাকিং',
+    'transport' => 'ট্রান্সপোর্ট',
     'quality_tally' => 'কোয়ালিটি টালি',
     'dev_sample_status' => 'ডেভ স্যাম্পল স্ট্যাটাস',
     'export_statement' => 'এক্সপোর্ট স্টেটমেন্ট',

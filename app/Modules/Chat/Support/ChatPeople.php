@@ -47,14 +47,17 @@ final class ChatPeople
             ->leftJoin('hr_employees as e', fn ($j) => $j->on('e.employee_code', '=', 'u.employee_code')->where('e.company_id', '=', $companyId))
             ->leftJoin('designations as d', 'd.id', '=', 'e.designation_id')
             ->leftJoin('chat_presence as p', fn ($j) => $j->on('p.user_id', '=', 'u.id')->where('p.company_id', '=', $companyId))
+            // A driver of Transport's app: his photo when he has no HR one (a rental driver never has).
+            ->leftJoin('tms_drivers as td', fn ($j) => $j->on('td.user_id', '=', 'u.id')->where('td.company_id', '=', $companyId))
             ->where('cu.company_id', $companyId)->where('cu.status', 'ACTIVE')->whereNull('u.deleted_at')->where('u.status', 'ACTIVE')
             ->orderBy('u.name')
-            ->get(['u.id', 'u.name', 'u.email', 'e.photo_file_id', 'd.name as designation', 'p.last_seen_at']);
+            ->get(['u.id', 'u.name', 'u.email', 'e.photo_file_id', 'td.photo_id as driver_photo', 'td.id as driver_id', 'd.name as designation', 'p.last_seen_at']);
         $online = now()->subSeconds(self::ONLINE_SECONDS);
 
         return $rows->mapWithKeys(fn ($r) => [$r->id => [
-            'id' => $r->id, 'name' => $r->name, 'email' => $r->email, 'initials' => self::initials($r->name), 'tone' => self::tone($r->id),
-            'photo' => $r->photo_file_id !== null, 'about' => $r->designation,
+            // A driver's app login has an address that reaches nobody: not shown.
+            'id' => $r->id, 'name' => $r->name, 'email' => str_ends_with((string) $r->email, '@drivers.invalid') ? null : $r->email, 'initials' => self::initials($r->name), 'tone' => self::tone($r->id),
+            'photo' => $r->photo_file_id !== null || $r->driver_photo !== null, 'about' => $r->designation ?? ($r->driver_id ? __('chat.driver') : null),
             'online' => $r->last_seen_at !== null && Carbon::parse($r->last_seen_at)->gte($online),
             'last_seen_at' => $r->last_seen_at ? Carbon::parse($r->last_seen_at)->toIso8601String() : null,
         ]]);

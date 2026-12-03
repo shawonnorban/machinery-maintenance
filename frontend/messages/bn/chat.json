@@ -1,4 +1,5 @@
 {
+    "driver": "চালক",
     "screens": {
         "messages": "চ্যাট"
     },

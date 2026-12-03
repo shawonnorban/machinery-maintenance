@@ -974,8 +974,9 @@ class HrReportBook
     {
         $people = $this->people($f)->get();
         $byCode = $people->keyBy('employee_code');
-        $rows = DB::table('hr_allowances as x')->join('hr_pay_elements as p', 'p.id', '=', 'x.pay_element_id')->join('users as u', 'u.id', '=', 'x.user_id')
-            ->where('x.company_id', $this->companyId)->where('x.pay_period_id', $f['period'])->whereIn('u.employee_code', $byCode->keys())->get(['u.employee_code', 'p.name as allowance', 'x.amount'])
+        $code = DB::raw('coalesce(u.employee_code, e.employee_code)');
+        $rows = DB::table('hr_allowances as x')->join('hr_pay_elements as p', 'p.id', '=', 'x.pay_element_id')->leftJoin('users as u', 'u.id', '=', 'x.user_id')->leftJoin('hr_employees as e', 'e.id', '=', 'x.employee_id')
+            ->where('x.company_id', $this->companyId)->where('x.pay_period_id', $f['period'])->whereIn($code, $byCode->keys())->get([DB::raw('coalesce(u.employee_code, e.employee_code) as employee_code'), 'p.name as allowance', 'x.amount'])
             ->map(function ($a) use ($byCode) {
                 $e = $byCode[$a->employee_code];
 

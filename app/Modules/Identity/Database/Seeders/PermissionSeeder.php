@@ -500,6 +500,18 @@ class PermissionSeeder extends Seeder
                 'qtally.phone.manage' => ['Approve, name, tie to a line and block the phones QCs sign in on'],
                 'qtally.defect.manage' => ['Keep the defect types of cutting, sewing and quality'],
             ],
+            // Transport (AnnotechERP 39, from norbangroup-erp's TMS): sold separately — LicensedModules
+            // refuses every transport.* permission until the platform switches the module on.
+            'transport' => [
+                'transport.view' => ['View the fleet: vehicles, papers, tyres and batteries, drivers, rental vendors and contracts, maintenance bills'],
+                'transport.manage' => ['Add and edit vehicles, papers (renew), tyres and batteries, drivers, rental vendors and contracts'],
+                'transport.setup' => ['Transport setup: destinations and the driver pay and duty settings'],
+                // Step 2: requests and trips.
+                'transport.request' => ['Raise a transport request and follow one\'s own requests'],
+                'transport.trip' => ['Driver: see, start and end one\'s own trips and add their costs'],
+                // Step 3: costs.
+                'transport.approve' => ['Approve and settle rental vendors\' monthly bills and drivers\' monthly pay'],
+            ],
             // Order Summary (AnnotechERP 32, from Norban).
             'ordersummary' => [
                 'ordersummary.view' => ['View the order summary sheet (the orders of one\'s own buyers), the dashboard and the audit log'],

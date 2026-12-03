@@ -10,6 +10,7 @@ use App\Modules\HrPayroll\Models\HrPayPeriod;
 use App\Modules\Identity\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -69,8 +70,10 @@ class AllowanceResource extends HrResource
         $out['pay_period'] = $period?->period_no;
         $out['period_closed'] = (bool) $period?->closed;
         $out['pay_element'] = $element ? "{$element->name} ({$element->code})" : null;
-        $out['employee_code'] = $user?->employee_code;
-        $out['employee'] = $user?->name;
+        // A line Transport filed against an employee with no login.
+        $employee = $user ? null : DB::table('hr_employees')->where('id', $row->getAttribute('employee_id'))->first(['employee_code', 'name']);
+        $out['employee_code'] = $user?->employee_code ?? $employee?->employee_code;
+        $out['employee'] = $user?->name ?? $employee?->name;
 
         return $out;
     }

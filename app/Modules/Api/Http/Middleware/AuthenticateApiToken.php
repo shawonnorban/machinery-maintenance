@@ -67,6 +67,10 @@ class AuthenticateApiToken
             // A QC's PIN opens the tally and nothing else of their account.
             QtPhones::assertPinSession($token, $request->route()?->getName());
         }
+        if ($token->transportDriverId() !== null) {
+            // A driver's PIN opens his trips in the app and nothing else of his login.
+            \App\Modules\Transport\Support\TransportDriverApp::assertSession($token, $request->route()?->getName());
+        }
 
         $requested = $request->header('X-Company-Id');
 

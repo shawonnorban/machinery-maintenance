@@ -1,0 +1,14 @@
+[
+  {"goto": "/transport/pay-settings"},
+  {"wait": 9000},
+  {"shot": "91-pay-settings"},
+  {"click": "role=button[name='Edit'] >> nth=0", "after": 2500},
+  {"shot": "92-pay-setting-edit"},
+  {"goto": "/transport/drivers"},
+  {"wait": 8000},
+  {"fill": "Searching Data", "text": "Jalal"},
+  {"wait": 800},
+  {"click": "role=button[name='Edit'] >> nth=0", "after": 2500},
+  {"pick": "His OT", "sel": "role=dialog >> [data-slot=select-trigger] >> nth=-1", "option": "By the hour"},
+  {"shot": "93-driver-own-ot"}
+]

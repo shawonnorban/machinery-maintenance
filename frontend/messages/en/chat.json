@@ -1,4 +1,5 @@
 {
+    "driver": "Driver",
     "screens": {
         "messages": "Chat"
     },

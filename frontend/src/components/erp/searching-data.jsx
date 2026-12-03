@@ -6,6 +6,8 @@ import Link from "next/link";
 import { Plus, RefreshCw, RotateCcw, Search } from "lucide-react";
 import { Select } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/ui/date-picker";
+import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useT } from "@/lib/i18n";
 
@@ -28,7 +30,7 @@ import { useT } from "@/lib/i18n";
  *   title?: string,
  * }} props
  */
-function SearchingData({ fields, values, onSearch, actions = null, addHref = null, title }) {
+function SearchingData({ fields, values, onSearch, actions = null, addHref = null, title, inline = false, onRefresh }) {
   const t = useT("erp");
   const router = useRouter();
   const blank = () => Object.fromEntries(fields.map((f) => [f.name, ""]));
@@ -39,14 +41,15 @@ function SearchingData({ fields, values, onSearch, actions = null, addHref = nul
     <section className="rounded-lg border border-border bg-surface p-5">
       <h3 className="mb-3 text-[15px] font-semibold">{title ?? t("searching_data")}</h3>
       <form
-        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+        // `inline`: the boxes and the buttons in one row, the buttons on the boxes' bottom line (a short filter).
+        className={inline ? "flex flex-wrap items-end gap-4" : "grid gap-4 sm:grid-cols-2 lg:grid-cols-4"}
         onSubmit={(event) => {
           event.preventDefault();
           onSearch(draft);
         }}
       >
         {fields.map((field) => (
-          <label key={field.name} className="flex min-w-0 flex-col gap-1.5">
+          <label key={field.name} className={cn("flex min-w-0 flex-col gap-1.5", inline && "min-w-44 flex-1")}>
             <span className="text-[13px] font-semibold text-foreground">{field.label}</span>
             {field.type === "select" ? (
               <Select
@@ -57,9 +60,12 @@ function SearchingData({ fields, values, onSearch, actions = null, addHref = nul
                 placeholder={field.all === false ? undefined : t("all")}
                 aria-label={field.label}
               />
+            ) : field.type === "date" ? (
+              // The design system's one date control (dd/MM/yyyy), never the browser's own date box.
+              <DatePicker value={draft[field.name] || null} onChange={(value) => set(field.name, value ?? "")} aria-label={field.label} />
             ) : (
               <Input
-                type={field.type === "date" ? "date" : "text"}
+                type="text"
                 value={draft[field.name] ?? ""}
                 placeholder={field.placeholder}
                 onChange={(event) => set(field.name, event.target.value)}
@@ -68,7 +74,7 @@ function SearchingData({ fields, values, onSearch, actions = null, addHref = nul
             )}
           </label>
         ))}
-        <div className="flex flex-wrap items-end gap-2 sm:col-span-2 lg:col-span-4">
+        <div className={cn("flex flex-wrap items-end gap-2", inline ? "shrink-0" : "sm:col-span-2 lg:col-span-4")}>
           <Button type="submit">
             <Search /> {t("search")}
           </Button>
@@ -88,7 +94,8 @@ function SearchingData({ fields, values, onSearch, actions = null, addHref = nul
             </Link>
           ) : null}
           {actions}
-          <Button type="button" variant="outline" onClick={() => router.refresh()}>
+          {/* `onRefresh`: a screen that keeps its rows in its own state reloads them itself. */}
+          <Button type="button" variant="outline" onClick={() => (onRefresh ? onRefresh() : router.refresh())}>
             <RefreshCw /> {t("refresh")}
           </Button>
         </div>

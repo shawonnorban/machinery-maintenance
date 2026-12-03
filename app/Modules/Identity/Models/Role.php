@@ -31,7 +31,7 @@ class Role extends SpatieRole
      * AnnotechERP 08/07): an account holding nothing else does no work of
      * the company's own, so it takes no subscription seat.
      */
-    public const PORTAL_ONLY = ['SUPPLIER'];
+    public const PORTAL_ONLY = ['SUPPLIER', 'DRIVER'];
 
     /** Whether every one of these roles is portal-only (and there is at least one). @param list<int|string> $roleIds */
     public static function onlyPortal(array $roleIds): bool

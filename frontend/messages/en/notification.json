@@ -169,6 +169,26 @@
             "title": "Export Statement: documents and claims due",
             "body": ":docs_overdue past the 10-day docs limit, :docs_soon due within 2 days, :claim_soon cash incentive claim(s) closing within 30 days — :invoices"
         },
+        "TMS_BREAKDOWN": {
+            "title": "Breakdown :no — :vehicle",
+            "body": "Reported by :by: :problem"
+        },
+        "TMS_REQUEST_NEW": {
+            "title": "Transport request :no from :by",
+            "body": ":to · :when · :n passenger(s)"
+        },
+        "TMS_REQUEST_ASSIGNED": {
+            "title": "Your transport request :no has a vehicle",
+            "body": ":vehicle · driver :driver (:phone) · :when"
+        },
+        "TMS_REQUEST_REJECTED": {
+            "title": "Your transport request :no was not approved",
+            "body": ":reason — :by"
+        },
+        "TMS_TRIP_ASSIGNED": {
+            "title": "Trip :trip given to you",
+            "body": ":vehicle · :to · :when · :n passenger(s) — pick up: :who"
+        },
         "MAINTENANCE_DUE": {
             "title": "Maintenance due: :asset",
             "body": ":plan is due on :due_at."

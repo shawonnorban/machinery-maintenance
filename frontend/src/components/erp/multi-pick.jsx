@@ -5,6 +5,7 @@ import { Popover } from "@base-ui/react/popover";
 import { ChevronDown, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Checkbox } from "@/components/ui/checkbox";
+import { useT } from "@/lib/i18n";
 
 /**
  * A select that takes many values, shown as tags — Brickland's "Floor List"
@@ -13,6 +14,7 @@ import { Checkbox } from "@/components/ui/checkbox";
  * @param {{ options: { value: string, label: string }[], value: string[], onChange: (v: string[]) => void, placeholder?: string, disabled?: boolean, ariaLabel?: string }} props
  */
 function MultiPick({ options, value, onChange, placeholder = "Select…", disabled = false, ariaLabel }) {
+  const t = useT("erp");
   const [query, setQuery] = useState("");
   const chosen = useMemo(() => new Set(value), [value]);
   const labels = useMemo(() => Object.fromEntries(options.map((o) => [o.value, o.label])), [options]);
@@ -58,11 +60,11 @@ function MultiPick({ options, value, onChange, placeholder = "Select…", disabl
             {options.length > 8 ? (
               <div className="flex items-center gap-2 border-b border-border px-2.5 py-1.5">
                 <Search className="size-4 shrink-0 text-foreground-muted" />
-                <input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search…" className="h-6 w-full bg-transparent text-sm outline-none placeholder:text-foreground-subtle" />
+                <input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder={`${t("search")}…`} className="h-6 w-full bg-transparent text-sm outline-none placeholder:text-foreground-subtle" />
               </div>
             ) : null}
             <div className="overflow-y-auto p-1">
-              {visible.length === 0 ? <p className="px-3 py-2 text-sm text-foreground-subtle">No matches</p> : null}
+              {visible.length === 0 ? <p className="px-3 py-2 text-sm text-foreground-subtle">{t("no_match")}</p> : null}
               {visible.map((o) => (
                 <label key={o.value} className="flex cursor-pointer items-center gap-2 rounded-sm px-3 py-2 text-sm hover:bg-surface-muted">
                   <Checkbox checked={chosen.has(o.value)} onCheckedChange={(c) => toggle(o.value, c === true)} />

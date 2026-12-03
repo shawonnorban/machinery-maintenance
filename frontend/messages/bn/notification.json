@@ -169,6 +169,26 @@
             "title": "Export Statement: ডকুমেন্ট ও ক্লেইমের সময়",
             "body": ":docs_overdue টির ১০ দিনের ডকুমেন্ট জমার সময় পেরিয়েছে, :docs_soon টি ২ দিনের মধ্যে, :claim_soon টির ক্যাশ ইনসেনটিভ ক্লেইমের সময় ৩০ দিনের মধ্যে শেষ — :invoices"
         },
+        "TMS_BREAKDOWN": {
+            "title": "ব্রেকডাউন :no — :vehicle",
+            "body": ":by জানিয়েছেন: :problem"
+        },
+        "TMS_REQUEST_NEW": {
+            "title": ":by-এর ট্রান্সপোর্ট রিকোয়েস্ট :no",
+            "body": ":to · :when · :n জন যাত্রী"
+        },
+        "TMS_REQUEST_ASSIGNED": {
+            "title": "আপনার রিকোয়েস্ট :no-এর জন্য গাড়ি দেওয়া হয়েছে",
+            "body": ":vehicle · চালক :driver (:phone) · :when"
+        },
+        "TMS_REQUEST_REJECTED": {
+            "title": "আপনার রিকোয়েস্ট :no অনুমোদন পায়নি",
+            "body": ":reason — :by"
+        },
+        "TMS_TRIP_ASSIGNED": {
+            "title": "আপনাকে ট্রিপ :trip দেওয়া হয়েছে",
+            "body": ":vehicle · :to · :when · :n জন — যাঁদের তুলবেন: :who"
+        },
         "MAINTENANCE_DUE": {
             "title": "মেইনটেনেন্স নির্ধারিত: :asset",
             "body": ":plan-এর নির্ধারিত সময় :due_at।"

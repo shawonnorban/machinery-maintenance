@@ -203,15 +203,21 @@ final class SalaryBook
     {
         $byCode = $employees->pluck('id', 'employee_code');
         $users = DB::table('users')->whereIn('employee_code', $byCode->keys()->all())->pluck('employee_code', 'id');
+        $ids = $employees->pluck('id')->all();
         $out = [];
-        if ($users->isEmpty()) {
-            return $out;
-        }
         foreach (['hr_allowances' => 'ALLOWANCE', 'hr_deductions' => 'DEDUCTION'] as $table => $type) {
+            if ($users->isNotEmpty()) {
+                $rows = DB::table("{$table} as x")->join('hr_pay_elements as p', 'p.id', '=', 'x.pay_element_id')
+                    ->where('x.pay_period_id', $periodId)->whereIn('x.user_id', $users->keys()->all())->get(['x.user_id', 'p.name', 'x.amount']);
+                foreach ($rows as $r) {
+                    $out[$byCode[$users[$r->user_id]]][$type][] = [$r->name, (float) $r->amount];
+                }
+            }
+            // Filed against the employee with no login (Transport's driver pay and fines).
             $rows = DB::table("{$table} as x")->join('hr_pay_elements as p', 'p.id', '=', 'x.pay_element_id')
-                ->where('x.pay_period_id', $periodId)->whereIn('x.user_id', $users->keys()->all())->get(['x.user_id', 'p.name', 'x.amount']);
+                ->where('x.pay_period_id', $periodId)->whereNull('x.user_id')->whereIn('x.employee_id', $ids)->get(['x.employee_id', 'p.name', 'x.amount']);
             foreach ($rows as $r) {
-                $out[$byCode[$users[$r->user_id]]][$type][] = [$r->name, (float) $r->amount];
+                $out[$r->employee_id][$type][] = [$r->name, (float) $r->amount];
             }
         }
 

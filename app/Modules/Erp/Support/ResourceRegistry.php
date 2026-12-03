@@ -100,6 +100,18 @@ use App\Modules\Finishing\Resources\MachineProcessResource as FinMachineProcessR
 use App\Modules\Finishing\Resources\MachineResource as FinMachineResource;
 use App\Modules\Finishing\Resources\MachineTargetResource as FinMachineTargetResource;
 use App\Modules\Finishing\Resources\ProcessTypeResource as FinProcessTypeResource;
+use App\Modules\Transport\Resources\TmsDestinationResource;
+use App\Modules\Transport\Resources\TmsFineResource;
+use App\Modules\Transport\Resources\TmsFuelResource;
+use App\Modules\Transport\Resources\TmsServicePlanResource;
+use App\Modules\Transport\Resources\TmsWorkshopResource;
+use App\Modules\Transport\Resources\TmsDriverResource;
+use App\Modules\Transport\Resources\TmsRentalContractResource;
+use App\Modules\Transport\Resources\TmsSettingResource;
+use App\Modules\Transport\Resources\TmsVehicleComponentResource;
+use App\Modules\Transport\Resources\TmsVehiclePaperResource;
+use App\Modules\Transport\Resources\TmsVehicleResource;
+use App\Modules\Transport\Resources\TmsVendorResource;
 use App\Modules\GatePass\Resources\GatePassCategoryResource;
 use App\Modules\GatePass\Resources\GatePassItemResource;
 use App\Modules\GatePass\Resources\GatePassLocationResource;
@@ -325,6 +337,20 @@ class ResourceRegistry
         GatePassLocationResource::class,
         GatePassItemResource::class,
         GatePassPurposeResource::class,
+        // Transport → Fleet and Setup (AnnotechERP 39, step 1).
+        TmsVendorResource::class,
+        TmsVehicleResource::class,
+        TmsVehiclePaperResource::class,
+        TmsVehicleComponentResource::class,
+        TmsDriverResource::class,
+        TmsRentalContractResource::class,
+        TmsDestinationResource::class,
+        TmsSettingResource::class,
+        // Transport step 3: costs.
+        TmsFuelResource::class,
+        TmsServicePlanResource::class,
+        TmsFineResource::class,
+        TmsWorkshopResource::class,
         // Buyer Gateway → Access & Onboarding (AnnotechERP 25/01).
         PortalUserResource::class,
         PortalPermissionSetResource::class,

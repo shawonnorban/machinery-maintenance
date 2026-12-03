@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 return [
+    'driver' => 'Driver',
     'screens' => ['messages' => 'Chat'],
     'title' => 'Chats',
     'search' => 'Search or start a new chat',

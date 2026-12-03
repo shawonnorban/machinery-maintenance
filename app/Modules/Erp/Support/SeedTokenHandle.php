@@ -51,6 +51,11 @@ final class SeedTokenHandle implements TokenHandle
         return null;
     }
 
+    public function transportDriverId(): ?string
+    {
+        return null;
+    }
+
     public function expiresAt(): ?Carbon
     {
         return null;

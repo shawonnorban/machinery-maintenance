@@ -661,7 +661,8 @@ class ChatApiController extends ApiController
         [$company] = $this->who();
         abort_unless(ChatPeople::all($company)->has($user), 404);
         $fileId = DB::table('users as u')->join('hr_employees as e', fn ($j) => $j->on('e.employee_code', '=', 'u.employee_code')->where('e.company_id', '=', $company))
-            ->where('u.id', $user)->value('e.photo_file_id');
+            ->where('u.id', $user)->value('e.photo_file_id')
+            ?? DB::table('tms_drivers')->where('company_id', $company)->where('user_id', $user)->value('photo_id');
         abort_unless($fileId, 404);
 
         return $this->stream(FileAttachment::withoutGlobalScope(TenantScope::class)->where('company_id', $company)->findOrFail($fileId), false, 'private, max-age=600');

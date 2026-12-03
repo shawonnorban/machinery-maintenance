@@ -101,6 +101,7 @@ return [
     'cutting_floor' => 'Cutting Floor',
     'assembly_floor' => 'Assembly Floor',
     'production_tracking' => 'Production Tracking',
+    'transport' => 'Transport',
     'quality_tally' => 'Quality Tally',
     'dev_sample_status' => 'Dev Sample Status',
     'export_statement' => 'Export Statement',

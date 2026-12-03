@@ -15,6 +15,7 @@ use App\Modules\Erp\Support\SeedTokenHandle;
 use App\Modules\FabricPlanning\Database\Seeders\FabricPlanningMasterSeed;
 use App\Modules\Finishing\Database\Seeders\FinishingMasterSeed;
 use App\Modules\GatePass\Database\Seeders\GatePassMasterSeed;
+use App\Modules\Transport\Database\Seeders\TransportMasterSeed;
 use App\Modules\GeneralStore\Database\Seeders\GeneralStoreMasterSeed;
 use App\Modules\HrPayroll\Database\Seeders\HrPayrollMasterSeed;
 use App\Modules\Identity\Models\CompanyUser;
@@ -65,6 +66,7 @@ class ErpMasterDataSeeder extends Seeder
         FinishingMasterSeed::class,
         HrPayrollMasterSeed::class,
         PreBudgetMasterSeed::class,
+        TransportMasterSeed::class,
     ];
 
     /** @var list<string> company codes; empty = every company */

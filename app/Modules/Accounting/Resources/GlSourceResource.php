@@ -82,7 +82,7 @@ class GlSourceResource extends AccountingResource
     public function beforeSave(array $data, ?Model $row): array
     {
         // The system posts by these Link Refs: they stay as they are.
-        $system = array_keys(LedgerSources::MACHINERY);
+        $system = LedgerSources::systemRefs();
         if ($row && in_array($row->getAttribute('link_ref'), $system, true)) {
             unset($data['link_ref']);
         } elseif (isset($data['link_ref']) && in_array(strtoupper(trim((string) $data['link_ref'])), $system, true)) {
@@ -99,7 +99,7 @@ class GlSourceResource extends AccountingResource
 
     public function beforeDelete(Model $row): void
     {
-        if (in_array($row->getAttribute('link_ref'), array_keys(LedgerSources::MACHINERY), true)
+        if (in_array($row->getAttribute('link_ref'), LedgerSources::systemRefs(), true)
             || DB::table('acc_ledger_postings')->where('gl_source_id', $row->getKey())->exists()) {
             throw ValidationException::withMessages(['id' => __('access.cfg.gl_source_in_use')]);
         }
@@ -111,7 +111,7 @@ class GlSourceResource extends AccountingResource
         $lines = AccGlSourceLine::query()->where('gl_source_id', $row->getKey())->get(['side']);
         $out['lines'] = $lines->count();
         $out['ready'] = $lines->contains('side', 'DEBIT') && $lines->contains('side', 'CREDIT');
-        $out['system'] = in_array($row->getAttribute('link_ref'), array_keys(LedgerSources::MACHINERY), true);
+        $out['system'] = in_array($row->getAttribute('link_ref'), LedgerSources::systemRefs(), true);
 
         return $out;
     }

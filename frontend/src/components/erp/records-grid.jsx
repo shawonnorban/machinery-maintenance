@@ -92,7 +92,7 @@ function isActive(value) {
  * that card's table: upper-case headings that do not sort, a blank action
  * heading, every row and no pager.
  */
-function RecordsGrid({ columns, rows, rowKey = "id", lockedField, exportName = "records", edit, remove, deleteDescription, deleteLabels, rowAction, rowOpen, rowActions, searchable = true, header, emptyText, emptyState, plain = false, rowLink }) {
+function RecordsGrid({ columns, rows, rowKey = "id", lockedField, exportName = "records", edit, remove, deleteDescription, deleteLabels: deleteLabelsProp, rowAction, rowOpen, rowActions, searchable = true, header, emptyText, emptyState, plain = false, rowLink, view }) {
   const t = useT("erp");
   const router = useRouter();
   const toastManager = useToastManager();
@@ -104,14 +104,15 @@ function RecordsGrid({ columns, rows, rowKey = "id", lockedField, exportName = "
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(10);
   const [editing, setEditing] = useState(null);
+  const [viewing, setViewing] = useState(null);
   const [deleting, setDeleting] = useState(null);
   const [pending, startTransition] = useTransition();
-  const hasActions = Boolean(edit || remove || rowAction || rowOpen || rowLink || rowActions?.length);
+  const hasActions = Boolean(edit || remove || rowAction || rowOpen || rowLink || rowActions?.length || view);
   const words = useScreenWords();
   const pathname = usePathname();
   const params = useSearchParams();
   const nameKey = columns[0]?.key;
-  deleteLabels = deleteLabels ?? (words ? { ...words.remove, nameKey } : undefined);
+  const deleteLabels = deleteLabelsProp ?? (words ? { ...words.remove, nameKey } : undefined);
   const inPlace = Boolean(words && edit && !edit.href);
   // Links carry a row's readable reference (its first column, or `refKey`), never its id.
   const refKey = edit?.refKey ?? rowLink?.refKey ?? nameKey;
@@ -430,6 +431,11 @@ function RecordsGrid({ columns, rows, rowKey = "id", lockedField, exportName = "
                                 <Layers /> {rowLink.label}
                               </Link>
                             ) : null}
+                            {view ? (
+                              <Button variant="outline" size="sm" onClick={() => setViewing(row)}>
+                                <Eye /> {view.label}
+                              </Button>
+                            ) : null}
                             {rowOpen ? (
                               <Button variant="outline" size="sm" onClick={() => rowOpen.onOpen(row)}>
                                 <Eye /> {rowOpen.label}
@@ -497,6 +503,28 @@ function RecordsGrid({ columns, rows, rowKey = "id", lockedField, exportName = "
           <PagerButton label={t("refresh")} onClick={() => router.refresh()} icon={<RefreshCw />} />
         </div>
       </div>
+
+      {view ? (
+        // `view: {label, title, fields}` — the row read only, every field as the grid shows a cell (badge, date, list …).
+        <Modal open={viewing !== null} onOpenChange={(open) => !open && setViewing(null)} title={viewing ? (view.titleKey ? `${view.title} — ${viewing[view.titleKey] ?? ""}` : view.title) : ""} className="max-h-[92vh] max-w-3xl overflow-y-auto">
+          {viewing ? (
+            <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+              {view.fields.map((field) => (
+                <div key={field.key} className={cn("flex min-w-0 flex-col gap-1 border-b border-border pb-2", field.span === 2 && "sm:col-span-2")}>
+                  <dt className="text-xs font-semibold tracking-wide text-foreground-muted uppercase">{field.label}</dt>
+                  <dd className="min-w-0 text-sm break-words text-foreground">
+                    {viewing[field.key] === null || viewing[field.key] === undefined || viewing[field.key] === "" || (Array.isArray(viewing[field.key]) && viewing[field.key].length === 0) ? (
+                      <span className="text-foreground-subtle">—</span>
+                    ) : (
+                      <Cell column={field} row={viewing} t={t} />
+                    )}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          ) : null}
+        </Modal>
+      ) : null}
 
       {edit && !edit.href ? (
         <Modal open={editing !== null} onOpenChange={(open) => !open && setEditing(null)} title={edit.title} description={edit.description} className="max-h-[92vh] max-w-3xl overflow-y-auto">
@@ -650,6 +678,14 @@ function Cell({ column, row, t }) {
       return (
         <a href={value} className="text-sm font-medium text-brand hover:underline">
           {column.text ?? t("open")}
+        </a>
+      );
+    case "image":
+      // A photo: a small square in the grid, larger (`big`) in a view; it opens full size.
+      return (
+        <a href={value} target="_blank" rel="noreferrer" className="inline-block">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={value} alt={column.label} loading="lazy" className={cn("rounded-md border border-border object-cover", column.big ? "h-40 w-40" : "size-9")} />
         </a>
       );
     case "download":

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 return [
+    'driver' => 'চালক',
     'screens' => ['messages' => 'চ্যাট'],
     'title' => 'চ্যাট',
     'search' => 'খুঁজুন বা নতুন চ্যাট শুরু করুন',

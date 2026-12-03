@@ -1,0 +1,8 @@
+[
+  {"goto": "/transport/maintenance-bills"},
+  {"wait": 5000},
+  {"click": "role=tab[name='Bills']", "after": 7000},
+  {"shot": "60-bills-filter"},
+  {"click": "[aria-label='From']", "after": 1000},
+  {"shot": "61-datepicker"}
+]

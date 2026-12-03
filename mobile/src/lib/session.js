@@ -1,7 +1,8 @@
 /**
  * Who is signed in. A QC (Company Code + Employee ID + PIN, tally only, locked
- * when left alone) or a person (email and password; a QC among them gets the
- * tally too, phase 2). The session is drawn from the device at once and asked
+ * when left alone), a driver (Company Code + driver ID + the PIN Transport
+ * gave; his own trips only — Transport step 4) or a person (email and
+ * password; a QC among them gets the tally too, phase 2). The session is drawn from the device at once and asked
  * after in the background: no network, no waiting.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -83,7 +84,8 @@ export function SessionProvider({ children }) {
       setEnded(reason);
       if (reason) return;
       if (qc) sendQueue().catch(() => {});
-      if (s.kind !== "PIN" && bearer) request("/auth/logout", { method: "POST", token: bearer }).catch(() => {});
+      if (s.kind === "DRIVER" && bearer) request("/transport/mobile/sign-out", { method: "POST", token: bearer }).catch(() => {});
+      else if (s.kind !== "PIN" && bearer) request("/auth/logout", { method: "POST", token: bearer }).catch(() => {});
     },
     [keep],
   );
@@ -117,6 +119,12 @@ export function SessionProvider({ children }) {
       const { expires_at, ...profile } = await call("/quality-tally/mobile/session");
       if (current.current?.profile.session.uuid !== profile.session.uuid) return;
       const next = { ...s, profile };
+      Storage.setItemSync(SESSION, JSON.stringify(next));
+      setSession(next);
+    } else if (s.kind === "DRIVER") {
+      const profile = await call("/transport/mobile/me");
+      if (current.current?.kind !== "DRIVER") return;
+      const next = { ...current.current, profile };
       Storage.setItemSync(SESSION, JSON.stringify(next));
       setSession(next);
     } else {
@@ -235,6 +243,21 @@ export function SessionProvider({ children }) {
     }
   }, [close, attachQc]);
 
+  /** A driver: the Company Code, his driver ID (employee code or RD-0007) and his PIN; online only. */
+  const signInDriver = useCallback(
+    async (companyCode, driverId, pin) => {
+      const { access_token, expires_at, ...profile } = await request("/transport/mobile/sign-in", {
+        method: "POST",
+        body: { company_code: companyCode.trim(), driver_id: driverId.trim(), pin },
+      });
+      Storage.setItemSync(COMPANY, profile.company.code);
+      setOnline(true);
+      setEnded(null);
+      await keep({ kind: "DRIVER", profile }, access_token);
+    },
+    [keep],
+  );
+
   const signInEmail = useCallback(
     async (companyCode, email, password) => {
       const data = await request("/auth/login", {
@@ -265,8 +288,16 @@ export function SessionProvider({ children }) {
 
   const changePin = useCallback(
     async (currentPin, pin) => {
-      await call("/quality-tally/mobile/pin", { method: "POST", body: { current_pin: currentPin, pin, pin_confirmation: pin } });
       const s = current.current;
+      // A driver's PIN is Transport's, kept on the server only.
+      if (s.kind === "DRIVER") {
+        await call("/transport/mobile/pin", { method: "POST", body: { current_pin: currentPin, pin, pin_confirmation: pin } });
+        const next = { ...s, profile: { ...s.profile, pin_default: false } };
+        Storage.setItemSync(SESSION, JSON.stringify(next));
+        setSession(next);
+        return;
+      }
+      await call("/quality-tally/mobile/pin", { method: "POST", body: { current_pin: currentPin, pin, pin_confirmation: pin } });
       const profile = { ...s.profile, pin_default: false };
       await remember(profile, pin);
       Storage.setItemSync(SESSION, JSON.stringify({ ...s, profile }));
@@ -281,8 +312,8 @@ export function SessionProvider({ children }) {
 
   const value = useMemo(
     // `bearer`: for what cannot go through `call` — a photo the Image component fetches itself.
-    () => ({ session, locked, ended, online, setOnline, signInPin, signInEmail, unlock, lock: () => setLocked(true), changePin, signOut: () => close(), sessionEnded, attachQc, refresh, call, touch, bearer: () => token.current }),
-    [session, locked, ended, online, signInPin, signInEmail, unlock, changePin, close, sessionEnded, attachQc, refresh, call, touch],
+    () => ({ session, locked, ended, online, setOnline, signInPin, signInDriver, signInEmail, unlock, lock: () => setLocked(true), changePin, signOut: () => close(), sessionEnded, attachQc, refresh, call, touch, bearer: () => token.current }),
+    [session, locked, ended, online, signInPin, signInDriver, signInEmail, unlock, changePin, close, sessionEnded, attachQc, refresh, call, touch],
   );
 
   return <Context.Provider value={value}>{children}</Context.Provider>;

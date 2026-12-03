@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
+import { MultiPick } from "@/components/erp/multi-pick";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
@@ -109,7 +110,9 @@ function EntryForm({ fields, action, initial = null, title, description, submitL
   }, [state]);
 
   const set = (name) => (value) => setValues((current) => ({ ...current, [name]: value }));
-  const shown = (field) => !field.showWhen || values[field.showWhen.field] === field.showWhen.value;
+  // `showWhen: {field, value}` — or `{field, in: [...]}` for any of several values.
+  const shown = (field) =>
+    !field.showWhen || (field.showWhen.in ? field.showWhen.in.includes(values[field.showWhen.field]) : values[field.showWhen.field] === field.showWhen.value);
   const error = (name) => (state?.status === "error" ? state.errors?.[name]?.[0] : null);
 
   function submit(event) {
@@ -146,7 +149,7 @@ function EntryForm({ fields, action, initial = null, title, description, submitL
 
         <div className={cn("mt-4 grid grid-cols-1 gap-x-4 gap-y-4", grid)}>
           {fields.map((field) => {
-            const span = field.type === "textarea" || field.type === "multiselect" ? "col-span-full" : field.span === 3 ? "col-span-full" : field.span === 2 ? "sm:col-span-2" : "";
+            const span = field.type === "textarea" || field.type === "multiselect" || field.type === "multipick" ? "col-span-full" : field.span === 3 ? "col-span-full" : field.span === 2 ? "sm:col-span-2" : "";
             const id = `f-${field.name}`;
 
             // A value the form carries but does not show (the list a new entry belongs to).
@@ -256,6 +259,11 @@ function monthsAround(date, locale = "en-GB") {
 }
 
 function FieldControl({ id, field, value, onChange, invalid, placeholder, onBusy }) {
+  if (field.type === "multipick") {
+    // Many values from a searchable dropdown, shown as tags; kept as "A,B,C" like `multiselect`.
+    const chosen = String(value ?? "").split(",").filter(Boolean);
+    return <MultiPick options={field.options ?? []} value={chosen} onChange={(next) => onChange(next.join(","))} placeholder={placeholder} disabled={field.readOnly} ariaLabel={field.label} />;
+  }
   if (field.type === "multiselect") {
     // A set of ticks kept as "A,B,C" — what a LIST setting or a list column takes.
     const chosen = new Set(
@@ -281,6 +289,11 @@ function FieldControl({ id, field, value, onChange, invalid, placeholder, onBusy
   // A read-only text block keeps its lines (an AI's summary, the values it found).
   if (field.readOnly && field.type === "textarea") {
     return <Textarea id={id} rows={field.rows ?? 4} value={value ?? ""} readOnly disabled />;
+  }
+  // A read-only choice shows its label ("Company Driver"), not the stored code.
+  if (field.readOnly && (field.type === "select" || field.type === "radio")) {
+    const shown = (field.options ?? []).find((o) => String(o.value) === String(value ?? ""))?.label ?? value ?? "";
+    return <Input id={id} value={shown} readOnly disabled placeholder={field.placeholder} />;
   }
   if (field.readOnly) {
     return <Input id={id} value={value ?? ""} readOnly disabled placeholder={field.placeholder} className={field.type === "derived" || field.type === "count" ? undefined : "font-mono"} />;

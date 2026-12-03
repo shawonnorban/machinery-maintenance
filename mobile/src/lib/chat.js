@@ -497,7 +497,8 @@ function onEvent({ kind, chat_id: chatId, data }) {
  */
 export function useChatLive() {
   const { call, session } = useSession();
-  const email = session?.kind === "EMAIL";
+  // A person by e-mail, or a driver of the Transport app (user, 2026-12-02: every user has Chat).
+  const email = session?.kind === "EMAIL" || session?.kind === "DRIVER";
   api = call;
   const state = useChatStore();
 

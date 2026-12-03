@@ -452,6 +452,18 @@ class RoleSeeder extends Seeder
             }
         }
 
+        // Transport (AnnotechERP 39): the factory admin runs and sets it up; the factory manager reads the fleet.
+        // (Nothing shows until the platform switches the module on — LicensedModules.)
+        // Step 2: everyone who works may raise a transport request.
+        $transportRequest = ['transport.request'];
+        foreach (['FACTORY_ADMIN' => ['transport.view', 'transport.manage', 'transport.setup', 'transport.request', 'transport.approve'], 'FACTORY_MANAGER' => ['transport.view', 'transport.request'],
+            'COMPANY_ADMIN' => $transportRequest, 'MAINTENANCE_MANAGER' => $transportRequest, 'MAINTENANCE_ENGINEER' => $transportRequest, 'TECHNICIAN' => $transportRequest,
+            'LINE_CHIEF' => $transportRequest, 'STORE_MANAGER' => $transportRequest, 'STOREKEEPER' => $transportRequest] as $code => $extra) {
+            if (isset($matrix[$code]) && is_array($matrix[$code]['permissions'])) {
+                $matrix[$code]['permissions'] = array_values(array_unique([...$matrix[$code]['permissions'], ...$extra]));
+            }
+        }
+
         // Order Summary (AnnotechERP 32): the factory admin does everything; the
         // factory manager reads every order and runs the reports.
         foreach (['FACTORY_ADMIN' => ['ordersummary.view', 'ordersummary.view_all', 'ordersummary.create', 'ordersummary.update', 'ordersummary.delete', 'ordersummary.report', 'ordersummary.columns.manage', 'ordersummary.team.manage', 'ordersummary.mail.manage', 'ordersummary.rebudget'], 'FACTORY_MANAGER' => ['ordersummary.view', 'ordersummary.view_all', 'ordersummary.report']] as $code => $extra) {
@@ -688,6 +700,8 @@ class RoleSeeder extends Seeder
         // signs in on the normal login page and works only in the Supplier
         // Portal — no request, no approval, nothing of the company's own.
         $matrix['SUPPLIER'] = ['name' => 'Supplier', 'scope' => 'COMPANY', 'permissions' => ['material.portal.view']];
+        // A driver's app login (Transport, AnnotechERP 39 step 4): his own trips and nothing else; no user seat.
+        $matrix['DRIVER'] = ['name' => 'Driver', 'name_bn' => 'চালক', 'scope' => 'COMPANY', 'permissions' => ['transport.trip']];
 
         return self::byDepartment($matrix, $all);
     }

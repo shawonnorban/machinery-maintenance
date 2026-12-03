@@ -16,7 +16,7 @@ class HrDeduction extends BaseModel
 
     protected $table = 'hr_deductions';
 
-    protected $fillable = ['company_id', 'pay_period_id', 'pay_element_id', 'user_id', 'amount'];
+    protected $fillable = ['company_id', 'pay_period_id', 'pay_element_id', 'user_id', 'employee_id', 'amount', 'source', 'source_ref'];
 
     protected function casts(): array
     {

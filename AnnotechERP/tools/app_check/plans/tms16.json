@@ -1,0 +1,8 @@
+[
+  {"goto": "/transport/vehicle-schedule"},
+  {"wait": 9000},
+  {"shot": "60-board"},
+  {"fill": "Search", "sel": "input[placeholder^='Registration']", "text": "15-7788"},
+  {"wait": 800},
+  {"shot": "61-search"}
+]

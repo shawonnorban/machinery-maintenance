@@ -1,0 +1,8 @@
+[
+  {"goto": "/transport/drivers"},
+  {"wait": 9000},
+  {"fill": "Searching Data", "text": "Jalal"},
+  {"wait": 1500},
+  {"click": "role=button[name='View'] >> nth=0", "after": 8000},
+  {"shot": "101-driver-view"}
+]

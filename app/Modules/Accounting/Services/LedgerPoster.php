@@ -44,10 +44,33 @@ final class LedgerPoster
             return null;
         }
 
+        $date = CarbonImmutable::parse($entry->getAttribute('occurred_at'))->setTimezone(self::TZ)->toDateString();
+        $workOrder = $entry->getAttribute('work_order_id')
+            ? DB::table('work_orders')->where('id', $entry->getAttribute('work_order_id'))->first(['work_order_number', 'title'])
+            : null;
+        $asset = DB::table('assets')->where('id', $entry->getAttribute('asset_id'))->first(['asset_code', 'name']);
+
+        return $this->sync($companyId, 'cost_entry', (string) $entry->getKey(), $ref, $gone ? '0' : (string) $entry->getAttribute('base_amount'), $date, [
+            $workOrder?->work_order_number,
+            $asset ? "{$asset->asset_code} {$asset->name}" : null,
+            $entry->getAttribute('description'),
+        ], $workOrder?->work_order_number, $entry->getAttribute('posted_by'));
+    }
+
+    /**
+     * Posts what a source record (`$sourceType` + `$sourceId`) has moved since
+     * its last voucher on the GL source `$ref`: `$target` is what it stands at
+     * now ('0' when gone). Nothing posts while the source is inactive, lacks a
+     * debit or credit ledger, or `$date` has no open fiscal year — the next
+     * change catches up. The new voucher's id, if one was raised.
+     *
+     * @param  list<string|null>  $narration  the parts after the source's name
+     */
+    public function sync(string $companyId, string $sourceType, string $sourceId, string $ref, string $target, string $date, array $narration, ?string $billNo, ?string $user): ?string
+    {
         $posted = (string) (DB::table('acc_ledger_postings')->where('company_id', $companyId)
-            ->where('source_type', 'cost_entry')->where('source_id', $entry->getKey())->sum('amount') ?: '0');
-        $target = $gone ? '0' : $this->money((string) $entry->getAttribute('base_amount'));
-        $delta = bcsub($target, $this->money($posted), self::SCALE);
+            ->where('source_type', $sourceType)->where('source_id', $sourceId)->sum('amount') ?: '0');
+        $delta = bcsub($this->money($target), $this->money($posted), self::SCALE);
         if (bccomp($delta, '0', self::SCALE) === 0) {
             return null;
         }
@@ -64,7 +87,6 @@ final class LedgerPoster
             return null;
         }
 
-        $date = CarbonImmutable::parse($entry->getAttribute('occurred_at'))->setTimezone(self::TZ)->toDateString();
         $openYear = DB::table('acc_fiscal_years')->where('company_id', $companyId)->where('fy_start', '<=', $date)->where('fy_end', '>=', $date)->where('closed', false)->exists();
         if (! $openYear) {
             return null;
@@ -73,32 +95,24 @@ final class LedgerPoster
         // A decrease posts the other way round.
         $amount = ltrim($delta, '-');
         [$dr, $cr] = bccomp($delta, '0', self::SCALE) > 0 ? [$debit, $credit] : [$credit, $debit];
-
-        $workOrder = $entry->getAttribute('work_order_id')
-            ? DB::table('work_orders')->where('id', $entry->getAttribute('work_order_id'))->first(['work_order_number', 'title'])
-            : null;
-        $asset = DB::table('assets')->where('id', $entry->getAttribute('asset_id'))->first(['asset_code', 'name']);
         $narration = trim(implode(' — ', array_filter([
             $source->name,
-            $workOrder?->work_order_number,
-            $asset ? "{$asset->asset_code} {$asset->name}" : null,
-            $entry->getAttribute('description'),
+            ...$narration,
             bccomp($delta, '0', self::SCALE) < 0 ? 'reversal' : null,
         ])));
-        $user = $entry->getAttribute('posted_by');
 
-        return DB::transaction(function () use ($companyId, $entry, $source, $dr, $cr, $amount, $date, $workOrder, $narration, $user, $delta): string {
+        return DB::transaction(function () use ($companyId, $sourceType, $sourceId, $source, $dr, $cr, $amount, $date, $billNo, $narration, $user, $delta): string {
             $now = now();
             $voucherId = strtolower((string) Str::ulid());
             DB::table('acc_vouchers')->insert([
                 'id' => $voucherId, 'company_id' => $companyId, 'voucher_ref_no' => $this->nextRef($companyId, $date), 'voucher_date' => $date,
-                'voucher_type' => 'JV', 'trx_source' => 'SYSTEM', 'bill_no' => $workOrder?->work_order_number, 'voucher_for_type' => 'GENERAL',
+                'voucher_type' => 'JV', 'trx_source' => 'SYSTEM', 'bill_no' => $billNo, 'voucher_for_type' => 'GENERAL',
                 'narration' => mb_substr($narration, 0, 2000), 'action_status' => 'CREATE_VOUCHER', 'posting_status' => 'DRAFT', 'total' => (float) $amount,
                 'created_by' => $user, 'updated_by' => $user, 'created_at' => $now, 'updated_at' => $now,
             ]);
             $line = fn (object $l, string $side, int $sort) => [
                 'id' => strtolower((string) Str::ulid()), 'company_id' => $companyId, 'voucher_id' => $voucherId, 'account_id' => $l->account_id,
-                'cost_center_id' => $l->cost_center_id, 'bill_no' => $workOrder?->work_order_number, 'note' => $l->note, 'ref_no' => null,
+                'cost_center_id' => $l->cost_center_id, 'bill_no' => $billNo, 'note' => $l->note, 'ref_no' => null,
                 'currency' => 'BDT', 'rate' => 1, 'value' => null, 'debit' => $side === 'DEBIT' ? (float) $amount : 0, 'credit' => $side === 'CREDIT' ? (float) $amount : 0,
                 'sort_order' => $sort, 'created_at' => $now, 'updated_at' => $now,
             ];
@@ -113,7 +127,7 @@ final class LedgerPoster
             ]);
 
             DB::table('acc_ledger_postings')->insert([
-                'id' => (string) Str::ulid(), 'company_id' => $companyId, 'source_type' => 'cost_entry', 'source_id' => $entry->getKey(),
+                'id' => (string) Str::ulid(), 'company_id' => $companyId, 'source_type' => $sourceType, 'source_id' => $sourceId,
                 'gl_source_id' => $source->id, 'voucher_id' => $voucherId, 'amount' => $delta, 'created_at' => $now, 'updated_at' => $now,
             ]);
 

@@ -1,4 +1,4 @@
-/** A QC's own PIN: the current one, a new one, and the new one again. */
+/** A QC's or a driver's own PIN: the current one, a new one, and the new one again. */
 import { useState } from "react";
 import { View } from "react-native";
 import { Redirect, router } from "expo-router";
@@ -19,7 +19,7 @@ export default function ChangePin() {
   const [done, setDone] = useState(false);
   const name = v.step === "new" ? "next" : v.step;
 
-  if (session?.kind !== "PIN") return <Redirect href="/" />;
+  if (session?.kind !== "PIN" && session?.kind !== "DRIVER") return <Redirect href="/" />;
 
   const enter = async (pin) => {
     setError(null);

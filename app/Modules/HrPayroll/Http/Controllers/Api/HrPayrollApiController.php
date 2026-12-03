@@ -631,7 +631,7 @@ class HrPayrollApiController extends ApiController
             return [
                 'id' => $p->id, 'period_no' => $p->period_no, 'fiscal_year' => $years[$p->fiscal_year_id] ?? null, 'month' => (string) $p->month, 'period_type' => $p->period_type,
                 'pay_element' => $elements[$p->pay_element_id] ?? null, 'pay_date' => $p->pay_date?->format('Y-m-d'), 'show_for_report' => $p->show_for_report, 'closed' => $p->closed,
-                'total_pays' => (clone $allowances)->distinct()->count('user_id'), 'total_payable' => round((float) $allowances->sum('amount') - (float) HrDeduction::query()->where('pay_period_id', $p->id)->sum('amount'), 2),
+                'total_pays' => (clone $allowances)->distinct()->count(DB::raw('coalesce(user_id, employee_id)')), 'total_payable' => round((float) $allowances->sum('amount') - (float) HrDeduction::query()->where('pay_period_id', $p->id)->sum('amount'), 2),
                 'closed_label' => $p->closed ? 'YES' : 'NO', 'remarks' => $p->remarks, 'status' => $p->status, 'status_label' => __("hrpayroll.master.opt.status_long.{$p->status}"), 'action' => '',
             ];
         })->all();

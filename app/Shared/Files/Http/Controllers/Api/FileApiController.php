@@ -169,6 +169,7 @@ class FileApiController extends ApiController
             'ds_sample_image' => 'devsample.view',
             'os_artwork' => 'ordersummary.view',
             'pb_artwork' => 'prebudget.view',
+            'tms_odometer_photo' => 'transport.view',
             default => 'work_order.work_order.view',
         });
     }
@@ -217,6 +218,7 @@ class FileApiController extends ApiController
             'ds_sample_image' => 'devsample.update',
             'os_artwork' => 'ordersummary.update',
             'pb_artwork' => 'prebudget.update',
+            'tms_odometer_photo' => 'transport.manage',
             default => 'work_order.work_order.update',
         });
     }

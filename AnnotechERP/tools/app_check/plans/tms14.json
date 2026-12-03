@@ -1,0 +1,18 @@
+[
+  {"goto": "/transport/maintenance"},
+  {"wait": 5000},
+  {"click": "role=button[name='Close with Bill'] >> nth=0", "after": 1500},
+  {"fill": "Bill No", "sel": "role=dialog >> input >> nth=0", "text": "75990"},
+  {"fill": "Workshop", "sel": "role=dialog >> input >> nth=2", "text": "N.Islam Automobiles"},
+  {"fill": "Odometer", "sel": "role=dialog >> input >> nth=3", "text": "45810"},
+  {"fill": "Item", "sel": "role=dialog >> table >> tr >> nth=1 >> input >> nth=0", "text": "Engine oil (Mobil)"},
+  {"fill": "Qty", "sel": "role=dialog >> table >> tr >> nth=1 >> input[type=number] >> nth=0", "text": "4"},
+  {"fill": "Amount", "sel": "role=dialog >> table >> tr >> nth=1 >> input[type=number] >> nth=1", "text": "3200"},
+  {"pick": "Unit", "sel": "role=dialog >> table >> tr >> nth=1 >> [data-slot=select-trigger]", "option": "LTR"},
+  {"shot": "b2-close"},
+  {"click": "role=dialog >> role=button[name='Close with Bill']", "after": 15000},
+  {"shot": "b3-maintenance"},
+  {"goto": "/transport/service-plans"},
+  {"wait": 4000},
+  {"shot": "b7-plans-after"}
+]

@@ -1,6 +1,7 @@
 /**
  * Sign in: a QC by Company Code, Employee ID and PIN (user, 2026-11-25), a
- * person by Company Code, email and password. A new phone stops at "waiting
+ * driver by Company Code, driver ID and the PIN Transport gave (Transport
+ * step 4), a person by Company Code, email and password. A new phone stops at "waiting
  * for approval"; with no network a QC seen here lately still gets in.
  * The app always opens here, even before a server is set: the ⚙ at the top
  * right sets it in a popup (user, 2026-11-27).
@@ -14,7 +15,7 @@ import { Image, Keyboard, KeyboardAvoidingView, Pressable, ScrollView, View } fr
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Redirect } from "expo-router";
-import { Building2, ClipboardCheck, IdCard, KeyRound, LogIn, Mail, RefreshCw, Server, Settings } from "lucide-react-native";
+import { Building2, ClipboardCheck, IdCard, KeyRound, LogIn, Mail, RefreshCw, Server, Settings, Truck } from "lucide-react-native";
 import { Alert, Button, Card, Chip, Header, IconButton, Input, Screen, Segmented, Text } from "../components/ui";
 import { ServerDialog } from "../components/server-dialog";
 import { HeroBackdrop } from "../components/hero";
@@ -87,7 +88,7 @@ export default function SignIn() {
               <View style={{ gap: 2 }}>
                 <Text style={{ fontFamily: fonts.bold, fontSize: 20, color: colors.heading ?? colors.foreground }}>{m("sign_in.title")}</Text>
                 <Text style={{ fontSize: 13 }} tone="foregroundMuted">
-                  {mode === "qc" ? m("sign_in.qc_hint") : m("sign_in.email_hint")}
+                  {mode === "qc" ? m("sign_in.qc_hint") : mode === "driver" ? m("sign_in.driver_hint") : m("sign_in.email_hint")}
                 </Text>
               </View>
               {ended ? <Alert tone="info">{m("sign_in.ended")}</Alert> : null}
@@ -96,10 +97,17 @@ export default function SignIn() {
                 onChange={setMode}
                 options={[
                   { value: "qc", label: m("sign_in.qc"), icon: ClipboardCheck },
+                  { value: "driver", label: m("sign_in.driver"), icon: Truck },
                   { value: "email", label: m("sign_in.email_mode"), icon: Mail },
                 ]}
               />
-              {mode === "qc" ? <QcForm company={company} setCompany={setCompany} onPending={setPending} needServer={needServer} /> : <EmailForm company={company} setCompany={setCompany} needServer={needServer} />}
+              {mode === "qc" ? (
+                <QcForm company={company} setCompany={setCompany} onPending={setPending} needServer={needServer} />
+              ) : mode === "driver" ? (
+                <DriverForm company={company} setCompany={setCompany} needServer={needServer} />
+              ) : (
+                <EmailForm company={company} setCompany={setCompany} needServer={needServer} />
+              )}
             </View>
 
             <Text variant="small" tone="foregroundMuted" style={{ textAlign: "center" }}>
@@ -215,6 +223,44 @@ function QcForm({ company, setCompany, onPending, needServer }) {
       ) : null}
       <Input label={m("sign_in.pin")} icon={KeyRound} inputRef={pinRef} secure value={pin} onChangeText={(v) => setPin(v.replace(/\D/g, "").slice(0, 6))} keyboardType="number-pad" returnKeyType="go" onSubmitEditing={submit} maxLength={6} />
       <Button icon={LogIn} loading={busy} disabled={!company.trim() || !employee.trim() || pin.length !== 6} onPress={submit}>
+        {m("sign_in.go")}
+      </Button>
+    </View>
+  );
+}
+
+/** A driver: his driver ID (a company driver's employee code, a rental driver's RD-0007) and the PIN Transport gave. */
+function DriverForm({ company, setCompany, needServer }) {
+  const { signInDriver } = useSession();
+  const [driver, setDriver] = useState("");
+  const [pin, setPin] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const driverRef = useRef(null);
+  const pinRef = useRef(null);
+
+  const submit = async () => {
+    if (busy || !company.trim() || !driver.trim() || pin.length !== 6) return;
+    Keyboard.dismiss();
+    if (needServer()) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await signInDriver(company, driver, pin);
+    } catch (caught) {
+      setPin("");
+      setError(caught.status === 0 ? m("sign_in.driver_offline") : caught.message);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <View style={{ gap: space[4] }}>
+      {error ? <Alert>{error}</Alert> : null}
+      <CompanyInput value={company} onChange={setCompany} onNext={() => driverRef.current?.focus()} />
+      <Input label={m("sign_in.driver_id")} icon={IdCard} inputRef={driverRef} value={driver} onChangeText={setDriver} hint={m("sign_in.driver_id_hint")} autoCapitalize="characters" returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => pinRef.current?.focus()} maxLength={50} />
+      <Input label={m("sign_in.pin")} icon={KeyRound} inputRef={pinRef} secure value={pin} onChangeText={(v) => setPin(v.replace(/\D/g, "").slice(0, 6))} keyboardType="number-pad" returnKeyType="go" onSubmitEditing={submit} maxLength={6} />
+      <Button icon={LogIn} loading={busy} disabled={!company.trim() || !driver.trim() || pin.length !== 6} onPress={submit}>
         {m("sign_in.go")}
       </Button>
     </View>

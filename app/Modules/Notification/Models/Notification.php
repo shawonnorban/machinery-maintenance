@@ -129,6 +129,13 @@ class Notification extends BaseModel
         'PB_PENDING_WORK',
         'ES_STATEMENTS_CHANGED',
         'ES_PENDING_WORK',
+        // Transport (AnnotechERP 39): a request reaches the Transport admins; the
+        // requester hears of its vehicle, or of its refusal; a driver of his trip.
+        'TMS_REQUEST_NEW',
+        'TMS_REQUEST_ASSIGNED',
+        'TMS_REQUEST_REJECTED',
+        'TMS_TRIP_ASSIGNED',
+        'TMS_BREAKDOWN',
 
         // Addressed to platform staff rather than to anybody inside a tenant,
         // and so carrying a null company_id. The customer has their own

@@ -50,6 +50,8 @@ export default function TabsLayout() {
   }, [email, call, online]);
 
   if (!server || !session) return <Redirect href="/sign-in" />;
+  // A driver's app is his Today (Transport step 4).
+  if (session.kind === "DRIVER") return <Redirect href="/driver" />;
 
   // `href: null` hides a tab rather than offering one that answers 403.
   const show = (allowed) => (allowed ? {} : { href: null });

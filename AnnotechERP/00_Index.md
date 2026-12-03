@@ -87,7 +87,7 @@ python AnnotechERP/tools/build_erp_docs.py --check                          # �
 | 33 | [Knit Woven](33_Knit_Woven/00_Index.md) | ১ | ১৪ | ০/১ |
 | 34 | [Accessories Pre-Budget](34_Accessories_Pre_Budget/00_Index.md) | ১ | ৩ | ০/১ |
 | 38 | [Marketing Summary](38_Marketing_Summary/00_Index.md) | ১ | — | ০/১ (আলোচনা চলছে) |
-| 39 | [Transport (TMS)](39_Transport/00_Index.md) | ১ | — | ০/১ (পরিকল্পনা) |
+| 39 | [Transport (TMS)](39_Transport/00_Index.md) | ১ | — | ধাপ ৩/৭ তৈরি |
 
 ### ফেজ ৩ — সাপ্লাই ও স্টোর
 
