@@ -25,6 +25,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use App\Modules\Notification\Support\NoticeRows;
 
 /**
  * Material Procurement → Purchase Requisition (AnnotechERP 08/03): Create
@@ -60,11 +61,14 @@ class PurchaseRequisitionApiController extends ApiController
     }
 
     /** Every requisition, newest first, with its lines. */
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
         $this->allow('material.requisition.view');
+        // A notification's own requisition (?notice=, about it or one of its lines): that one only.
+        $ids = NoticeRows::of($request);
+        $own = $ids ? array_merge($ids, PurchaseRequisitionLine::query()->whereIn('id', $ids)->pluck('requisition_id')->all()) : null;
 
-        return ApiResponse::ok($this->present(PurchaseRequisition::query()->orderByDesc('pr_no')->get()));
+        return ApiResponse::ok($this->present(PurchaseRequisition::query()->when($own, fn ($q) => $q->whereIn('id', $own))->orderByDesc('pr_no')->get()));
     }
 
     public function show(string $requisition): JsonResponse
@@ -152,7 +156,7 @@ class PurchaseRequisitionApiController extends ApiController
         Procurement::audit('UPDATE', 'my-requisitions', $row->pr_no, Procurement::en('materialprocurement.audit.pr_submitted', ['pr' => $row->pr_no]));
         app(NotificationDispatcher::class)->sendToMany(SupplierLoginApiController::activeUsers(), eventType: 'MP_REQUIREMENT_AVAILABLE',
             data: ['pr' => $row->pr_no, 'lines' => PurchaseRequisitionLine::query()->where('requisition_id', $row->id)->count()],
-            entityType: 'mp_requisition', entityId: $row->id, actionUrl: '/material-procurement/available-requirements');
+            entityType: 'mp_requisition', entityId: $row->id, actionUrl: '/material-procurement/available-requirements?notice={notice}');
     }
 
     private function find(string $requisition): PurchaseRequisition

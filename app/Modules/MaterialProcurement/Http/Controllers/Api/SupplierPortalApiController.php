@@ -23,6 +23,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use App\Modules\Notification\Support\NoticeRows;
 
 /**
  * Material Procurement → Supplier Portal (AnnotechERP 08/04), seen by a
@@ -58,24 +59,28 @@ class SupplierPortalApiController extends ApiController
     }
 
     /** Every line open for quotation, newest requisition first, with this supplier's quotation on it. */
-    public function requirements(): JsonResponse
+    public function requirements(Request $request): JsonResponse
     {
         $this->allow('material.portal.view');
         $login = $this->login();
+        // A notification's own requisition (?notice=): its lines only.
+        $ids = NoticeRows::of($request);
+        $open = fn () => $ids ? $this->openLines()->filter(fn ($l) => in_array($l->requisition_id, $ids, true) || in_array($l->id, $ids, true))->values() : $this->openLines();
 
         return ApiResponse::ok(['supplier' => $login ? MaterialSupplier::query()->whereKey($login->supplier_id)->value('name') : null, 'currencies' => Quotation::CURRENCIES,
-            'lines' => $login ? $this->presentLines($this->openLines(), $login) : []]);
+            'lines' => $login ? $this->presentLines($open(), $login) : []]);
     }
 
     /** This supplier's quotations, newest first, each with every revision it sent. */
-    public function quotations(): JsonResponse
+    public function quotations(Request $request): JsonResponse
     {
         $this->allow('material.portal.view');
         $login = $this->login();
         if (! $login) {
             return ApiResponse::ok(['supplier' => null, 'quotations' => []]);
         }
-        $rows = Quotation::query()->where('supplier_id', $login->supplier_id)->orderByDesc('qt_no')->get();
+        $rows = Quotation::query()->where('supplier_id', $login->supplier_id)->when(NoticeRows::of($request), fn ($q, $ids) => $q->whereIn('id', $ids)) // a notification's own record (?notice=)
+            ->orderByDesc('qt_no')->get();
         $revisions = QuotationRevision::query()->whereIn('quotation_id', $rows->pluck('id'))->orderBy('revision')->get()->groupBy('quotation_id');
         $lines = PurchaseRequisitionLine::query()->whereIn('id', $rows->pluck('requisition_line_id'))->get()->keyBy('id');
         $prs = PurchaseRequisition::query()->whereIn('id', $lines->pluck('requisition_id'))->pluck('pr_no', 'id');
@@ -163,7 +168,7 @@ class SupplierPortalApiController extends ApiController
         $first = $quotation->revisions === 1;
         app(NotificationDispatcher::class)->sendToMany(Procurement::usersWith('material.price.approve'), eventType: $first ? 'MP_QUOTATION_RECEIVED' : 'MP_QUOTATION_REVISED',
             data: ['supplier' => $supplier, 'item' => $item, 'pr' => $pr, 'qt' => $quotation->qt_no, 'revision' => $quotation->revisions],
-            entityType: 'mp_quotation', entityId: $quotation->id, actionUrl: '/material-procurement/price-review');
+            entityType: 'mp_quotation', entityId: $quotation->id, actionUrl: '/material-procurement/price-review?notice={notice}');
     }
 
     /** The caller's active portal login, if it has one. */

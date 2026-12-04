@@ -6,9 +6,10 @@ import Link from "next/link";
 import { Bell } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { RelativeTime } from "@/components/ui/relative-time";
-import { toAppPath } from "@/lib/notification-path";
+import { noticeHref } from "@/lib/notification-path";
 import { useT } from "@/lib/i18n";
-import { recentNotifications } from "@/app/(app)/notifications/actions";
+import { markRead, recentNotifications } from "@/app/(app)/notifications/actions";
+import { quiet } from "@/lib/busy";
 
 const SEVERITY_DOT = { CRITICAL: "bg-danger", WARNING: "bg-warning", INFO: "bg-info" };
 
@@ -21,7 +22,8 @@ function truncate(text, length) {
  * Mirrors `components/layout/notification-bell.blade.php` — the bell itself
  * only opens a preview of the 20 most recent notifications (CoreUI's
  * dropdown there, a Base UI popover here, scrolling); it never navigates on
- * its own. "View all notifications" at the bottom is the one link that does.
+ * its own. A notice opens the screen it is about and is marked read; "View
+ * all notifications" at the bottom opens the notifications page.
  * Each opening reads them again (user, 2026-11-21: the layout's copy is only
  * made on a full page load, so new ones never showed while moving between
  * screens).
@@ -37,7 +39,7 @@ function NotificationBell({ unreadCount = 0, recent = [] }) {
     setOpen(next);
     if (!next) return;
     startLoading(async () => {
-      const res = await recentNotifications();
+      const res = await quiet(() => recentNotifications()); // the bell reads in the background: no "Please Wait"
       if (res?.status === "success") setFetched({ recent: res.recent ?? [], unread: res.unread ?? 0 });
     });
   };
@@ -68,12 +70,16 @@ function NotificationBell({ unreadCount = 0, recent = [] }) {
             ) : (
               <ul className="max-h-96 overflow-y-auto divide-y divide-border">
                 {items.map((notification) => {
-                  const href = toAppPath(notification.action_url) ?? "/notifications";
+                  const href = noticeHref(notification) ?? "/notifications";
                   return (
                     <li key={notification.id}>
                       <Link
                         href={href}
-                        onClick={() => setOpen(false)}
+                        onClick={() => {
+                          setOpen(false);
+                          // Read once opened, as on the notifications page; the screen opens meanwhile.
+                          if (!notification.is_read) quiet(() => markRead(notification.id)).catch(() => {});
+                        }}
                         className="flex items-start gap-2.5 px-4 py-2.5 hover:bg-surface-muted"
                       >
                         <span

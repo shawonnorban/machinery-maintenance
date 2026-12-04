@@ -57,7 +57,15 @@ export function proxy(request) {
     return NextResponse.redirect(loginUrl);
   }
 
-  return NextResponse.next();
+  // A page opened from a notification (?notice=<id>, user 2026-12-04): handed on as a header so every API read of
+  // that page carries it (apiFetch) and the list there shows only the notification's own records. A header sent
+  // by the browser itself is dropped, so only the address decides.
+  const forwarded = new Headers(request.headers);
+  forwarded.delete("x-notice");
+  const notice = request.nextUrl.searchParams.get("notice");
+  if (notice && /^[0-9a-z]{26}$/i.test(notice)) forwarded.set("x-notice", notice);
+
+  return NextResponse.next({ request: { headers: forwarded } });
 }
 
 export const config = {

@@ -182,7 +182,9 @@ class BudgetTest extends TestCase
         $this->assertCount(1, $req);
         $this->assertSame(3, $req[0]->data_json['n']);
         $this->assertStringContainsString('completed 3 requisition(s)', $req[0]->title);
-        $this->assertSame('/pre-budget/create-budget', $req[0]->action_url);
+        // Its link opens Create Budget with those requisitions only (user, 2026-12-04).
+        $this->assertSame('/pre-budget/create-budget?notice='.$req[0]->id, $req[0]->action_url);
+        $this->assertSame(collect($ids)->sort()->values()->all(), collect($this->flushHeaders()->withToken(app(IssueApiToken::class)->forUser($merch, $this->delta->id, 'Test token')['plain'])->getJson('/api/v1/pre-budget/budgets/candidates?notice='.$req[0]->id)->json('data.rows'))->pluck('id')->sort()->values()->all());
         $this->assertCount(0, $notes($this->owner->id, 'PB_REQUISITIONS_CHANGED'));
         $this->assertCount(0, $notes($store->id, 'PB_REQUISITIONS_CHANGED'));
 

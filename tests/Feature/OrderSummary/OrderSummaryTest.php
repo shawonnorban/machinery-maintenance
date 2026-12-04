@@ -294,7 +294,14 @@ class OrderSummaryTest extends TestCase
         $head = $notes($this->teamHead, 'OS_ORDERS_CHANGED');
         $this->assertCount(1, $head);
         $this->assertSame(2, $head[0]->data_json['n']);
-        $this->assertSame('/order-summary/list', $head[0]->action_url);
+        // Its link opens only the orders it is about (user, 2026-12-04): the head's two, merchA's one.
+        $this->assertSame('/order-summary/list?notice='.$head[0]->id, $head[0]->action_url);
+        $listed = fn (User $u, string $notice) => collect($this->api($u)->getJson("/api/v1/order-summary/orders?notice={$notice}&f[buyer][]=Nobody")->json('data.rows'))->pluck('serial_no')->sort()->values()->all();
+        $this->assertSame(array_column($rows, 'serial_no'), $listed($this->teamHead, $head[0]->id));
+        $mineA = $notes($this->merchA, 'OS_ORDERS_CHANGED')->first();
+        $this->assertSame([$rows[0]['serial_no']], $listed($this->merchA, $mineA->id));
+        // Someone else's notice narrows nothing: the list keeps its own filters.
+        $this->assertSame([], $listed($this->deptHead, $mineA->id));
         $this->assertCount(1, $notes($this->deptHead, 'OS_ORDERS_CHANGED'));
         $this->assertCount(0, $notes($this->owner, 'OS_ORDERS_CHANGED'));
 
@@ -303,7 +310,7 @@ class OrderSummaryTest extends TestCase
         $mine = $notes($this->owner, 'OS_ORDERS_CHANGED');
         $this->assertCount(1, $mine);
         $this->assertStringContainsString('updated 1 order(s)', $mine[0]->title);
-        $this->assertSame('/order-summary/list?f[buyer][]=H%26M', $mine[0]->action_url);
+        $this->assertSame('/order-summary/list?f[buyer][]=H%26M&notice='.$mine[0]->id, $mine[0]->action_url);
         $this->assertCount(2, $notes($this->teamHead, 'OS_ORDERS_CHANGED'));
         $this->assertCount(1, $notes($this->merchA, 'OS_ORDERS_CHANGED'));
         $this->assertCount(1, $notes($this->merchB, 'OS_ORDERS_CHANGED'));
@@ -314,6 +321,10 @@ class OrderSummaryTest extends TestCase
         $this->assertCount(1, $work);
         $this->assertSame([1, 0, 1], [$work[0]->data_json['overdue'], $work[0]->data_json['week'], $work[0]->data_json['booking']]);
         $this->assertSame('WARNING', $work[0]->severity);
+        $this->assertSame('/order-summary/list?notice='.$work[0]->id, $work[0]->action_url);
+        $this->assertSame([$rows[0]['serial_no']], $listed($this->merchA, $work[0]->id));
+        // The phone opens the same notice on its attention screen: exactly its orders.
+        $this->assertSame([$rows[0]['serial_no']], array_column($this->api($this->merchA)->getJson('/api/v1/order-summary/orders/attention?notice='.$mineA->id)->json('data.rows'), 'serial_no'));
         $this->assertCount(0, $notes($this->merchB, 'OS_PENDING_WORK'));
 
         // The phone opens the notice on those very orders: the same counts, the order and why.

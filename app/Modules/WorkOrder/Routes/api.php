@@ -32,6 +32,8 @@ Route::middleware('signed')->get('/files/{file}/signed', [FileApiController::cla
 Route::middleware(['api.auth', 'throttle:api', 'idempotent'])->group(function (): void {
     Route::get('/files/{file}', [FileApiController::class, 'show'])->name('files.show');
     Route::get('/files/{file}/download', [FileApiController::class, 'download'])->name('files.download');
+    // The phone's pictures: the bytes at once, no redirect to a signed address (2026-12-04).
+    Route::get('/files/{file}/view', [FileApiController::class, 'view'])->name('files.view');
     Route::delete('/files/{file}', [FileApiController::class, 'destroy'])->name('files.destroy');
 
     Route::get('/work-orders/{workOrder}/attachments', [WorkOrderAttachmentApiController::class, 'index'])

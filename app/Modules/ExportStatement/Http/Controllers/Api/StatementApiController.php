@@ -30,6 +30,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use App\Modules\Notification\Support\NoticeRows;
 
 /**
  * Export Statement (AnnotechERP 35, from Norban's "MD Sir Export Status",
@@ -554,6 +555,10 @@ class StatementApiController extends ApiController
     private function filtered(Request $request, EsSheet $sheet, ?string $except = null): Builder
     {
         $query = ExportStatement::query();
+        // A notification's own rows (?notice=): those and nothing else, whatever else the list was filtered by.
+        if (($rows = NoticeRows::of($request)) !== null) {
+            return $query->whereIn($query->getModel()->getTable().'.id', $rows);
+        }
         $search = trim((string) $request->input('q', ''));
         if ($search !== '') {
             $query->whereRaw('LOWER("values"::text) LIKE ?', ['%'.mb_strtolower(addcslashes($search, '\\%_')).'%']);

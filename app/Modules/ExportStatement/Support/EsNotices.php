@@ -66,6 +66,8 @@ final class EsNotices
                 'invoices' => SheetNotices::list($list->map(fn (ExportStatement $s) => (string) ($s->values['invoice_no'] ?? '#'.$s->serial_no))),
                 'value' => '$'.number_format((float) $list->sum(fn (ExportStatement $s) => (float) ($s->values['invoice_value_net'] ?? 0)), 2),
                 'cells' => (int) $list->sum(fn (ExportStatement $s) => $cells[$s->id] ?? 0),
+                // Its link opens these statements only (user, 2026-12-04); a delete opens the list.
+                '__rows' => $kind === 'DELETE' ? [] : $list->pluck('id')->all(),
             ];
         }, self::LIST, 'INFO', $actor);
     }
@@ -73,12 +75,12 @@ final class EsNotices
     /**
      * What is due today for one company (its context set).
      *
-     * @return array{docs_overdue: list<string>, docs_soon: list<string>, claim_soon: list<string>}
+     * @return array{docs_overdue: list<string>, docs_soon: list<string>, claim_soon: list<string>, ids: list<string>}
      */
     public static function due(): array
     {
         $today = Carbon::parse(EsSheet::today())->startOfDay();
-        $out = ['docs_overdue' => [], 'docs_soon' => [], 'claim_soon' => []];
+        $out = ['docs_overdue' => [], 'docs_soon' => [], 'claim_soon' => [], 'ids' => []];
         foreach (ExportStatement::query()->orderBy('serial_no')->get(['id', 'serial_no', 'values']) as $s) {
             $v = $s->values ?? [];
             $invoice = (string) ($v['invoice_no'] ?? '#'.$s->serial_no);
@@ -86,14 +88,17 @@ final class EsNotices
                 $left = (int) $today->diffInDays($bl->copy()->addDays(EsOptions::DOCS_SUBMISSION_DAYS), false);
                 if ($left < 0) {
                     $out['docs_overdue'][] = $invoice;
+                    $out['ids'][] = $s->id;
                 } elseif ($left <= self::DOCS_WARN_DAYS) {
                     $out['docs_soon'][] = $invoice;
+                    $out['ids'][] = $s->id;
                 }
             }
             if (($realized = self::date($v['realized_date'] ?? null)) && self::date($v['cash_incentive_claim_date'] ?? null) === null) {
                 $left = (int) $today->diffInDays($realized->copy()->addDays(EsOptions::CLAIM_DAYS), false);
                 if ($left >= 0 && $left <= self::CLAIM_WARN_DAYS) {
                     $out['claim_soon'][] = $invoice;
+                    $out['ids'][] = $s->id;
                 }
             }
         }
@@ -112,6 +117,7 @@ final class EsNotices
         return SheetNotices::send(SheetNotices::holders('exportstatement.update'), 'ES_PENDING_WORK', fn () => [
             'docs_overdue' => count($due['docs_overdue']), 'docs_soon' => count($due['docs_soon']), 'claim_soon' => count($due['claim_soon']),
             'invoices' => SheetNotices::list(array_merge($due['docs_overdue'], $due['docs_soon'], $due['claim_soon'])),
+            '__rows' => $due['ids'],
         ], self::LIST, $due['docs_overdue'] === [] ? 'WARNING' : 'CRITICAL');
     }
 

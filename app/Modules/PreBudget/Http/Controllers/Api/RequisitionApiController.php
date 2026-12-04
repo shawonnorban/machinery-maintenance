@@ -25,6 +25,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use App\Modules\Notification\Support\NoticeRows;
 
 /**
  * Pre-Budget → Requisition (AnnotechERP 33/34): All and Add Requisition.
@@ -648,6 +649,10 @@ class RequisitionApiController extends ApiController
     private function filtered(Request $request, RequisitionSheet $sheet, string $status, ?string $except = null): Builder
     {
         $query = $this->scoped($status);
+        // A notification's own rows (?notice=): those and nothing else, whatever else the list was filtered by.
+        if (($rows = NoticeRows::of($request)) !== null) {
+            return $query->whereIn($query->getModel()->getTable().'.id', $rows);
+        }
         $search = trim((string) $request->input('q', ''));
         if ($search !== '') {
             $query->whereRaw('LOWER("values"::text) LIKE ?', ['%'.mb_strtolower(addcslashes($search, '\\%_')).'%']);

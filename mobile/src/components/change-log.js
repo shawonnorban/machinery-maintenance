@@ -11,7 +11,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Pressable, TextInput, View } from "react-native";
 import { ArrowRight, ChevronDown, ChevronUp, Clock, FileClock, Pencil, Plus, RefreshCw, RotateCcw, Search, Trash2, X } from "lucide-react-native";
-import { Alert, Avatar, Button, Dropdown, Text } from "./ui";
+import { Alert, Avatar, Button, Dropdown, Text, useRefresh } from "./ui";
 import { mt } from "./machinery";
 import { useSession } from "../lib/session";
 import { serverNow, timeOf } from "../lib/clock";
@@ -105,6 +105,8 @@ export function ChangeLog({ kind, period: givenPeriod, action: givenAction, orde
   useEffect(() => {
     read(1, null);
   }, [kind, period, action, find]);
+  // The screen pulled down: from the first page again, the filters kept.
+  useRefresh(() => read(1, null));
   // The search asks 400 ms after the typing stops.
   useEffect(() => {
     const timer = setTimeout(() => setFind(typed.trim()), 400);

@@ -18,6 +18,7 @@ use App\Shared\Http\Api\ErrorCode;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use App\Modules\Notification\Support\NoticeRows;
 
 /**
  * Approvals, over the wire (API 27; mirrors the web `ApprovalController`,
@@ -34,9 +35,12 @@ class ApprovalRequestApiController extends ApiController
         $status = $request->query('status', 'PENDING');
         $viewer = $this->caller()->user;
 
+        // A notification's own document (?notice=): its approval requests, whatever their status.
+        $notice = NoticeRows::of($request);
         $query = ApprovalRequest::query()
             ->with('workflow')
-            ->when($status !== 'ALL', fn ($q) => $q->where('status', $status))
+            ->when($notice, fn ($q, $ids) => $q->whereIn('entity_id', $ids))
+            ->when($status !== 'ALL' && ! $notice, fn ($q) => $q->where('status', $status))
             ->orderByDesc('requested_at');
 
         $paginator = $query->paginate($this->perPage($request))->withQueryString();

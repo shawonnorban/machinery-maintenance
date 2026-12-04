@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { ChevronLeft, ChevronRight, RefreshCw } from "lucide-react-native";
-import { Alert, Button, Text } from "./ui";
+import { Alert, Button, Text, useRefresh } from "./ui";
 import { t } from "../lib/i18n";
 import { serverNow } from "../lib/clock";
 import { useSession } from "../lib/session";
@@ -71,6 +71,8 @@ export function useLoad(path, deps = []) {
   useEffect(() => {
     load();
   }, [load, ...deps]);
+  // The screen pulled down: read again.
+  useRefresh(load);
 
   return { data, error, loading, reload: load, setData };
 }

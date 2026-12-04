@@ -10,7 +10,7 @@ import { CameraView, useCameraPermissions } from "expo-camera";
 import { File } from "expo-file-system";
 import { Camera, Check, CircleSlash, ImagePlus, RotateCcw, Search, ShieldAlert, X } from "lucide-react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Alert, Badge, Button, Card, Chip, Input, Select, Text } from "./ui";
+import { Alert, Badge, Button, Card, Chip, Input, Select, Text, useRefresh } from "./ui";
 import { Option, Sheet } from "./tally";
 import { useLoad } from "./manage";
 import { t } from "../lib/i18n";
@@ -502,6 +502,8 @@ export function usePages(path) {
   useEffect(() => {
     read(1, null);
   }, [path]);
+  // The screen pulled down: from the first page again.
+  useRefresh(() => read(1, null));
 
   return { ...state, error, loading, reload: () => read(1, null), more: state.page < state.last ? () => read(state.page + 1, state.rows) : null };
 }

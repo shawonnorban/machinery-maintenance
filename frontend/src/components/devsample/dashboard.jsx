@@ -4,6 +4,7 @@ import Link from "next/link";
 import { CalendarClock, ListChecks } from "lucide-react";
 import { SummaryCards } from "@/components/devsample/sample-sheet";
 import { useT } from "@/lib/i18n";
+import { dateTime12 } from "@/lib/clock";
 
 /*
  * Dev Sample Status → Dashboard (user, 2026-11-21), laid out like Order
@@ -107,7 +108,7 @@ function DsDashboard({ data }) {
               <span>
                 <b>{r.by ?? "—"}</b> · {t(`dash.kind.${r.kind}`)} · {t("dash.recent_line", { samples: r.samples, cells: r.cells })}
               </span>
-              <span className="text-foreground-muted">{new Date(r.at).toLocaleString("en-GB", { timeZone: "Asia/Dhaka", dateStyle: "medium", timeStyle: "short", hourCycle: "h12" }).replace(/\b[ap]m\b/, (x) => x.toUpperCase())}</span>
+              <span className="text-foreground-muted">{dateTime12(r.at)}</span>
             </li>
           ))}
         </ul>

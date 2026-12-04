@@ -21,6 +21,8 @@
 //   {dialog: "accept", text: "..."}     answer the next confirm / prompt (before the click that opens it)
 //   {type: "text"}                       type into whatever has focus (a sheet cell's editor)
 //   {paste: "a\tb\nc\td"}                paste text (tab / new line separated, as from Excel) into what has focus
+//   {dblclick: "<selector>"}             double click (a sheet cell opens for editing)
+//   {js: "<expression>", as: "key"}      what the expression returns in the page
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -61,6 +63,10 @@ for (const step of plan) {
   try {
     if (step.goto) { await page.goto(base + step.goto, { timeout: 120000 }); await settle(); }
     if (step.click) { await page.locator(step.click).first().click({ timeout: 20000 }); await settle(step.after ?? 1500); }
+    // A double click (a sheet cell opens for editing on one).
+    if (step.dblclick) { await page.locator(step.dblclick).first().dblclick({ timeout: 20000 }); await page.waitForTimeout(step.after ?? 800); }
+    // What a bit of JavaScript in the page returns (`js`), kept in the report as `as`.
+    if (step.js) { report[step.as ?? 'js'] = await page.evaluate(step.js); console.log('js', step.as, JSON.stringify(report[step.as ?? 'js'])); }
     if (step.fill) {
       const el = step.sel ? page.locator(step.sel).first() : control(step.fill, step.exact);
       await el.fill(step.text, { timeout: 15000 });

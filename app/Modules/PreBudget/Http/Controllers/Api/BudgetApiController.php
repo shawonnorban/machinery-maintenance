@@ -35,6 +35,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use App\Modules\Notification\Support\NoticeRows;
 
 /**
  * Pre-Budget → Create Budget (AnnotechERP 33/34, Norban's pivot): pick
@@ -71,6 +72,10 @@ class BudgetApiController extends ApiController
         $this->allowEither('prebudget.view', 'prebudget.create');
         $request->validate(['budget' => ['nullable', 'string', 'max:60']]);
         $query = $this->free();
+        // A notification's own requisitions (?notice=), those still free to budget.
+        if (($ids = NoticeRows::of($request)) !== null) {
+            $query->whereIn('id', $ids);
+        }
         if ($request->filled('budget')) {
             $b = $this->find((string) $request->input('budget'));
             $query->where('buyer_id', $b->buyer_id);
@@ -150,12 +155,13 @@ class BudgetApiController extends ApiController
      * under "Order Overview of Buyer - Brand - Season - Factory" (BudgetOverview).
      */
     /** The Budget Overview index: every budget reached, one line each, newest first (BudgetOverview::summary). */
-    public function overviews(): JsonResponse
+    public function overviews(Request $request): JsonResponse
     {
         $this->allowEither('prebudget.view', 'prebudget.create');
         $factories = DB::table('factories')->where('company_id', $this->caller()->companyId)->pluck('name', 'code');
+        $ids = NoticeRows::of($request); // a notification's own budgets (?notice=): those and nothing else
 
-        return ApiResponse::ok($this->scoped()->with(['requisitions', 'reorderOf'])->latest('updated_at')->limit(500)->get()
+        return ApiResponse::ok($this->scoped()->when($ids !== null, fn ($q) => $q->whereIn('id', $ids))->with(['requisitions', 'reorderOf'])->latest('updated_at')->limit(500)->get()
             ->map(fn (PbBudget $b) => BudgetOverview::summary($b, $factories))->values()->all());
     }
 
@@ -576,6 +582,10 @@ class BudgetApiController extends ApiController
         $query = $this->scoped($kind !== 'costing')->whereNotIn('status', PbBudget::INACTIVE)->with('reorderOf')->withCount('requisitions')->latest('updated_at')->limit(300);
         if ($kind === 'declaration') {
             $query->whereHas('stockLots');
+        }
+        // A notification's own budgets (?notice=): those and nothing else.
+        if (($ids = NoticeRows::of($request)) !== null) {
+            $query->whereIn('id', $ids);
         }
         $sheet = new BudgetSheet;
 

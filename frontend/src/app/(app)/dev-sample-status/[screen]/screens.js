@@ -25,7 +25,7 @@ function qs(query, only = null) {
   return p.toString();
 }
 
-const SHEET_KEYS = ["f", "r", "q", "page", "per_page"];
+const SHEET_KEYS = ["f", "r", "q", "page", "per_page", "notice"]; // notice: a notification's own rows
 const keep = (query, keys) => Object.fromEntries(keys.filter((k) => query[k]).map((k) => [k, Array.isArray(query[k]) ? query[k][0] : query[k]]));
 
 const SCREENS = {

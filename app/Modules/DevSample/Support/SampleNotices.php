@@ -58,6 +58,8 @@ final class SampleNotices
                 'by' => $by, 'action' => __("notification.sheet.kind.{$kind}", [], $locale), 'n' => $list->count(),
                 'samples' => SheetNotices::list($list->map(fn (DevSample $s) => '#'.$s->serial_no.(($st = Formula::text($s->values['styling'] ?? '')) !== '' ? " {$st}" : ''))),
                 'cells' => (int) $list->sum(fn (DevSample $s) => $cells[$s->id] ?? 0),
+                // Its link opens these samples only (user, 2026-12-04); a delete opens the list.
+                '__rows' => $kind === 'DELETE' ? [] : $list->pluck('id')->all(),
             ];
         }, self::LIST, 'INFO', $actor);
     }
@@ -78,6 +80,7 @@ final class SampleNotices
                 continue;
             }
             $rows[$s->created_by][$days < 0 ? 'overdue' : 'soon'][] = '#'.$s->serial_no;
+            $rows[$s->created_by]['ids'][] = $s->id;
         }
         $view = SheetNotices::holders('devsample.view')->flip();
         $sent = 0;
@@ -87,7 +90,8 @@ final class SampleNotices
             }
             $sent += SheetNotices::send([$u], 'DS_DEADLINE_DUE', fn () => [
                 'overdue' => count($r['overdue'] ?? []), 'soon' => count($r['soon'] ?? []), 'samples' => SheetNotices::list(array_merge($r['overdue'] ?? [], $r['soon'] ?? [])),
-            ], self::LIST.'?f[sample_status][]='.rawurlencode($pending), empty($r['overdue']) ? 'WARNING' : 'CRITICAL');
+                '__rows' => $r['ids'],
+            ], self::LIST, empty($r['overdue']) ? 'WARNING' : 'CRITICAL');
         }
 
         return $sent;

@@ -11,6 +11,7 @@ import { useToastManager } from "@/components/ui/toast";
 import { useT } from "@/lib/i18n";
 import { assignTrip, tripCheck, updateTrip } from "@/app/(app)/transport/[screen]/actions";
 import { when } from "./shared";
+import { quiet } from "@/lib/busy";
 
 /**
  * Give a vehicle (AnnotechERP 39, step 2; user, 2026-12-02): approve a
@@ -61,7 +62,7 @@ function AssignDialog({ request, also = [], pending = [], trip, options, onClose
   useEffect(() => {
     if (!form.vehicle_id || !start) return undefined;
     const timer = setTimeout(async () => {
-      const result = await tripCheck({ vehicle_id: form.vehicle_id, driver_id: driverId || undefined, planned_start_at: start, passengers });
+      const result = await quiet(() => tripCheck({ vehicle_id: form.vehicle_id, driver_id: driverId || undefined, planned_start_at: start, passengers })); // a check while typing: no "Please Wait"
       setCheck(result.status === "ok" ? result.data : null);
     }, 300);
     return () => clearTimeout(timer);

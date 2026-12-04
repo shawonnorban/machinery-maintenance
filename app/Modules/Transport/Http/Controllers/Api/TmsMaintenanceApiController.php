@@ -20,6 +20,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use App\Modules\Notification\Support\NoticeRows;
 
 /**
  * Maintenance (AnnotechERP 39, step 3; plan §10.4). A job is opened —
@@ -39,6 +40,7 @@ class TmsMaintenanceApiController extends ApiController
         $this->allowEither('transport.manage', 'transport.view');
         $f = $request->validate(['status' => ['nullable', Rule::in(['OPEN', 'CLOSED'])]]);
         $rows = TmsMaintenanceBill::query()->where('source', 'MANUAL')
+            ->when(NoticeRows::of($request), fn ($q, $ids) => $q->whereIn('id', $ids)) // a notification's own record (?notice=)
             ->when($f['status'] ?? null, fn ($q, $s) => $q->where('status', $s))
             ->orderByRaw("case status when 'OPEN' then 0 else 1 end")->orderByDesc('opened_at')->limit(1000)->get();
 

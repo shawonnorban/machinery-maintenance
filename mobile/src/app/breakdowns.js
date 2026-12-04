@@ -50,7 +50,7 @@ export default function Breakdowns() {
   };
 
   return (
-    <Screen bleed header={<PageHero title={bt("breakdowns")} onBack={() => router.back()} backLabel={t("mobile", "back")} />}>
+    <Screen bleed onRefresh={list.reload} header={<PageHero title={bt("breakdowns")} onBack={() => router.back()} backLabel={t("mobile", "back")} />}>
       {kept ? <Alert tone="warning">{bt("queued_offline")}</Alert> : null}
       {reports.length ? (
         <Card>

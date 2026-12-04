@@ -26,8 +26,9 @@ import { DEFAULT_COLUMNS, GROUP_TONE, TEXT_TONE, TONE, copyText, display, pairNu
  * narrow). A header click does not sort (the header filter is the way in).
  *
  * View All reads until rows are put in edit mode: tick them and press Bulk
- * Edit — only those rows open, their cells boxed; a click on a cell edits it
- * (Enter / Tab / arrows move on, Escape drops), a paste from Excel fills the
+ * Edit — only those rows open, their cells boxed; a click marks a cell, a
+ * double click (Enter, F2 or typing) edits it (Enter / Tab move right, arrows
+ * move, Escape drops; a cell left unchanged is no change), a paste from Excel fills the
  * cells from the active one across and down, Ctrl+D fills the active cell's
  * value down the rows in edit mode. Create New is editable throughout.
  * Formulas are worked out as you type (lib/formula.js — the server works them
@@ -395,6 +396,8 @@ function Sheet({ mode, meta, data, queryString, act, config }) {
       const p = new URLSearchParams(queryString);
       mutate(p);
       p.delete("page");
+      // A filter, search or page chosen here leaves a notification's own rows for the list itself.
+      p.delete("notice");
       if (cfg.defaultFilter) {
         // No filter left: say so, or the list would open on its default filter again.
         const filtered = [...p.keys()].some((k) => k.startsWith("f[") || k.startsWith("r[") || k === "q" || k === "season");
@@ -426,6 +429,9 @@ function Sheet({ mode, meta, data, queryString, act, config }) {
         all.map((r, i) => {
           if (i !== rowIndex) return r;
           const value = parse(column, raw);
+          // A cell clicked and left without typing (or given back its own value) is not a change (user, 2026-12-04:
+          // clicking through empty cells counted every one of them in "Save (n changed)").
+          if (sameValue(r.values[column.key], value)) return r;
           const values = formulas.apply({ ...r.values, [column.key]: value }, meta.today, true);
           return { ...r, values, dirty: { ...r.dirty, [column.key]: true }, conflict: false };
         }),
@@ -479,18 +485,19 @@ function Sheet({ mode, meta, data, queryString, act, config }) {
   useLayoutEffect(() => {
     live.current = { rows, shown, cellOpen, setCell, move, active, jobWarn, jobCol: cfg.jobNo?.column ?? null };
   });
+  // One click only marks the cell (user, 2026-12-04, as in Excel): arrows, Ctrl+C / Ctrl+V and Delete act on
+  // it, typing starts editing it. A double click (or Enter / F2) opens it for editing — a dropdown's list, a
+  // dialog cell's dialog.
   const onCell = useCallback((ri, ci) => {
-    const { rows: rs, shown: sh, cellOpen: open, active: was, jobCol } = live.current;
     setActive({ row: ri, col: ci });
+    setEditing(false);
+    grid.current?.focus();
+  }, []);
+  const onCellEdit = useCallback((ri, ci) => {
+    const { rows: rs, shown: sh, cellOpen: open } = live.current;
     const c = sh[ci];
-    const again = was?.row === ri && was?.col === ci;
-    // A click on an open cell edits it at once — but a pairs cell (Colors with their quantities) or a list
-    // cell (several JOB / PO numbers) opens its dialog only on a second click (or Enter / typing), so the
-    // first click leaves Ctrl+C / Ctrl+V to the sheet.
-    const dialog = ["pairs", "colorsize"].includes(c?.type) || (c?.type === "multi" && c.multiple !== false); // a one-value list cell edits as text
-    const edit = c && open(rs[ri], c) && c.type !== "image" && ((!dialog && c.key !== jobCol) || again);
-    setEditing(edit ? true : false);
-    if (!edit) grid.current?.focus();
+    setActive({ row: ri, col: ci });
+    if (c && open(rs[ri], c) && c.type !== "image") setEditing(true);
   }, []);
   const onDone = useCallback((ri, c, raw, step) => {
     if (raw && typeof raw === "object" && raw.__companion) {
@@ -941,6 +948,7 @@ function Sheet({ mode, meta, data, queryString, act, config }) {
                     activeCol={active?.row === ri ? active.col : null}
                     editing={active?.row === ri ? editing : false}
                     onCell={onCell}
+                    onCellEdit={onCellEdit}
                     onDone={onDone}
                     onArtwork={onArtwork}
                     onTick={onTick}
@@ -1006,7 +1014,7 @@ function Sheet({ mode, meta, data, queryString, act, config }) {
 }
 
 /** One sheet row; redrawn only when its own data, its active cell or its edit state change. */
-const Row = memo(function Row({ row, ri, mode, shown, sources, open, canEdit, ticked, activeCol, editing, onCell, onDone, onArtwork, onTick, onRemove, onDuplicate, freeze }) {
+const Row = memo(function Row({ row, ri, mode, shown, sources, open, canEdit, ticked, activeCol, editing, onCell, onCellEdit, onDone, onArtwork, onTick, onRemove, onDuplicate, freeze }) {
   const t = useT("ordersummary");
   const cfg = useContext(SheetConfig);
   const { applies, rowHeight: fixedHeight, companions, jobNo } = cfg;
@@ -1040,7 +1048,9 @@ const Row = memo(function Row({ row, ri, mode, shown, sources, open, canEdit, ti
           <td
             key={c.key}
             data-cell={`${ri}:${ci}`}
-            onClick={() => onCell(ri, ci)}
+            // Clicks inside the cell being edited belong to its editor (the caret, a word picked), not the sheet.
+            onClick={() => !(isActive && editing) && onCell(ri, ci)}
+            onDoubleClick={() => !(isActive && editing) && onCellEdit(ri, ci)}
             style={frozenStyle(freeze.left[c.key], 5)}
             title={locked && open ? cfg.lockedTitle?.(c, row) : undefined}
             className={cn(
@@ -1082,6 +1092,15 @@ const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 const lockedCell = (cfg, row, c) => Boolean(cfg.lockedKeys?.includes(c.key) && (row.order?.locked ?? row.order_locked ?? []).includes(c.key));
 /** A frozen cell's sticky place (an inline style wins over the cell's `relative`). */
 const frozenStyle = (left, z) => (left === undefined ? undefined : { position: "sticky", left, zIndex: z });
+
+/** Two cell values alike: blanks (null, "", []) are one, a list or pairs by their content. */
+function sameValue(a, b) {
+  const empty = (v) => v === null || v === undefined || v === "" || (Array.isArray(v) && v.length === 0);
+  if (empty(a) && empty(b)) return true;
+  if (empty(a) || empty(b)) return false;
+  if (typeof a === "object" || typeof b === "object") return JSON.stringify(a) === JSON.stringify(b);
+  return String(a) === String(b);
+}
 
 /** A typed value as the row keeps it. */
 function parse(column, raw) {
@@ -1386,7 +1405,7 @@ function CellEditor({ column, value, seed, options, sizes = [], job = null, comp
     if (e.key === "Escape") return onDone(undefined);
     if (e.key === "Enter" && !(column.type === "longtext" && e.shiftKey)) {
       e.preventDefault();
-      onDone(draft, [1, 0]);
+      onDone(draft, [0, 1]);
     } else if (e.key === "Tab") {
       e.preventDefault();
       onDone(draft, [0, e.shiftKey ? -1 : 1]);
@@ -1472,7 +1491,7 @@ function ColorSizeEditor({ column, value, seed, colours, sizes, onDone }) {
   const keep = () => {
     const out = lines.map((l) => ({ color: l.color.trim(), sizes: l.sizes })).filter((l) => l.color !== "" || l.sizes.length);
     if (out.some((l) => l.color === "")) return setError(true);
-    onDone(out.length ? out : null, [1, 0]);
+    onDone(out.length ? out : null, [0, 1]);
   };
   const stop = (e) => e.stopPropagation();
   const keys = (e) => {
@@ -1563,7 +1582,7 @@ function ListEditor({ column, value, seed, options, onDone }) {
   }, [focus, lines.length]);
   const keep = () => {
     const out = [...new Set(lines.map((l) => l.trim()).filter(Boolean))];
-    onDone(out.length ? out : null, [1, 0]);
+    onDone(out.length ? out : null, [0, 1]);
   };
   const stop = (e) => e.stopPropagation();
   const keys = (i) => (e) => {
@@ -1778,7 +1797,7 @@ function JobNoEditor({ column, value, seed, job, onDone }) {
   };
   const keep = () => {
     const out = [...new Set(lines.map((l) => jobText(l, width)).filter(Boolean))];
-    onDone(single ? (out[0] ?? null) : out.length ? out : null, [1, 0]);
+    onDone(single ? (out[0] ?? null) : out.length ? out : null, [0, 1]);
   };
   const stop = (e) => e.stopPropagation();
   const set = (i, patch) => setRaw((all) => all.map((x, j) => (j === i ? { ...x, ...patch } : x)));
@@ -1929,7 +1948,7 @@ function PairsEditor({ column, value, seed, options, onDone }) {
   const set = (i, key, v) => setLines((all) => all.map((l, j) => (j === i ? { ...l, [key]: v } : l)));
   const keep = () => {
     const out = lines.map((l) => ({ label: l.label.trim(), value: toNum(l.value) })).filter((l) => l.label !== "" || l.value !== null);
-    onDone(out.length ? out : null, [1, 0]);
+    onDone(out.length ? out : null, [0, 1]);
   };
   const reduce = column.pair_reduce ?? "SUM";
   const total = pairsNumber(lines.map((l) => ({ value: toNum(l.value) })), reduce);
@@ -2024,7 +2043,7 @@ function CompanionEditor({ column, value, by, companion, onDone }) {
     const id = setTimeout(() => first.current?.focus(), 50);
     return () => clearTimeout(id);
   }, []);
-  const keep = () => onDone({ __companion: companion, value: date || null, by: name.trim() || null }, [1, 0]);
+  const keep = () => onDone({ __companion: companion, value: date || null, by: name.trim() || null }, [0, 1]);
   const stop = (e) => e.stopPropagation();
   const keys = (e) => {
     e.stopPropagation();
@@ -2115,7 +2134,7 @@ function DropdownSearch({ value, seed, options, onDone }) {
     if (e.key === "Escape") onDone(undefined);
     else if (e.key === "Enter" || e.key === "Tab") {
       e.preventDefault();
-      if (shown.length) pick(shown[highlighted], e.key === "Enter" ? [1, 0] : [0, e.shiftKey ? -1 : 1]);
+      if (shown.length) pick(shown[highlighted], e.key === "Enter" ? [0, 1] : [0, e.shiftKey ? -1 : 1]);
     }
   };
 
@@ -2160,7 +2179,7 @@ function DropdownSearch({ value, seed, options, onDone }) {
                   // mousedown, not click: the box keeps focus until the value is taken.
                   onMouseDown={(e) => {
                     e.preventDefault();
-                    pick(v, [1, 0]);
+                    pick(v, [0, 1]);
                   }}
                   onMouseEnter={() => setActive(i)}
                   className={cn("cursor-pointer truncate px-2 py-1", i === highlighted ? "bg-brand text-brand-foreground" : v === current ? "font-semibold" : "", !v && i !== highlighted && "text-foreground-muted")}

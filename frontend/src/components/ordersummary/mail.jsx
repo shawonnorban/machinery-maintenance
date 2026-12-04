@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { useToastManager } from "@/components/ui/toast";
 import { useT } from "@/lib/i18n";
+import { dateTime12 } from "@/lib/clock";
 
 /*
  * Order Summary → Mail Schedule (AnnotechERP 32): the edit mail on or off,
@@ -104,7 +105,7 @@ function MailSchedule({ data, act }) {
 
       <section className="grid gap-3 sm:grid-cols-2">
         <div className="rounded-lg border border-border bg-surface p-4"><div className="text-2xl font-bold tabular-nums">{data.waiting}</div><div className="text-foreground-muted">{t("mailset.waiting")}</div></div>
-        <div className="rounded-lg border border-border bg-surface p-4"><div className="text-[15px] font-bold">{data.last_sent_at ? new Date(data.last_sent_at).toLocaleString("en-GB", { timeZone: "Asia/Dhaka", dateStyle: "medium", timeStyle: "short", hourCycle: "h12" }).replace(/\b[ap]m\b/, (x) => x.toUpperCase()) : "—"}</div><div className="text-foreground-muted">{t("mailset.last_sent")}</div></div>
+        <div className="rounded-lg border border-border bg-surface p-4"><div className="text-[15px] font-bold">{data.last_sent_at ? dateTime12(data.last_sent_at) : "—"}</div><div className="text-foreground-muted">{t("mailset.last_sent")}</div></div>
       </section>
     </div>
   );

@@ -21,6 +21,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use App\Modules\Notification\Support\NoticeRows;
 
 /**
  * Prototype Desk → Sample Development (AnnotechERP 07/03): pattern to
@@ -44,11 +45,12 @@ class SampleDevelopmentApiController extends ApiController
         return ApiResponse::ok(['samples' => SampleCards::options($samples), 'users' => Prototype::users(), 'statuses' => SampleDevelopment::STATUSES, 'tasks' => SampleDevelopment::TASKS]);
     }
 
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
         $this->allow('prototype.development.view');
+        $ids = NoticeRows::of($request); // a notification's own sample (?notice=): its development records
 
-        return ApiResponse::ok($this->present(SampleDevelopment::query()->orderByDesc('dev_date')->orderByDesc('dev_no')->get()));
+        return ApiResponse::ok($this->present(SampleDevelopment::query()->when($ids, fn ($q) => $q->where(fn ($w) => $w->whereIn('sample_id', $ids)->orWhereIn('id', $ids)))->orderByDesc('dev_date')->orderByDesc('dev_no')->get()));
     }
 
     public function show(string $development): JsonResponse

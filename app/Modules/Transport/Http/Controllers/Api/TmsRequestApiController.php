@@ -18,6 +18,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use App\Modules\Notification\Support\NoticeRows;
 
 /**
  * Transport requests (AnnotechERP 39, step 2). An employee raises one —
@@ -48,6 +49,7 @@ class TmsRequestApiController extends ApiController
         }
         $statuses = array_values(array_intersect(array_filter(explode(',', (string) ($f['status'] ?? ''))), self::STATUSES));
         $rows = TmsRequest::query()
+            ->when(NoticeRows::of($request), fn ($q, $ids) => $q->whereIn('id', $ids)) // a notification's own record (?notice=)
             ->when(! $all, fn ($q) => $q->where('requested_by', $this->caller()->auditUserId()))
             ->when($statuses !== [], fn ($q) => $q->whereIn('status', $statuses))
             ->when($f['from'] ?? null, fn ($q, $d) => $q->where('depart_at', '>=', TransportTime::fromLocal($d.' 00:00')))

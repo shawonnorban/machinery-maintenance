@@ -37,4 +37,25 @@ function clockFormat(options, locale = "en-GB") {
   return { format: (d) => fmt.format(d).replace(/\b[ap]m\b/, (s) => s.toUpperCase()) };
 }
 
-export { clock12, ampm, hour12, clockFormat };
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** Dhaka keeps UTC+6 all year (no daylight saving). */
+const DHAKA_MS = 6 * 3600 * 1000;
+
+/**
+ * A moment as Dhaka's date and 12-hour time — "30 Nov 2026, 09:35 AM", or
+ * "30/11/2026, 09:35 AM" with `{ short: true }` — written out by hand, not by
+ * the browser's Intl: Node on the server wrote "9:35 AM" where the browser
+ * wrote "09:35 AM", and the page failed to hydrate (user, 2026-12-04, the
+ * dashboards). Blank or unreadable input gives "".
+ */
+function dateTime12(v, { short = false } = {}) {
+  if (v === null || v === undefined || v === "") return "";
+  const t = v instanceof Date ? v.getTime() : new Date(v).getTime();
+  if (Number.isNaN(t)) return "";
+  const d = new Date(t + DHAKA_MS);
+  const day = String(d.getUTCDate()).padStart(2, "0");
+  const date = short ? `${day}/${String(d.getUTCMonth() + 1).padStart(2, "0")}/${d.getUTCFullYear()}` : `${day} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+  return `${date}, ${clock12(`${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`)}`;
+}
+
+export { clock12, ampm, hour12, clockFormat, dateTime12 };

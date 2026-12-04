@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Shared\Files\Http\Controllers\Api;
 
 use App\Shared\Files\Models\FileAttachment;
+use App\Shared\Files\Support\Thumbnails;
 use App\Shared\Http\Api\ApiController;
 use App\Shared\Http\Api\ApiException;
 use App\Shared\Http\Api\ApiResponse;
@@ -12,6 +13,8 @@ use App\Shared\Http\Api\ErrorCode;
 use App\Shared\Scopes\TenantScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
@@ -64,6 +67,30 @@ class FileApiController extends ApiController
         return redirect()->away(
             URL::temporarySignedRoute('api.v1.files.signed', now()->addMinutes(5), ['file' => $file->id]),
         );
+    }
+
+    /**
+     * A picture's bytes straight back on the bearer's own request (2026-12-04):
+     * the phone's order artwork never showed on the server, where `download()`'s
+     * redirect to a signed address could point somewhere a phone cannot reach
+     * (APP_URL, http behind https). `?size=thumb` gives the list's small copy
+     * (Thumbnails), else the file itself, inline.
+     */
+    public function view(Request $request, FileAttachment $file): Response|StreamedResponse
+    {
+        $this->authorizeView($file);
+        $this->assertDownloadable($file);
+        if ($request->query('size') === 'thumb' && ($small = Thumbnails::small($file)) !== null) {
+            return response($small[1], 200, ['Content-Type' => $small[0], 'Cache-Control' => 'private, max-age=86400', 'X-Content-Type-Options' => 'nosniff']);
+        }
+        abort_unless(Storage::disk($file->disk)->exists($file->path), 404);
+
+        return Storage::disk($file->disk)->response($file->path, $file->original_name, [
+            'Content-Type' => $file->mime_type,
+            'Content-Disposition' => sprintf('inline; filename="%s"', $file->original_name),
+            'Cache-Control' => 'private, max-age=86400',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     /**

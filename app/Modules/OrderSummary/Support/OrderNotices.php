@@ -53,13 +53,15 @@ final class OrderNotices
         $by = SheetNotices::name($actor);
         $cells = $changes->whereNotNull('column_key')->groupBy('order_id')->map->count();
         SheetNotices::send(array_keys($mine), 'OS_ORDERS_CHANGED', function (string $locale, string $u) use ($mine, $by, $kind, $cells) {
-            $list = $mine[$u];
+            $list = $mine[$u]->unique('id');
             $buyers = $list->map(fn (OsOrder $o) => Formula::text($o->values['buyer'] ?? ''))->filter()->unique();
 
             return [
                 'by' => $by, 'action' => __("notification.sheet.kind.{$kind}", [], $locale), 'n' => $list->count(),
                 'buyers' => SheetNotices::list($buyers) ?: '—', 'cells' => (int) $list->sum(fn (OsOrder $o) => $cells[$o->id] ?? 0),
                 'orders' => SheetNotices::list($list->map(fn (OsOrder $o) => '#'.(Formula::text($o->values['serial_no'] ?? '') ?: '?'))),
+                // Its link opens these orders only (user, 2026-12-04); deleted ones cannot be shown, so a delete opens the list.
+                '__rows' => $kind === 'DELETE' ? [] : $list->pluck('id')->all(),
             ];
         }, self::link($kind === 'DELETE' ? null : $orders), 'INFO', $actor);
     }
@@ -73,7 +75,7 @@ final class OrderNotices
     {
         $sheet = new Sheet(app(TenantContext::class)->companyId());
         $today = Formula::day(Sheet::today());
-        $open = OsOrder::query()->get()->map(fn (OsOrder $o) => ['buyer_id' => $o->buyer_id, 'created_by' => $o->created_by, 'v' => $sheet->read($o)])
+        $open = OsOrder::query()->get()->map(fn (OsOrder $o) => ['id' => $o->id, 'buyer_id' => $o->buyer_id, 'created_by' => $o->created_by, 'v' => $sheet->read($o)])
             ->filter(fn ($r) => self::open($r['v']));
         $rows = [];
         foreach ($open as $r) {
@@ -88,6 +90,7 @@ final class OrderNotices
                     $rows[$u][$k] = ($rows[$u][$k] ?? 0) + ($on ? 1 : 0);
                 }
                 $rows[$u]['buyers'][] = Formula::text($v['buyer'] ?? '');
+                $rows[$u]['ids'][] = $r['id'];
             }
         }
         $allowed = SheetNotices::holders('ordersummary.view')->flip();
@@ -95,7 +98,8 @@ final class OrderNotices
 
         return SheetNotices::send(array_keys($rows), 'OS_PENDING_WORK', fn (string $locale, string $u) => [
             'overdue' => $rows[$u]['overdue'], 'week' => $rows[$u]['week'], 'booking' => $rows[$u]['booking'], 'buyers' => SheetNotices::list($rows[$u]['buyers']) ?: '—',
-        ], '/order-summary/dashboard', 'WARNING');
+            '__rows' => $rows[$u]['ids'],
+        ], self::LIST, 'WARNING');
     }
 
     /** An order still to make: not shipped, not dropped or cancelled. @param  array<string, mixed>  $v  the order's read values */

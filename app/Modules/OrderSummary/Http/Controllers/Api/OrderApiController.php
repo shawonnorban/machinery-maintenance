@@ -25,6 +25,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use App\Modules\Notification\Support\NoticeRows;
 
 /**
  * Order Summary's sheet (AnnotechERP 32): what it is made of for this user
@@ -92,7 +93,8 @@ class OrderApiController extends ApiController
         $this->allow('ordersummary.view');
         $sheet = $this->sheet();
         $request->validate([
-            'per_page' => ['nullable', Rule::in([...array_map('strval', self::PER_PAGE), 'all'])],
+            // 10: the phone's list, ten at a time with See More (user, 2026-12-04); the web's sizes stay PER_PAGE.
+            'per_page' => ['nullable', Rule::in(['10', ...array_map('strval', self::PER_PAGE), 'all'])],
             'page' => ['nullable', 'integer', 'min:1'], 'q' => ['nullable', 'string', 'max:120'],
             'sort' => ['nullable', 'string', 'max:64'], 'dir' => ['nullable', Rule::in(['asc', 'desc'])],
             // The app's order list (2026-12-03): Ship Out or still pending, and the count of each on the same filters.
@@ -489,12 +491,18 @@ class OrderApiController extends ApiController
         if ($serials !== []) {
             $query->whereIn('serial_no', $serials);
         }
+        // The phone opening a notice (?notice=, 2026-12-04): exactly that notice's orders, each shown.
+        $notice = NoticeRows::of($request);
+        if ($notice !== null) {
+            $query->whereIn('os_orders.id', $notice);
+        }
+        $named = $serials !== [] || $notice !== null;
         $rows = [];
         $counts = ['overdue' => 0, 'week' => 0, 'booking' => 0];
-        foreach ($query->limit($serials !== [] ? 500 : 5000)->get() as $o) {
+        foreach ($query->limit($named ? 500 : 5000)->get() as $o) {
             $v = $sheet->read($o);
             $flags = OrderNotices::open($v) ? OrderNotices::flags($v, $today) : ['overdue' => false, 'week' => false, 'booking' => false];
-            if ($serials === [] && ! in_array(true, $flags, true)) {
+            if (! $named && ! in_array(true, $flags, true)) {
                 continue;
             }
             foreach ($flags as $k => $on) {
@@ -602,6 +610,10 @@ class OrderApiController extends ApiController
     private function filtered(Request $request, Sheet $sheet, ?string $except = null, bool $withShip = true): Builder
     {
         $query = $this->scoped();
+        // A notification's own rows (?notice=): those and nothing else, whatever else the list was filtered by.
+        if (($rows = NoticeRows::of($request)) !== null) {
+            return $query->whereIn('os_orders.id', $rows);
+        }
         if ($withShip && $request->input('ship') === 'out') {
             $query->whereRaw(self::SHIPPED_SQL);
         } elseif ($withShip && $request->input('ship') === 'pending') {

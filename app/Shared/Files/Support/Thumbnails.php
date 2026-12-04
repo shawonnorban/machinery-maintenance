@@ -63,14 +63,27 @@ final class Thumbnails
 
     private static function uri(FileAttachment $file): ?string
     {
+        $small = self::small($file);
+
+        return $small === null ? null : 'data:'.$small[0].';base64,'.base64_encode($small[1]);
+    }
+
+    /**
+     * A picture's small copy as [type, bytes] — a tiny one as it is, a bigger one
+     * shrunk — or null when it cannot be read (the phone's /files/{id}/view?size=thumb too).
+     *
+     * @return array{0: string, 1: string}|null
+     */
+    public static function small(FileAttachment $file): ?array
+    {
         $disk = Storage::disk($file->disk);
         try {
             if ((int) $file->size_bytes > 0 && (int) $file->size_bytes <= self::AS_IS_BYTES) {
-                return $disk->exists($file->path) ? 'data:'.$file->mime_type.';base64,'.base64_encode((string) $disk->get($file->path)) : null;
+                return $disk->exists($file->path) ? [(string) $file->mime_type, (string) $disk->get($file->path)] : null;
             }
             $jpeg = self::shrunk($file);
 
-            return $jpeg === null ? null : 'data:image/jpeg;base64,'.base64_encode($jpeg);
+            return $jpeg === null ? null : ['image/jpeg', $jpeg];
         } catch (Throwable) {
             return null;
         }
@@ -82,7 +95,14 @@ final class Thumbnails
         $disk = Storage::disk($file->disk);
         $kept = 'thumbs/'.($file->company_id ?: 'shared').'/'.$file->id.'-'.self::SIZE.'.jpg';
         if ($disk->exists($kept)) {
-            return $disk->get($kept);
+            // A kept copy the server cannot read (made by root from the console) is made again rather than lost.
+            try {
+                $old = $disk->get($kept);
+                if (is_string($old) && $old !== '') {
+                    return $old;
+                }
+            } catch (Throwable) {
+            }
         }
         if (! function_exists('imagecreatefromstring') || ! $disk->exists($file->path)) {
             return null;
@@ -102,7 +122,11 @@ final class Thumbnails
         $bytes = (string) ob_get_clean();
         imagedestroy($src);
         imagedestroy($dst);
-        $disk->put($kept, $bytes);
+        // Kept for next time when it can be; a folder the server cannot write to still lets the picture show (2026-12-04).
+        try {
+            $disk->put($kept, $bytes);
+        } catch (Throwable) {
+        }
 
         return $bytes;
     }

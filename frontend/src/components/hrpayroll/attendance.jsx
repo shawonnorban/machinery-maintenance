@@ -14,7 +14,7 @@ import { useToastManager } from "@/components/ui/toast";
 import { printDocument } from "@/lib/print-document";
 import { useT } from "@/lib/i18n";
 import { Grid, Tiles } from "@/components/settings/devices";
-import { clock12 } from "@/lib/clock";
+import { clock12, dateTime12 } from "@/lib/clock";
 
 /*
  * HR & Payroll → Attendance & Shift (AnnotechERP 24/04), as Brickland lays
@@ -58,7 +58,7 @@ function useNow() {
 
 function ago(w, iso, now) {
   if (!iso) return "—";
-  if (!now) return at(iso).toLocaleString("en-GB", { timeZone: "Asia/Dhaka", dateStyle: "short", timeStyle: "short", hourCycle: "h12" }).replace(/\b[ap]m\b/, (x) => x.toUpperCase());
+  if (!now) return dateTime12(at(iso), { short: true });
   const s = Math.max(0, Math.round((now - at(iso).getTime()) / 1000));
   if (s < 60) return w("ago.s", { n: s });
   if (s < 3600) return w("ago.m", { n: Math.round(s / 60) });

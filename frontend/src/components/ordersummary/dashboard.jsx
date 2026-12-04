@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AlertTriangle, CalendarClock, CheckCircle2, DollarSign, Layers, Package, Shirt, Ship } from "lucide-react";
 import { StatCard } from "@/components/ui/stat-card";
 import { useT } from "@/lib/i18n";
+import { dateTime12 } from "@/lib/clock";
 
 /*
  * Order Summary → Dashboard (AnnotechERP 32), the module's own main page:
@@ -134,7 +135,7 @@ function OsDashboard({ data }) {
               <span>
                 <b>{r.by ?? "—"}</b> · {t(`audit.kind.${r.kind}`)} · {t("dash.recent_line", { orders: r.orders, cells: r.cells })}
               </span>
-              <span className="text-foreground-muted">{new Date(r.at).toLocaleString("en-GB", { timeZone: "Asia/Dhaka", dateStyle: "medium", timeStyle: "short", hourCycle: "h12" }).replace(/\b[ap]m\b/, (x) => x.toUpperCase())}</span>
+              <span className="text-foreground-muted">{dateTime12(r.at)}</span>
             </li>
           ))}
         </ul>

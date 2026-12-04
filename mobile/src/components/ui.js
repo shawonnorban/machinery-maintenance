@@ -3,8 +3,8 @@
  * kit's names (Button, Card, Badge, Alert). A screen styling its own button is
  * a defect. More pieces join as the phases need them.
  */
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ActivityIndicator, Animated, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text as RNText, TextInput, View, useWindowDimensions } from "react-native";
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, Animated, KeyboardAvoidingView, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text as RNText, TextInput, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Delete, Eye, EyeOff, Info, Search, TriangleAlert, X, XCircle } from "lucide-react-native";
 import { TileIcon } from "./tile-icon";
@@ -50,19 +50,72 @@ export function Text({ variant = "body", tone = "foreground", style, children, .
  * blue header, 2026-11-27): the header itself runs up under the status bar,
  * so the screen keeps no top inset of its own. `onScroll` hears the scroll.
  */
-export function Screen({ children, header, width = 480, tab = false, bleed = false, onScroll }) {
+export function Screen({ children, header, width = 480, tab = false, bleed = false, onScroll, onRefresh: own }) {
   const colors = useColors();
+  // Pull down to read the screen again (user, 2026-12-04: Order, Dev Sample, Budget …): the page's own reading
+  // (`onRefresh`) and whatever inside the screen reads from the server (`useRefresh`: useLoad, usePages and the
+  // lists do) — and only a screen with something to read again can be pulled.
+  const ownRef = useRef(own);
+  useLayoutEffect(() => {
+    ownRef.current = own;
+  });
+  const [readers, setReaders] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
+  const registry = useMemo(() => {
+    const all = new Set();
+    return {
+      all,
+      add(ref) {
+        all.add(ref);
+        setReaders(all.size);
+        return () => {
+          all.delete(ref);
+          setReaders(all.size);
+        };
+      },
+    };
+  }, []);
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await Promise.allSettled([ownRef, ...registry.all].map((ref) => ref.current?.()));
+    setRefreshing(false);
+  };
+  const pullable = readers > 0 || Boolean(own);
 
   return (
-    <SafeAreaView edges={tab ? [] : bleed ? ["bottom"] : ["top", "bottom"]} style={{ flex: 1, backgroundColor: colors.background }}>
-      {header}
-      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-        <ScrollView contentContainerStyle={{ flexGrow: 1, alignItems: "center", padding: space[4] }} keyboardShouldPersistTaps="handled" onScroll={onScroll} scrollEventThrottle={onScroll ? 32 : undefined}>
-          <View style={{ width: "100%", maxWidth: width, gap: space[4] }}>{children}</View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+    <RefreshContext.Provider value={registry}>
+      <SafeAreaView edges={tab ? [] : bleed ? ["bottom"] : ["top", "bottom"]} style={{ flex: 1, backgroundColor: colors.background }}>
+        {header}
+        <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+          <ScrollView
+            contentContainerStyle={{ flexGrow: 1, alignItems: "center", padding: space[4] }}
+            keyboardShouldPersistTaps="handled"
+            onScroll={onScroll}
+            scrollEventThrottle={onScroll ? 32 : undefined}
+            refreshControl={pullable ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} tintColor={colors.primary} /> : undefined}
+          >
+            <View style={{ width: "100%", maxWidth: width, gap: space[4] }}>{children}</View>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </RefreshContext.Provider>
   );
+}
+
+const RefreshContext = createContext(null);
+
+/**
+ * How this part of a screen reads itself again when the screen is pulled down
+ * (`fn` may return a promise; the spinner stays until it settles). Outside a
+ * Screen it does nothing.
+ */
+export function useRefresh(fn) {
+  const registry = useContext(RefreshContext);
+  const latest = useRef(fn);
+  useLayoutEffect(() => {
+    latest.current = fn;
+  });
+  useEffect(() => (registry ? registry.add(latest) : undefined), [registry]);
 }
 
 /** A screen's top: back, its name, and what else it needs. */

@@ -213,7 +213,7 @@ class SampleRequisitionApiController extends ApiController
         SampleLedger::raise('SAMPLE_ASSIGNED', 'INFO', $sample, 'SAMPLE_ROOM', $sample->sample_no, ['sample' => $sample->sample_no, 'to' => $assignee?->name]);
         if ($assignee) {
             app(NotificationDispatcher::class)->send($assignee, 'SAMPLE_ASSIGNED', ['sample' => $sample->sample_no, 'requisition' => $row->req_no],
-                entityType: 'proto_sample', entityId: $sample->id, actionUrl: '/prototype-desk/sample-development');
+                entityType: 'proto_sample', entityId: $sample->id, actionUrl: '/prototype-desk/sample-development?notice={notice}');
         }
     }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { Menu, X, PanelLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
@@ -13,6 +13,7 @@ import { ChatDock } from "@/components/chat/chat-dock";
 import { CompanySwitcher } from "@/components/layout/company-switcher";
 import { ErpSidebar } from "@/components/layout/erp-sidebar";
 import { ModuleChip, ScreenSearch, UserMenu } from "@/components/layout/erp-topbar";
+import { NoticeStrip } from "@/components/layout/notice-strip";
 
 /**
  * The tenant application shell, laid out as Brickland's (AnnotechERP UI
@@ -103,7 +104,13 @@ function AppShell({
 
         <ChatDock />
         <main className="flex-1">
-          <div className="mx-auto w-full p-4 sm:px-6 sm:py-5">{children}</div>
+          <div className="mx-auto w-full p-4 sm:px-6 sm:py-5">
+            {/* A list opened from a notification shows only its rows; the strip says so (user, 2026-12-04). */}
+            <Suspense fallback={null}>
+              <NoticeStrip />
+            </Suspense>
+            {children}
+          </div>
         </main>
 
         <footer className="sticky bottom-0 z-20 flex h-10 shrink-0 items-center justify-between gap-4 border-t border-border bg-surface/95 px-4 text-xs text-foreground-muted backdrop-blur supports-backdrop-filter:bg-surface/80 sm:px-6">

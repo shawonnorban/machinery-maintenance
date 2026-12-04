@@ -13,6 +13,7 @@ import { useToastManager } from "@/components/ui/toast";
 import { useT } from "@/lib/i18n";
 import { FormattedDateTime } from "@/components/ui/formatted-date-time";
 import { Field, ReadOnly, Section, blank, card, messagesOf, str, todayIso } from "@/components/prototype/proto-kit";
+import { dateTime12 } from "@/lib/clock";
 
 /*
  * Prototype Desk → Sample Revision (AnnotechERP 07/03): why a sample changes
@@ -179,7 +180,7 @@ function RevisionForm({ options, initial, existing, canManage, canApprove, actio
             <ReadOnly value={row?.approved_by_name} />
           </Field>
           <Field label={t("ui.rev.f.approved_at")}>
-            <ReadOnly value={row?.approved_at ? new Date(row.approved_at).toLocaleString("en-GB", { timeZone: "Asia/Dhaka", dateStyle: "short", timeStyle: "short", hourCycle: "h12" }).replace(/\b[ap]m\b/, (x) => x.toUpperCase()) : ""} />
+            <ReadOnly value={row?.approved_at ? dateTime12(row.approved_at, { short: true }) : ""} />
           </Field>
           <Field label={t("ui.rev.f.attachment")} wide>
             <Input value={form.attachment} onChange={(e) => set("attachment")(e.target.value)} placeholder={t("ui.attachment_placeholder")} disabled={locked} maxLength={500} />

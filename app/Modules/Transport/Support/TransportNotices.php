@@ -23,7 +23,7 @@ final class TransportNotices
         SheetNotices::send(SheetNotices::holders('transport.manage'), 'TMS_REQUEST_NEW', fn () => [
             'no' => $request->request_no, 'by' => SheetNotices::name($actor), 'to' => $where,
             'when' => TransportTime::local($request->depart_at)->format('d/m/Y h:i A'), 'n' => $request->passengers,
-        ], '/transport/requests', 'INFO', $actor, 'tms_request', $request->id);
+        ], '/transport/requests?notice={notice}', 'INFO', $actor, 'tms_request', $request->id);
     }
 
     public static function assigned(TmsTrip $trip, ?string $actor): void
@@ -34,7 +34,7 @@ final class TransportNotices
         foreach (TmsRequest::query()->where('trip_id', $trip->id)->get() as $request) {
             SheetNotices::send([$request->requested_by], 'TMS_REQUEST_ASSIGNED', fn () => [
                 'no' => $request->request_no, 'vehicle' => $vehicle->reg_no.' ('.$vehicle->name.')', 'driver' => $driver->name, 'phone' => $driver->phone ?? '—', 'when' => $when,
-            ], '/transport/my-requests', 'INFO', $actor, 'tms_request', $request->id);
+            ], '/transport/my-requests?notice={notice}', 'INFO', $actor, 'tms_request', $request->id);
         }
         // The driver hears whom to pick up, where and when, and the phone to call (user, 2026-12-02).
         $who = TmsRequest::query()->where('trip_id', $trip->id)->orderBy('depart_at')->get()->map(function (TmsRequest $r) {
@@ -45,7 +45,7 @@ final class TransportNotices
         })->implode('; ');
         SheetNotices::send([TransportTime::userOfDriver($driver)], 'TMS_TRIP_ASSIGNED', fn () => [
             'trip' => $trip->trip_no, 'vehicle' => $vehicle->reg_no, 'to' => $trip->destination ?? '—', 'when' => $when, 'n' => $trip->passengers, 'who' => $who,
-        ], '/transport/trips', 'INFO', $actor, 'tms_trip', $trip->id);
+        ], '/transport/trips?notice={notice}', 'INFO', $actor, 'tms_trip', $trip->id);
     }
 
     /**
@@ -61,7 +61,7 @@ final class TransportNotices
             SheetNotices::send([$request->requested_by], $event, fn () => [
                 'no' => $request->request_no, 'vehicle' => (string) $vehicle, 'driver' => (string) $driver?->name, 'phone' => $driver?->phone ?? '—',
                 'when' => TransportTime::local($request->depart_at)->format('d/m/Y h:i A'),
-            ], '/transport/my-requests', 'INFO', $actor, 'tms_request', $request->id);
+            ], '/transport/my-requests?notice={notice}', 'INFO', $actor, 'tms_request', $request->id);
         }
     }
 
@@ -70,14 +70,14 @@ final class TransportNotices
     {
         SheetNotices::send(SheetNotices::holders('transport.manage'), 'TMS_BREAKDOWN', fn () => [
             'no' => $job->job_no, 'vehicle' => $reg, 'problem' => mb_substr((string) $job->problem, 0, 120), 'by' => SheetNotices::name($actor),
-        ], '/transport/maintenance', 'WARNING', $actor, 'tms_maintenance', $job->id);
+        ], '/transport/maintenance?notice={notice}', 'WARNING', $actor, 'tms_maintenance', $job->id);
     }
 
     public static function refused(TmsRequest $request, string $event, ?string $actor): void
     {
         SheetNotices::send([$request->requested_by], $event, fn (string $locale) => [
             'no' => $request->request_no, 'reason' => $request->reason ?: '—', 'by' => SheetNotices::name($actor),
-        ], '/transport/my-requests', 'WARNING', $actor, 'tms_request', $request->id);
+        ], '/transport/my-requests?notice={notice}', 'WARNING', $actor, 'tms_request', $request->id);
     }
 
     /**

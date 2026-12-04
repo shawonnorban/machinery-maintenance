@@ -9,6 +9,7 @@ import { printDocument } from "@/lib/print-document";
 import { useT } from "@/lib/i18n";
 import { FilterPick } from "@/components/erp/filter-pick";
 import { shortDate } from "./common";
+import { dateTime12 } from "@/lib/clock";
 
 /*
  * Order Summary's reports (AnnotechERP 32), Norban's: Pending Summary (LDD
@@ -463,7 +464,7 @@ function AuditLog({ data, query, ns = "ordersummary" }) {
                 <span className={cn("rounded px-2 py-0.5 text-[11px] font-semibold", e.kind === "DELETE" ? "bg-danger-subtle text-danger" : e.kind === "CREATE" ? "bg-success-subtle text-success" : e.kind === "RECALC" ? "bg-info-subtle text-info" : "bg-warning-subtle text-warning")}>{t(`audit.kind.${e.kind}`)}</span>
                 <b>#{e.serial_no}</b>
                 <span>{[e.buyer, e.order ?? e.sample].filter(Boolean).join(" · ")}</span>
-                <span className="ml-auto text-foreground-muted">{e.by ?? "—"} · {e.at ? new Date(e.at).toLocaleString("en-GB", { timeZone: "Asia/Dhaka", dateStyle: "medium", timeStyle: "short", hourCycle: "h12" }).replace(/\b[ap]m\b/, (x) => x.toUpperCase()) : ""}</span>
+                <span className="ml-auto text-foreground-muted">{e.by ?? "—"} · {e.at ? dateTime12(e.at) : ""}</span>
               </div>
               {e.cells.length ? (
                 <table className="mt-2 w-full max-w-4xl text-[11px]">

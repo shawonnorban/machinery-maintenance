@@ -91,6 +91,10 @@ class NotificationDispatcher
                 'escalation_level' => $escalationLevel,
                 'source_notification_id' => $sourceNotificationId,
             ]);
+            // `{notice}` in a link: this notification's own id, so the list it opens shows only its record (NoticeRows, 2026-12-04).
+            if ($actionUrl !== null && str_contains($actionUrl, '{notice}')) {
+                $notification->forceFill(['action_url' => str_replace('{notice}', $notification->id, $actionUrl)])->save();
+            }
 
             // The in-app copy exists the moment the row does; every other
             // channel is an attempt that may or may not land.

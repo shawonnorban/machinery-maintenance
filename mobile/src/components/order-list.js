@@ -12,7 +12,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Image, Pressable, TextInput, View } from "react-native";
 import { router } from "expo-router";
 import { CalendarDays, CheckCircle2, ChevronRight, Clock, LayoutGrid, Package, Search, Shirt, X } from "lucide-react-native";
-import { Alert, Button, Dropdown, Text } from "./ui";
+import { Alert, Button, Dropdown, Text, useRefresh } from "./ui";
 import { StatusPill } from "./hero";
 import { serverNow } from "../lib/clock";
 import { apiUrl, currentServer } from "../lib/server";
@@ -47,16 +47,18 @@ function rangeOf(period) {
 
 /**
  * An order's artwork for the phone: the small copy the list carries, else the
- * picture itself fetched with the session — the server makes no small copy of
- * a big JPEG (its GD reads no JPEG), and those showed only the box icon.
+ * server's small copy fetched with the session (/files/{id}/view?size=thumb:
+ * the bytes at once — the old /download redirected to a signed address the
+ * phone could not always reach, and the cards showed only the box icon).
+ * `full`: the picture itself, for the large view.
  */
-export function artworkSource(row, bearer) {
-  if (row?.artwork_thumb) return { uri: row.artwork_thumb };
+export function artworkSource(row, bearer, full = false) {
+  if (!full && row?.artwork_thumb) return { uri: row.artwork_thumb };
   const id = row?.values?.artwork;
   const server = currentServer();
   if (!id || !server) return null;
 
-  return { uri: `${apiUrl(server)}/files/${id}/download`, headers: { Authorization: `Bearer ${bearer()}` } };
+  return { uri: `${apiUrl(server)}/files/${id}/view${full ? "" : "?size=thumb"}`, headers: { Authorization: `Bearer ${bearer()}` } };
 }
 
 const OrderCard = memo(function OrderCard({ row }) {
@@ -138,7 +140,8 @@ export function OrderList() {
   const { call } = useSession();
   const [typed, setTyped] = useState("");
   const [find, setFind] = useState("");
-  const [status, setStatus] = useState("");
+  // Shipment Pending first (user, 2026-12-04): what is still to ship is what is looked for.
+  const [status, setStatus] = useState("pending");
   const [period, setPeriod] = useState("all");
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
@@ -149,7 +152,8 @@ export function OrderList() {
   const read = useCallback(
     async (page, keep) => {
       const turn = ++asked.current;
-      const q = new URLSearchParams({ page: String(page), per_page: "25", ship_counts: "1", lite: "1" });
+      // Ten at a time, See More for the next ten (user, 2026-12-04): the first page comes quickly.
+      const q = new URLSearchParams({ page: String(page), per_page: "10", ship_counts: "1", lite: "1" });
       if (find) q.set("q", find);
       if (status) q.set("ship", status);
       if (range) {
@@ -174,6 +178,8 @@ export function OrderList() {
   useEffect(() => {
     read(1, null);
   }, [read]);
+  // The screen pulled down: the first ten again, the search and filters kept.
+  useRefresh(() => read(1, null));
   // The search asks 400 ms after the typing stops.
   useEffect(() => {
     const timer = setTimeout(() => setFind(typed.trim()), 400);

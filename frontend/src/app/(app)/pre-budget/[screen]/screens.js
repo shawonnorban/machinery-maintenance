@@ -32,13 +32,16 @@ function qs(query, only) {
   return p.toString();
 }
 
-const SHEET_KEYS = ["f", "r", "q", "page", "per_page"];
+const SHEET_KEYS = ["f", "r", "q", "page", "per_page", "notice"]; // notice: a notification's own rows
 // A report's filters in the address (user, 2026-11-29): passed on as they are, and read back for the filter card.
 const REPORT_KEYS = ["status", "from", "to", "buyer", "budget_no"];
 const reportParams = (query) => ({
   ...Object.fromEntries(Object.entries(query).filter(([k, v]) => typeof v === "string" && !k.includes("["))),
   ...(query["status[]"] ? { "status[]": [query["status[]"]].flat() } : {}),
 });
+
+/** A notification's own budgets (?notice=, user 2026-12-04), passed on to the list. */
+const noticeQs = (query, lead = "&") => (typeof query.notice === "string" && /^[0-9a-z]{26}$/i.test(query.notice) ? `${lead}notice=${query.notice}` : "");
 
 /** ?budget=PB-CNA-1126-0001 (a budget's number, never an id). */
 const budgetNo = (query) => (typeof query.budget === "string" && /^PB-[A-Z0-9-]+$/.test(query.budget) ? query.budget : null);
@@ -74,7 +77,7 @@ const SCREENS = {
     const [budgets, budget, candidates] = await Promise.all([
       apiFetch("/pre-budget/budgets"),
       no ? apiFetch(`/pre-budget/budgets/${encodeURIComponent(no)}`).catch(() => null) : null,
-      no ? null : apiFetch(`/pre-budget/budgets/candidates?${qs(query, ["buyer", "brand", "style", "item", "job_no"])}`),
+      no ? null : apiFetch(`/pre-budget/budgets/candidates?${qs(query, ["buyer", "brand", "style", "item", "job_no", "notice"])}`),
     ]);
     if (no && !budget) notFound();
     return <CreateBudget budgets={budgets} budget={budget} candidates={candidates} query={query} act={pbAction} />;
@@ -82,14 +85,14 @@ const SCREENS = {
   // Knit/Dying Costing, Stock Yarn Use, Stock Yarn Declaration: the budgets to work on; ?budget=PB-… opens one.
   "knit-dying-costing": async function render({ query }) {
     const no = budgetNo(query);
-    if (!no) return <WorkList kind="costing" rows={await apiFetch("/pre-budget/budgets/work?kind=costing")} />;
+    if (!no) return <WorkList kind="costing" rows={await apiFetch(`/pre-budget/budgets/work?kind=costing${noticeQs(query)}`)} />;
     const data = await apiFetch(`/pre-budget/budgets/${encodeURIComponent(no)}/costing`).catch(() => null);
     if (!data) notFound();
     return <CostingForm key={`${no}|${data.version}`} data={data} act={pbAction} />;
   },
   "stock-yarn-use": async function render({ query }) {
     const no = budgetNo(query);
-    if (!no) return <WorkList kind="stock" rows={await apiFetch("/pre-budget/budgets/work?kind=stock")} />;
+    if (!no) return <WorkList kind="stock" rows={await apiFetch(`/pre-budget/budgets/work?kind=stock${noticeQs(query)}`)} />;
     const data = await apiFetch(`/pre-budget/budgets/${encodeURIComponent(no)}/stock`).catch(() => null);
     if (!data) notFound();
     return <StockForm key={`${no}|${data.version}`} data={data} act={pbAction} />;
@@ -105,7 +108,7 @@ const SCREENS = {
   "budget-overview": async function render({ query }) {
     const no = budgetNo(query);
     // The index first (user, 2026-11-29: nobody remembers a budget number), then ?budget=PB-… its overview.
-    if (!no) return <OverviewList rows={await apiFetch("/pre-budget/budgets/overviews")} />;
+    if (!no) return <OverviewList rows={await apiFetch(`/pre-budget/budgets/overviews${noticeQs(query, "?")}`)} />;
     const data = await apiFetch(`/pre-budget/budgets/${encodeURIComponent(no)}/overview`).catch(() => null);
     if (!data) notFound();
     return <BudgetOverview key={no} data={data} />;

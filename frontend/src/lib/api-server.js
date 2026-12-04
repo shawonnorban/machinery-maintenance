@@ -1,6 +1,7 @@
 import "server-only";
 
 import { getSessionToken } from "@/lib/session";
+import { headers as requestHeaders } from "next/headers";
 import { ApiError } from "@/lib/api-error";
 
 const BASE_URL = process.env.LARAVEL_API_URL ?? "http://localhost:8000/api/v1";
@@ -101,8 +102,24 @@ async function setupDnsFallback() {
  *   carries `current_page`/`last_page`/`total` (offset) or `next_cursor`/
  *   `has_more` (cursor) alongside the page of rows.
  */
+/**
+ * A page opened from a notification (?notice=<id>; proxy.js hands it on as `x-notice`): its API reads carry the
+ * notice, and the lists that know it (Laravel's NoticeRows) show only that notification's records (user,
+ * 2026-12-04). Reads only — a save never does — and only where the request has headers to read.
+ */
+async function withNotice(path, method) {
+  if ((method ?? "GET").toUpperCase() !== "GET" || /[?&]notice=/.test(path)) return path;
+  try {
+    const notice = (await requestHeaders()).get("x-notice");
+    return notice ? `${path}${path.includes("?") ? "&" : "?"}notice=${encodeURIComponent(notice)}` : path;
+  } catch {
+    return path;
+  }
+}
+
 async function apiFetch(path, options = {}) {
   await ensureDnsFallback();
+  path = await withNotice(path, options.method);
 
   const { token: explicitToken, headers, includeMeta = false, ...rest } = options;
   const token = explicitToken !== undefined ? explicitToken : await getSessionToken();

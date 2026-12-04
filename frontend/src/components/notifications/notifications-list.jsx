@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useToastManager } from "@/components/ui/toast";
 import { FormattedDateTime } from "@/components/ui/formatted-date-time";
-import { toAppPath } from "@/lib/notification-path";
+import { noticeHref } from "@/lib/notification-path";
 import { BellOff } from "lucide-react";
 import { useT } from "@/lib/i18n";
 
@@ -71,8 +71,8 @@ function NotificationsList({ notifications, actions }) {
           </div>
 
           <div className="flex shrink-0 flex-col items-end gap-1.5">
-            {toAppPath(notification.action_url) ? (
-              <Link href={toAppPath(notification.action_url)}>
+            {noticeHref(notification) ? (
+              <Link href={noticeHref(notification)}>
                 <Button size="sm">{t("open")}</Button>
               </Link>
             ) : null}

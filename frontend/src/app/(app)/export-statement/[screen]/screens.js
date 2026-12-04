@@ -23,7 +23,7 @@ function qs(query, only) {
   return p.toString();
 }
 
-const SHEET_KEYS = ["f", "r", "q", "page", "per_page"];
+const SHEET_KEYS = ["f", "r", "q", "page", "per_page", "notice"]; // notice: a notification's own rows
 
 const SCREENS = {
   dashboard: async function render() {

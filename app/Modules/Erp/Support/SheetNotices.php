@@ -9,6 +9,7 @@ use App\Modules\DevSample\Support\SampleNotices;
 use App\Modules\ExportStatement\Support\EsNotices;
 use App\Modules\Identity\Models\User;
 use App\Modules\Notification\Services\NotificationDispatcher;
+use App\Modules\Notification\Support\NoticeRows;
 use App\Modules\OrderSummary\Support\OrderNotices;
 use App\Modules\PreBudget\Support\BudgetNotices;
 use App\Shared\Tenancy\TenantContext;
@@ -79,7 +80,7 @@ final class SheetNotices
      * the recipient's own language: `$data(string $locale, string $userId)`.
      *
      * @param  iterable<string>  $userIds
-     * @param  callable(string, string): ?array<string, mixed>  $data  null skips that person
+     * @param  callable(string, string): ?array<string, mixed>  $data  null skips that person; its `__rows` (ids) are the rows the notice is about
      */
     public static function send(iterable $userIds, string $event, callable $data, ?string $url, string $severity = 'INFO', ?string $except = null, ?string $entityType = null, ?string $entityId = null): int
     {
@@ -94,8 +95,21 @@ final class SheetNotices
             if ($payload === null) {
                 continue;
             }
-            self::guard(function () use ($dispatcher, $user, $event, $payload, $severity, $entityType, $entityId, $url, &$n): void {
-                $dispatcher->send($user, $event, $payload, $severity, null, $entityType, $entityId, $url) && $n++;
+            // `__rows`: the rows this person's notice is about — kept with it, and its link opens only them (NoticeRows).
+            $rows = array_values(array_unique(array_filter((array) ($payload['__rows'] ?? []), fn ($r) => is_string($r) && $r !== '')));
+            unset($payload['__rows']);
+            self::guard(function () use ($dispatcher, $user, $event, $payload, $severity, $entityType, $entityId, $url, $rows, &$n): void {
+                $notification = $dispatcher->send($user, $event, $payload, $severity, null, $entityType, $entityId, $url);
+                if ($notification === null) {
+                    return;
+                }
+                $n++;
+                if ($rows !== [] && $url !== null) {
+                    $notification->forceFill([
+                        'data_json' => [...($notification->data_json ?? []), NoticeRows::KEY => $rows],
+                        'action_url' => NoticeRows::link($url, $notification->id),
+                    ])->save();
+                }
             });
         }
 

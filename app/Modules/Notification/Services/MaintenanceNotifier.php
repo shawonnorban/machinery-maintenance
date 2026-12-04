@@ -132,7 +132,7 @@ class MaintenanceNotifier
                 factoryId: $summary['factory_id'] ?? null,
                 entityType: strtolower($entityType),
                 entityId: $entityId,
-                actionUrl: config('tenancy.frontend_url').'/approvals',
+                actionUrl: config('tenancy.frontend_url').'/approvals?notice={notice}',
             );
         });
     }

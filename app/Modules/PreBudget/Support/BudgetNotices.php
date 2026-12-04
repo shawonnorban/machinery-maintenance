@@ -65,6 +65,8 @@ final class BudgetNotices
                 'buyers' => SheetNotices::list($list->map(fn (PbRequisition $r) => Formula::text($r->values['buyer'] ?? ''))) ?: '—',
                 'styles' => SheetNotices::list($list->map(fn (PbRequisition $r) => Formula::text($r->values['style'] ?? ''))) ?: '—',
                 'cells' => (int) $list->sum(fn (PbRequisition $r) => $cells[$r->id] ?? 0),
+                // Its link opens these requisitions only (user, 2026-12-04); a delete opens the list.
+                '__rows' => $kind === 'DELETE' ? [] : $list->pluck('id')->unique()->values()->all(),
             ];
         }, $kind === 'COMPLETE' ? '/pre-budget/create-budget' : '/pre-budget/all-requisition', 'INFO', $actor);
     }
@@ -98,6 +100,7 @@ final class BudgetNotices
         $boms = new BomSheet;
         $rows = [];
         $stock = [];
+        $stockIds = [];
         foreach (PbBudget::query()->whereIn('status', [PbBudget::DRAFT, PbBudget::RETURNED])->get() as $b) {
             $todo = [
                 'costing' => $b->costing_done_at === null,
@@ -112,17 +115,20 @@ final class BudgetNotices
                     $rows[$u][$k] = ($rows[$u][$k] ?? 0) + ($on ? 1 : 0);
                 }
                 $rows[$u]['budgets'][] = $b->label();
+                $rows[$u]['ids'][] = $b->id;
             }
             if ($todo['stock']) {
                 $stock[] = $b->label();
+                $stockIds[] = $b->id;
             }
         }
         $sent = SheetNotices::send(array_keys($rows), 'PB_PENDING_WORK', fn (string $locale, string $u) => [
             'costing' => $rows[$u]['costing'], 'stock' => $rows[$u]['stock'], 'accessories' => $rows[$u]['accessories'], 'budgets' => SheetNotices::list($rows[$u]['budgets']),
-        ], '/pre-budget/dashboard', 'WARNING');
+            '__rows' => $rows[$u]['ids'], // the Budget Overview list, these budgets only (user, 2026-12-04)
+        ], '/pre-budget/budget-overview', 'WARNING');
         if ($stock !== []) {
             $sent += SheetNotices::send(self::store()->diff(array_keys($rows)), 'PB_PENDING_WORK', fn () => [
-                'costing' => 0, 'stock' => count($stock), 'accessories' => 0, 'budgets' => SheetNotices::list($stock),
+                'costing' => 0, 'stock' => count($stock), 'accessories' => 0, 'budgets' => SheetNotices::list($stock), '__rows' => $stockIds,
             ], '/pre-budget/stock-yarn-use', 'WARNING');
         }
 

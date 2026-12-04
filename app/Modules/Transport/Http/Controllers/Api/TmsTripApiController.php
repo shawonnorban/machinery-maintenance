@@ -24,6 +24,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use App\Modules\Notification\Support\NoticeRows;
 
 /**
  * Trips (AnnotechERP 39, step 2; plan 39/01 §10.1; user, 2026-12-02). The
@@ -59,6 +60,7 @@ class TmsTripApiController extends ApiController
         $statuses = array_values(array_intersect(array_filter(explode(',', (string) ($f['status'] ?? ''))), ['SCHEDULED', 'STARTED', 'COMPLETED', 'CANCELLED']));
         $mine = ! $this->caller()->can('transport.manage') && ! $this->caller()->can('transport.view');
         $rows = TmsTrip::query()
+            ->when(NoticeRows::of($request), fn ($q, $ids) => $q->whereIn('id', $ids)) // a notification's own record (?notice=)
             ->when($mine, fn ($q) => $q->whereIn('driver_id', $this->myDriverIds()))
             ->when($statuses !== [], fn ($q) => $q->whereIn('status', $statuses))
             ->when($f['from'] ?? null, fn ($q, $d) => $q->where('planned_start_at', '>=', TransportTime::fromLocal($d.' 00:00')))

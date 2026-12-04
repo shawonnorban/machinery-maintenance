@@ -14,7 +14,7 @@ import { useToastManager } from "@/components/ui/toast";
 import { useT } from "@/lib/i18n";
 import { printDocument } from "@/lib/print-document";
 import { Tabs } from "@/components/settings/devices";
-import { ampm, clock12 } from "@/lib/clock";
+import { ampm, clock12, dateTime12 } from "@/lib/clock";
 
 /*
  * HR & Payroll → Salary Processing (AnnotechERP 24/06), as Brickland lays
@@ -47,7 +47,7 @@ const day = (d) => (d ? new Date(`${d.slice(0, 10)}T00:00:00Z`).toLocaleDateStri
 const stamp = (s) => {
   if (!s) return "—";
   const d = new Date(/(Z|[+-]\d\d:?\d\d)$/.test(s) ? s : `${s.replace(" ", "T")}Z`);
-  return Number.isNaN(d.getTime()) ? s : d.toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Asia/Dhaka", hourCycle: "h12" }).replace(/\b[ap]m\b/, (x) => x.toUpperCase());
+  return Number.isNaN(d.getTime()) ? s : dateTime12(d);
 };
 const monthName = (ym) => (ym ? new Date(`${ym}-01T00:00:00Z`).toLocaleString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }) : "");
 const firstError = (res) => Object.values(res?.errors ?? {})[0]?.[0] ?? res?.message ?? "";

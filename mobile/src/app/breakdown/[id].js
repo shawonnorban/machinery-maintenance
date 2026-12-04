@@ -107,7 +107,7 @@ export default function BreakdownScreen() {
   const minutes = (n) => (n === null || n === undefined ? "—" : `${n} ${bt("minutes")}`);
 
   return (
-    <Screen bleed header={<PageHero title={b?.breakdown_number ?? bt("breakdown")} onBack={() => router.back()} backLabel={t("mobile", "back")} />}>
+    <Screen bleed onRefresh={() => Promise.all([load.reload(), options.reload(), downtime.reload()])} header={<PageHero title={b?.breakdown_number ?? bt("breakdown")} onBack={() => router.back()} backLabel={t("mobile", "back")} />}>
       {made ? <Alert tone="success">{bt("reported_message", { number: made })}</Alert> : null}
       <LoadState {...load} />
       {b ? (

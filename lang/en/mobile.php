@@ -536,7 +536,7 @@ return [
         'clear' => 'Clear',
         'orders_count' => ':n order(s)',
         'no_orders' => 'No order matches.',
-        'more_orders' => 'Show more',
+        'more_orders' => 'See More',
         'order_one' => 'Order',
         'tab_view' => 'View',
         'tab_updates' => 'Updates',

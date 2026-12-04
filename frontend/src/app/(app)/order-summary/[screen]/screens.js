@@ -27,13 +27,13 @@ function qs(query, only = null) {
   return p.toString();
 }
 
-const SHEET_KEYS = ["f", "r", "q", "season", "sort", "dir", "page", "per_page", "entry_from", "entry_to"];
+const SHEET_KEYS = ["f", "r", "q", "season", "sort", "dir", "page", "per_page", "entry_from", "entry_to", "notice"]; // notice: a notification's own rows
 
 const SCREENS = {
   list: async function render({ query }) {
     // Opened (or refreshed) with no filter: the orders of the latest Last Update Date only — the user clears
     // or changes it from the column's filter; with every filter cleared (`all=1`) the whole list shows.
-    const filtered = Object.keys(query).some((k) => k.startsWith("f[") || k.startsWith("r[") || k === "q" || k === "season" || k === "all");
+    const filtered = Object.keys(query).some((k) => k.startsWith("f[") || k.startsWith("r[") || k === "q" || k === "season" || k === "all" || k === "notice");
     if (!filtered) {
       const dates = await apiFetch("/order-summary/orders/distinct?column=last_update").catch(() => []);
       const latest = (dates ?? []).map((d) => d.value).filter(Boolean).sort().at(-1);

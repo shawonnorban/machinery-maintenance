@@ -41,8 +41,11 @@ export function screenOf(n) {
   const e = n.event_type ?? "";
   if (e.startsWith("OS_") || e.startsWith("DS_")) {
     const serials = e.endsWith("_CHANGED") ? [...`${n.body ?? ""}`.matchAll(/#(\d+)/g)].map((m) => m[1]).join(",") : "";
+    // The notice itself (2026-12-04): the server shows exactly its rows (the body names only three, then "+N");
+    // an older notice that kept no rows falls back to the numbers it names.
+    const notice = n.id ?? n.notification_id;
 
-    return { pathname: "/attention/[kind]", params: { kind: e.startsWith("OS_") ? "os" : "ds", ...(serials ? { serials } : {}) } };
+    return { pathname: "/attention/[kind]", params: { kind: e.startsWith("OS_") ? "os" : "ds", ...(notice ? { notice } : {}), ...(serials ? { serials } : {}) } };
   }
   // A transport request's news (vehicle given, driver accepted, on the way, refused): the requester's own list.
   if (e.startsWith("TMS_REQUEST_") && e !== "TMS_REQUEST_NEW") return "/transport";

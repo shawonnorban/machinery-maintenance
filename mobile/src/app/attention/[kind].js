@@ -33,15 +33,16 @@ const PURPLE = "#7c5cf2";
 const toneOf = (tone) => (tone === "purple" ? PURPLE : tone);
 
 export default function Attention() {
-  const { kind, serials } = useLocalSearchParams();
+  const { kind, serials, notice } = useLocalSearchParams();
   const os = kind !== "ds";
   const path = os ? "/order-summary/orders/attention" : "/dev-sample/samples/attention";
-  const load = useLoad(`${path}${serials ? `?serials=${encodeURIComponent(serials)}` : ""}`, [kind, serials]);
+  const q = new URLSearchParams({ ...(notice ? { notice: String(notice) } : {}), ...(serials ? { serials: String(serials) } : {}) }).toString();
+  const load = useLoad(`${path}${q ? `?${q}` : ""}`, [kind, serials, notice]);
   const data = load.data;
   const counts = data?.counts ?? {};
 
   return (
-    <Screen bleed header={<PageHero title={os ? an("os_title") : an("ds_title")} icon={os ? ClipboardList : FileClock} image="order" onBack={() => (router.canGoBack() ? router.back() : router.replace("/"))} right={<HeroBell />} />}>
+    <Screen bleed onRefresh={load.reload} header={<PageHero title={os ? an("os_title") : an("ds_title")} icon={os ? ClipboardList : FileClock} image="order" onBack={() => (router.canGoBack() ? router.back() : router.replace("/"))} right={<HeroBell />} />}>
       {serials ? null : (
         <KpiRow>
           <KpiTile icon={TriangleAlert} label={os ? an("overdue") : an("ds_overdue")} value={data ? String(counts.overdue ?? 0) : null} tone="danger" />

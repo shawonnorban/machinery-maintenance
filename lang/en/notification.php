@@ -387,6 +387,9 @@ return [
         ],
     ],
     'view_all' => 'View all notifications',
+    // The strip over a list opened from a notification (?notice=), user 2026-12-04.
+    'notice_only' => 'Showing only what this notification is about',
+    'notice_show_all' => 'Show all',
     'all_marked_read_toast' => 'All marked read',
     'preferences_short' => 'Preferences',
     'page_summary' => 'Page :current of :last · :total total',

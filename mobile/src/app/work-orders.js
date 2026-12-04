@@ -30,7 +30,7 @@ export default function WorkOrders() {
   );
 
   return (
-    <Screen bleed header={<PageHero title={wt("work_orders")} onBack={() => router.back()} backLabel={t("mobile", "back")} />}>
+    <Screen bleed onRefresh={list.reload} header={<PageHero title={wt("work_orders")} onBack={() => router.back()} backLabel={t("mobile", "back")} />}>
       <Segmented
         value={show}
         onChange={setShow}

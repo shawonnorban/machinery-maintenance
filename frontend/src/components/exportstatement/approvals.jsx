@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { useToastManager } from "@/components/ui/toast";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { dateTime12 } from "@/lib/clock";
 
 /*
  * Export Statement → Pending Approvals (AnnotechERP 35, Norban's approvals
@@ -17,7 +18,7 @@ import { cn } from "@/lib/utils";
  * take it back. The latest decisions underneath.
  */
 
-const when = (iso) => (iso ? new Date(iso).toLocaleString("en-GB", { timeZone: "Asia/Dhaka", dateStyle: "medium", timeStyle: "short", hourCycle: "h12" }).replace(/\b[ap]m\b/, (x) => x.toUpperCase()) : "—");
+const when = (iso) => (iso ? dateTime12(iso) : "—");
 
 function EditCard({ e, act, t }) {
   const router = useRouter();

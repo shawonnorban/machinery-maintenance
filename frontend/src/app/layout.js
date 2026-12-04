@@ -4,6 +4,7 @@ import Script from "next/script";
 import { NextIntlClientProvider } from "next-intl";
 import { ThemeProvider } from "@/components/theme/theme-provider";
 import { ToastProvider } from "@/components/ui/toast";
+import { BusyOverlay } from "@/components/layout/busy-overlay";
 import "./globals.css";
 
 // The UI's default face is Segoe UI, self-hosted here rather than left to
@@ -75,6 +76,8 @@ export default function RootLayout({ children }) {
         <NextIntlClientProvider>
           <ThemeProvider>
             <ToastProvider>{children}</ToastProvider>
+            {/* "Please Wait......" while a page loads or a save runs (user, 2026-12-04). */}
+            <BusyOverlay />
           </ThemeProvider>
         </NextIntlClientProvider>
         {/* next/script's own API reference places a beforeInteractive

@@ -58,7 +58,7 @@ export default function WorkOrderScreen() {
   }
 
   return (
-    <Screen bleed header={<PageHero title={w?.work_order_number ?? wt("work_order")} onBack={() => router.back()} backLabel={t("mobile", "back")} />}>
+    <Screen bleed onRefresh={load.reload} header={<PageHero title={w?.work_order_number ?? wt("work_order")} onBack={() => router.back()} backLabel={t("mobile", "back")} />}>
       <LoadState {...load} />
       {w ? (
         <>

@@ -91,7 +91,7 @@ export default function Budget() {
   const hasMenu = Boolean(b && (b.can_withdraw || b.can_revise || b.can_delete));
 
   return (
-    <Screen bleed header={<PageHero title={bd("title")} icon={FileText} image="budget" onBack={() => router.back()} right={<HeroBell />} />}>
+    <Screen bleed onRefresh={reload} header={<PageHero title={bd("title")} icon={FileText} image="budget" onBack={() => router.back()} right={<HeroBell />} />}>
       <LoadState {...body} />
       {error ? <Alert>{error}</Alert> : null}
       {b ? (

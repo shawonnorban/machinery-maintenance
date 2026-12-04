@@ -29,6 +29,7 @@ use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use App\Modules\Notification\Support\NoticeRows;
 
 /**
  * Dev Sample Status (AnnotechERP 31, from Norban; Column Setup 2026-11-21):
@@ -532,7 +533,16 @@ class DevSampleApiController extends ApiController
         $pending = DevSampleOptions::label('sample_status', 'SUBMISSION_PENDING');
         $today = Carbon::parse(DsSheet::today());
         $query = $this->visible();
-        $serials !== [] ? $query->whereIn('serial_no', $serials) : $query->whereRaw('"values"->>\'sample_status\' = ?', [$pending]);
+        // The phone opening a notice (?notice=, 2026-12-04): exactly that notice's samples, each shown.
+        $notice = NoticeRows::of($request);
+        $named = $serials !== [] || $notice !== null;
+        if ($notice !== null) {
+            $query->whereIn($query->getModel()->getTable().'.id', $notice);
+        } elseif ($serials !== []) {
+            $query->whereIn('serial_no', $serials);
+        } else {
+            $query->whereRaw('"values"->>\'sample_status\' = ?', [$pending]);
+        }
         $rows = [];
         $counts = ['overdue' => 0, 'soon' => 0];
         foreach ($query->limit(500)->get(['id', 'serial_no', 'values']) as $sample) {
@@ -541,7 +551,7 @@ class DevSampleApiController extends ApiController
             $days = $d === null ? null : (int) $today->diffInDays(Carbon::parse($d), false);
             $open = ($v['sample_status'] ?? null) === $pending;
             $flag = $open && $days !== null ? ($days < 0 ? 'overdue' : ($days <= 2 ? 'soon' : null)) : null;
-            if ($serials === [] && $flag === null) {
+            if (! $named && $flag === null) {
                 continue;
             }
             if ($flag) {
@@ -625,6 +635,10 @@ class DevSampleApiController extends ApiController
     private function filtered(Request $request, DsSheet $sheet, ?string $except = null): Builder
     {
         $query = $this->visible();
+        // A notification's own rows (?notice=): those and nothing else, whatever else the list was filtered by.
+        if (($rows = NoticeRows::of($request)) !== null) {
+            return $query->whereIn($query->getModel()->getTable().'.id', $rows);
+        }
         $search = trim((string) $request->input('q', ''));
         if ($search !== '') {
             $query->whereRaw('LOWER("values"::text) LIKE ?', ['%'.mb_strtolower(addcslashes($search, '\\%_')).'%']);

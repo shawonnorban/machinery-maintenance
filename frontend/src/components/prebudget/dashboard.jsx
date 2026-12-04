@@ -4,6 +4,7 @@ import Link from "next/link";
 import { AlertTriangle, BadgeCheck, Calculator, DollarSign, FilePen, Layers, Package, Ruler, Scale } from "lucide-react";
 import { StatCard } from "@/components/ui/stat-card";
 import { useT } from "@/lib/i18n";
+import { dateTime12 } from "@/lib/clock";
 
 /*
  * Pre-Budget → Dashboard (user, 2026-11-21), laid out like Order Summary's:
@@ -124,7 +125,7 @@ function PbDashboard({ data }) {
               <span>
                 <b>{r.by ?? "—"}</b> · {t(`dash.subject.${r.subject}`)} · {t(`dash.kind.${r.kind}`)} · {t("dash.recent_line", { rows: r.rows, cells: r.cells })}
               </span>
-              <span className="text-foreground-muted">{new Date(r.at).toLocaleString("en-GB", { timeZone: "Asia/Dhaka", dateStyle: "medium", timeStyle: "short", hourCycle: "h12" }).replace(/\b[ap]m\b/, (x) => x.toUpperCase())}</span>
+              <span className="text-foreground-muted">{dateTime12(r.at)}</span>
             </li>
           ))}
         </ul>

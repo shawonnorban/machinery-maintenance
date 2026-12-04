@@ -46,7 +46,7 @@ export default function Notifications() {
   };
 
   return (
-    <Screen bleed header={<PageHero title={at("title")} onBack={() => router.back()} backLabel={t("mobile", "back")} />}>
+    <Screen bleed onRefresh={() => read(1, null)} header={<PageHero title={at("title")} onBack={() => router.back()} backLabel={t("mobile", "back")} />}>
       {error && !pages ? <Alert>{error}</Alert> : null}
       {pages?.meta?.unread_count ? (
         <Button variant="outline" icon={CheckCheck} loading={busy} onPress={readAll}>

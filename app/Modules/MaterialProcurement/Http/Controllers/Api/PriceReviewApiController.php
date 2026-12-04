@@ -24,6 +24,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use App\Modules\Notification\Support\NoticeRows;
 
 /**
  * Material Procurement → Price Review & Approval (AnnotechERP 08/05): every
@@ -40,12 +41,14 @@ class PriceReviewApiController extends ApiController
     /** The line statuses a review leaves — approved (and on to its delivery steps) or rejected; anything else is still open for quotation. */
     private const DECIDED = [...PurchaseRequisitionLine::DELIVERY, 'REJECTED'];
 
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
         $this->allow('material.price.approve');
+        $ids = NoticeRows::of($request); // a notification's own quotation (?notice=): its line only
         $lines = PurchaseRequisitionLine::query()
             ->join('mp_requisitions', 'mp_requisitions.id', '=', 'mp_requisition_lines.requisition_id')
             ->where('mp_requisitions.status', '!=', 'DRAFT')
+            ->when($ids, fn ($q) => $q->whereIn('mp_requisition_lines.id', Quotation::query()->whereIn('id', $ids)->pluck('requisition_line_id')))
             ->orderByDesc('mp_requisitions.pr_no')->orderBy('mp_requisition_lines.sort_order')
             ->get(['mp_requisition_lines.*']);
         $quotes = Quotation::query()->whereIn('requisition_line_id', $lines->pluck('id'))->orderBy('qt_no')->get();
@@ -115,7 +118,7 @@ class PriceReviewApiController extends ApiController
         $facts = $this->facts($q);
         app(NotificationDispatcher::class)->sendToMany(User::query()->whereKey($merchandiser['value'])->get(), eventType: 'MP_MATERIAL_ASSIGNED',
             data: ['item' => $facts['item'], 'supplier' => $this->supplierName($q), 'pr' => $facts['pr'], 'qt' => $q->qt_no],
-            entityType: 'mp_quotation', entityId: $q->id, actionUrl: '/material-procurement/assigned-materials');
+            entityType: 'mp_quotation', entityId: $q->id, actionUrl: '/material-procurement/assigned-materials?notice={notice}');
         Procurement::audit('UPDATE', 'price-review', $q->qt_no, Procurement::en('materialprocurement.audit.approved', [
             'qt' => $q->qt_no, 'supplier' => $this->supplierName($q), 'item' => $facts['item'], 'pr' => $facts['pr'],
             'price' => $latest->currency.' '.Procurement::qty((float) $latest->unit_price), 'revision' => $latest->revision, 'to' => $merchandiser['label'],
@@ -181,7 +184,7 @@ class PriceReviewApiController extends ApiController
         $users = User::query()->whereIn('id', SupplierLogin::query()->where('supplier_id', $q->supplier_id)->where('active', true)->pluck('user_id'))->get();
         $facts = $this->facts($q);
         app(NotificationDispatcher::class)->sendToMany($users, eventType: $event, data: ['qt' => $q->qt_no, 'item' => $facts['item'], 'pr' => $facts['pr']] + $extra,
-            entityType: 'mp_quotation', entityId: $q->id, actionUrl: '/material-procurement/quotation-history');
+            entityType: 'mp_quotation', entityId: $q->id, actionUrl: '/material-procurement/quotation-history?notice={notice}');
     }
 
     /** @return array{item: ?string, pr: ?string} */

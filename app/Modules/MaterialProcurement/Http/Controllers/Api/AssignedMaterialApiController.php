@@ -35,6 +35,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use App\Modules\Notification\Support\NoticeRows;
 
 /**
  * Material Procurement → Approved Material & Follow-Up (AnnotechERP 08/06):
@@ -61,6 +62,11 @@ class AssignedMaterialApiController extends ApiController
         }
         $me = $this->caller()->auditUserId();
         $lines = $this->approvedLines()->when(! $all, fn (Collection $c) => $c->where('followup_user_id', $me)->values());
+        // A notification's own material (?notice=, about its quotation or its line): that line only.
+        if ($ids = NoticeRows::of($request)) {
+            $keep = array_merge($ids, Quotation::query()->whereIn('id', $ids)->pluck('requisition_line_id')->all());
+            $lines = $lines->whereIn('id', $keep)->values();
+        }
 
         return ApiResponse::ok(['rows' => $this->rows($lines), 'can_monitor' => $this->caller()->can('material.followup.monitor'), 'statuses' => PurchaseRequisitionLine::DELIVERY]);
     }
@@ -217,7 +223,7 @@ class AssignedMaterialApiController extends ApiController
         $ids = array_diff(array_unique(array_filter([$pr->created_by, $approver])), [$this->caller()->auditUserId()]);
         app(NotificationDispatcher::class)->sendToMany(User::query()->whereKey($ids)->get(), eventType: 'MP_MATERIAL_RECEIVED',
             data: ['item' => MaterialItem::query()->whereKey($line->item_id)->value('name'), 'pr' => $pr->pr_no, 'received' => Procurement::qty($this->receivedOf($line->id)), 'required' => Procurement::qty((float) $line->req_qty), 'uom' => $line->uom],
-            entityType: 'mp_requisition_line', entityId: $line->id, actionUrl: '/material-procurement/my-requisitions');
+            entityType: 'mp_requisition_line', entityId: $line->id, actionUrl: '/material-procurement/my-requisitions?notice={notice}');
     }
 
     private function line(string $id): PurchaseRequisitionLine

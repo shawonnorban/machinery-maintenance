@@ -12,6 +12,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useToastManager } from "@/components/ui/toast";
 import { useT } from "@/lib/i18n";
 import { GROUP_TONE, TEXT_TONE, TONE, display } from "./common";
+import { dateTime12 } from "@/lib/clock";
 
 /*
  * Order Summary → Column Setup (AnnotechERP 32): the sheet's groups and
@@ -154,7 +155,7 @@ function ColumnSetup({ data, act, appliesTo = null }) {
             {history.length === 0 ? <li className="py-3 text-foreground-muted">{t("cs.no_history")}</li> : null}
             {history.map((h, i) => (
               <li key={i} className="py-2">
-                <div className="flex gap-2"><b>{h.column}</b><span className="rounded bg-surface-muted px-1.5 text-[11px]">{t(`cs.action.${h.action}`)}</span>{h.recalculated !== null ? <span className="text-foreground-muted">{t("cs.recalculated", { n: h.recalculated })}</span> : null}<span className="ml-auto text-foreground-muted">{h.by} · {new Date(h.at).toLocaleString("en-GB", { timeZone: "Asia/Dhaka", dateStyle: "medium", timeStyle: "short", hourCycle: "h12" }).replace(/\b[ap]m\b/, (x) => x.toUpperCase())}</span></div>
+                <div className="flex gap-2"><b>{h.column}</b><span className="rounded bg-surface-muted px-1.5 text-[11px]">{t(`cs.action.${h.action}`)}</span>{h.recalculated !== null ? <span className="text-foreground-muted">{t("cs.recalculated", { n: h.recalculated })}</span> : null}<span className="ml-auto text-foreground-muted">{h.by} · {dateTime12(h.at)}</span></div>
                 {h.before ? <div className="font-mono text-[11px] text-danger">− {h.before}</div> : null}
                 {h.after ? <div className="font-mono text-[11px] text-success">+ {h.after}</div> : null}
               </li>

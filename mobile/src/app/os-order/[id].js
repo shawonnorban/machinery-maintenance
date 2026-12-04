@@ -12,7 +12,7 @@ import { Alert, DetailRow, PillTabs, Screen, Text } from "../../components/ui";
 import { HeroBell, PageHero, SectionCard, StatusPill } from "../../components/hero";
 import { ChangeLog } from "../../components/change-log";
 import { artworkSource, list, num, pieces, shipped } from "../../components/order-list";
-import { apiUrl, currentServer } from "../../lib/server";
+import { currentServer } from "../../lib/server";
 import { t } from "../../lib/i18n";
 import { useSession } from "../../lib/session";
 import { fonts, space } from "../../theme/tokens";
@@ -67,16 +67,26 @@ export default function OrderView() {
       live = false;
     };
   }, [call, id]);
+  // The screen pulled down: the order read again.
+  const reread = () =>
+    call(`/order-summary/orders/${encodeURIComponent(id)}`).then(
+      (r) => {
+        setRow(r);
+        setBroken(false);
+        setError(null);
+      },
+      (e) => setError(e.message),
+    );
 
   const v = row?.values ?? {};
   const title = list(v.style_number_name) || ot("order_one");
   const server = currentServer();
-  const full = v.artwork && server ? { uri: `${apiUrl(server)}/files/${v.artwork}/download`, headers: { Authorization: `Bearer ${bearer()}` } } : null;
+  const full = v.artwork && server ? artworkSource(row, bearer, true) : null;
   // The small copy, else the picture itself (a big JPEG has no small copy on the server).
   const art = row && !broken ? artworkSource(row, bearer) : null;
 
   return (
-    <Screen bleed header={<PageHero title={title} subtitle={v.buyer} icon={Package} onBack={() => (router.canGoBack() ? router.back() : router.replace("/order"))} right={<HeroBell />} />}>
+    <Screen bleed onRefresh={reread} header={<PageHero title={title} subtitle={v.buyer} icon={Package} onBack={() => (router.canGoBack() ? router.back() : router.replace("/order"))} right={<HeroBell />} />}>
       <PillTabs
         value={tab}
         onChange={setTab}

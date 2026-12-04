@@ -405,6 +405,9 @@ return [
         ],
     ],
     'view_all' => 'সব বিজ্ঞপ্তি দেখুন',
+    // The strip over a list opened from a notification (?notice=), user 2026-12-04.
+    'notice_only' => 'শুধু এই বিজ্ঞপ্তির রেকর্ড দেখানো হচ্ছে',
+    'notice_show_all' => 'সব দেখুন',
     'all_marked_read_toast' => 'সব পঠিত চিহ্নিত হয়েছে',
     'preferences_short' => 'পছন্দসমূহ',
     'page_summary' => 'পৃষ্ঠা :current এর :last · মোট :total',
