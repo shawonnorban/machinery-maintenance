@@ -16,18 +16,23 @@ use Throwable;
  * row's picture inline as a data URI, so the pictures are there with the
  * page; a click still opens the full picture.
  *
- * A small picture (most artwork is a few KB) goes as it is. A bigger one is
- * shrunk to 160 px on its longest side, once, and kept beside the file, as
- * PNG. GD reads JPEG and WebP since the image fix of 2026-12-04 (before it,
- * a big JPEG had no small copy and the phone showed only an icon); a picture
- * GD still cannot read is left to load on its own.
+ * A tiny picture goes as it is. A bigger one is shrunk to 120 px on its
+ * longest side, once, and kept beside the file as a JPEG of a few KB (the
+ * server is short of RAM and the phones are on Wi-Fi, so the list stays light;
+ * the user is fine with small pictures, 2026-12-04 — a tap still opens the
+ * original). GD reads JPEG and WebP since the image fix of 2026-12-04 (before
+ * it, a big JPEG had no small copy and the phone showed only an icon); a
+ * picture GD still cannot read is left to load on its own.
  */
 final class Thumbnails
 {
-    public const SIZE = 160;
+    public const SIZE = 120;
 
     /** A picture up to this size goes inline as it is. */
-    public const AS_IS_BYTES = 40 * 1024;
+    public const AS_IS_BYTES = 4 * 1024;
+
+    /** JPEG quality of a shrunk picture. */
+    public const QUALITY = 70;
 
     /** The most a list carries inline (beyond, the cells load the pictures themselves). */
     public const MAX_ROWS = 300;
@@ -63,9 +68,9 @@ final class Thumbnails
             if ((int) $file->size_bytes > 0 && (int) $file->size_bytes <= self::AS_IS_BYTES) {
                 return $disk->exists($file->path) ? 'data:'.$file->mime_type.';base64,'.base64_encode((string) $disk->get($file->path)) : null;
             }
-            $png = self::shrunk($file);
+            $jpeg = self::shrunk($file);
 
-            return $png === null ? null : 'data:image/png;base64,'.base64_encode($png);
+            return $jpeg === null ? null : 'data:image/jpeg;base64,'.base64_encode($jpeg);
         } catch (Throwable) {
             return null;
         }
@@ -75,7 +80,7 @@ final class Thumbnails
     private static function shrunk(FileAttachment $file): ?string
     {
         $disk = Storage::disk($file->disk);
-        $kept = 'thumbs/'.($file->company_id ?: 'shared').'/'.$file->id.'-'.self::SIZE.'.png';
+        $kept = 'thumbs/'.($file->company_id ?: 'shared').'/'.$file->id.'-'.self::SIZE.'.jpg';
         if ($disk->exists($kept)) {
             return $disk->get($kept);
         }
@@ -90,10 +95,10 @@ final class Thumbnails
         $scale = min(1, self::SIZE / max($w, $h, 1));
         [$tw, $th] = [max(1, (int) round($w * $scale)), max(1, (int) round($h * $scale))];
         $dst = imagecreatetruecolor($tw, $th);
-        imagefill($dst, 0, 0, imagecolorallocate($dst, 255, 255, 255)); // a transparent PNG on white, as the sheet shows it
+        imagefill($dst, 0, 0, imagecolorallocate($dst, 255, 255, 255)); // a transparent picture on white, as the sheet shows it
         imagecopyresampled($dst, $src, 0, 0, 0, 0, $tw, $th, $w, $h);
         ob_start();
-        imagepng($dst, null, 9);
+        imagejpeg($dst, null, self::QUALITY);
         $bytes = (string) ob_get_clean();
         imagedestroy($src);
         imagedestroy($dst);

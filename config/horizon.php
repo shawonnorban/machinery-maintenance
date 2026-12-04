@@ -224,7 +224,10 @@ return [
     'environments' => [
         'production' => [
             'supervisor-1' => [
-                'maxProcesses' => 10,
+                // The server has little RAM (2026-12-04): three workers drain
+                // the queue (pushes, notices, mails are quick jobs) without
+                // keeping ten PHP processes alive.
+                'maxProcesses' => 3,
                 'balanceMaxShift' => 1,
                 'balanceCooldown' => 3,
             ],
