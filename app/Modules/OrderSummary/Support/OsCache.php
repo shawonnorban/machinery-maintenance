@@ -50,11 +50,17 @@ final class OsCache
      */
     public static function remember(string $company, string $what, array $parts, callable $work): mixed
     {
-        $key = "os:{$what}:{$company}:".self::version($company).':'.Sheet::today().':'.md5((string) json_encode($parts));
+        // Kept as JSON text, never as PHP objects: the cache refuses to
+        // unserialize classes (config cache.serializable_classes = false), so
+        // a stored Collection came back broken (dashboard by_buyer.map crash,
+        // 2026-12-05). Plain arrays survive; the caller gets arrays back.
+        $key = "osj:{$what}:{$company}:".self::version($company).':'.Sheet::today().':'.md5((string) json_encode($parts));
         try {
-            return Cache::remember($key, self::TTL, $work);
+            $json = Cache::remember($key, self::TTL, fn () => json_encode($work(), JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR));
+
+            return json_decode((string) $json, true, 512, JSON_THROW_ON_ERROR);
         } catch (Throwable) {
-            return $work();
+            return json_decode(json_encode($work()), true);
         }
     }
 }
