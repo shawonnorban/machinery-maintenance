@@ -141,6 +141,10 @@ final class ExcelExport
                     continue;
                 }
                 $raw = $values[$column->key] ?? null;
+                if ($column->type === 'documents') {
+                    // The Document column: the files by name, one a line.
+                    $raw = is_array($raw) ? implode("\n", array_map(fn ($e) => ($e['kind'] ?? '').': '.($e['name'] ?? ''), $raw)) : null;
+                }
                 $v = $this->excelValue($column, $raw);
                 if (is_string($v)) {
                     // Text stays text: a remark starting with "=" must not become a (broken) formula.

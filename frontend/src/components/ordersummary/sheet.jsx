@@ -16,6 +16,7 @@ import { ColumnView, useColumnView } from "@/components/erp/column-view";
 import { FormulaSet, blank, num, pairsNumber } from "@/lib/formula";
 import { useT } from "@/lib/i18n";
 import { DEFAULT_COLUMNS, GROUP_TONE, TEXT_TONE, TONE, copyText, display, pairNumber, toneOf } from "./common";
+import { DocumentsCell, DocumentsDialog } from "./documents-dialog";
 
 /*
  * Order Summary → View All / Create New (AnnotechERP 32): the factory's Excel
@@ -217,6 +218,8 @@ function Sheet({ mode, meta, data, queryString, act, config }) {
   const [editing, setEditing] = useState(false);
   const [filterFor, setFilterFor] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  // The Document column's dialog: the row (by key) whose files are open.
+  const [docsFor, setDocsFor] = useState(null);
   const [pending, start] = useTransition();
   const grid = useRef(null);
   // The room the sheet has: from its top to the bottom of the screen (Full Screen: right of the side panel).
@@ -497,7 +500,27 @@ function Sheet({ mode, meta, data, queryString, act, config }) {
     const { rows: rs, shown: sh, cellOpen: open } = live.current;
     const c = sh[ci];
     setActive({ row: ri, col: ci });
+    // The Document column opens its dialog (to open the files, or add them) — for whoever sees the row.
+    if (c?.type === "documents") return setDocsFor(rs[ri]?.key ?? null);
     if (c && open(rs[ri], c) && c.type !== "image") setEditing(true);
+  }, []);
+  const onDocs = useCallback((ri) => setDocsFor(live.current.rows[ri]?.key ?? null), []);
+  /**
+   * A file added to or taken off a row: a new row keeps the list with its other cells (saved with them); a saved
+   * order comes back from the server as it now is — this user's own unsaved cells kept on top, its version taken.
+   */
+  const onDocsChange = useCallback((key, change, fresh) => {
+    setRows((all) =>
+      all.map((x) => {
+        if (x.key !== key) return x;
+        if (fresh) {
+          const own = Object.fromEntries(Object.keys(x.dirty).map((k) => [k, x.values[k]]));
+          return { ...x, ...fresh, key: x.key, values: { ...fresh.values, ...own }, dirty: x.dirty };
+        }
+        const list = change(Array.isArray(x.values.documents) ? x.values.documents : []);
+        return { ...x, values: { ...x.values, documents: list.length ? list : null }, dirty: { ...x.dirty, documents: true } };
+      }),
+    );
   }, []);
   const onDone = useCallback((ri, c, raw, step) => {
     if (raw && typeof raw === "object" && raw.__companion) {
@@ -526,7 +549,8 @@ function Sheet({ mode, meta, data, queryString, act, config }) {
       const text = sh.map((col) => copyText(col, src.values[col.key]).replace(/[\t\n]+/g, " ")).join("\t");
       // A module's cells a copied row does not take (Pre-Budget: a style's quantity and price stay on its first row).
       const skip = cfg.copySkip ?? [];
-      const typed = Object.fromEntries(Object.entries(src.values).filter(([k, v]) => !formulas.isFormula(k) && !blank(v) && !skip.includes(k)));
+      // The Document column's files stay with their own row (a file belongs to one order).
+      const typed = Object.fromEntries(Object.entries(src.values).filter(([k, v]) => !formulas.isFormula(k) && !blank(v) && !skip.includes(k) && k !== "documents"));
       const order = src.order ? { ...src.order, locked: (src.order.locked ?? []).filter((k) => !skip.includes(k)) } : null;
       copiedRow.current = { text, typed, artwork_url: src.artwork_url, order };
       navigator.clipboard?.writeText(text).catch(() => {});
@@ -544,11 +568,12 @@ function Sheet({ mode, meta, data, queryString, act, config }) {
     else if (e.key === "ArrowUp") move(-1, 0);
     else if (e.key === "ArrowRight" || (e.key === "Tab" && !e.shiftKey)) move(0, 1);
     else if (e.key === "ArrowLeft" || (e.key === "Tab" && e.shiftKey)) move(0, -1);
+    else if ((e.key === "Enter" || e.key === "F2") && c?.type === "documents") setDocsFor(row?.key ?? null);
     else if ((e.key === "Enter" || e.key === "F2") && open && c.type !== "image") setEditing(true);
     // Typing on an open cell starts editing it with that character, as in Excel.
-    else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && open && !["image", "date"].includes(c.type)) setEditing({ seed: e.key });
-    else if ((e.key === "Delete" || e.key === "Backspace") && open) setCell(active.row, c, null);
-    else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d" && open) {
+    else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && open && !["image", "date", "documents"].includes(c.type)) setEditing({ seed: e.key });
+    else if ((e.key === "Delete" || e.key === "Backspace") && open && c.type !== "documents") setCell(active.row, c, null);
+    else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d" && open && c.type !== "documents") {
       // Fill Down: the active cell's value into the same column of every open row.
       const value = row.values[c.key] ?? null;
       rows.forEach((r, i) => i !== active.row && cellOpen(r, c) && (mode === "new" || selected.has(r.key)) && setCell(i, c, value));
@@ -587,7 +612,7 @@ function Sheet({ mode, meta, data, queryString, act, config }) {
         const c = shown[active.col + dc];
         const r = all[active.row + dr];
         if (!c || !r) return;
-        if (!cellOpen(r, c) || c.type === "image") {
+        if (!cellOpen(r, c) || c.type === "image" || c.type === "documents") {
           skipped++;
           return;
         }
@@ -951,6 +976,7 @@ function Sheet({ mode, meta, data, queryString, act, config }) {
                     onCellEdit={onCellEdit}
                     onDone={onDone}
                     onArtwork={onArtwork}
+                    onDocs={onDocs}
                     onTick={onTick}
                     onRemove={onRemove}
                     onDuplicate={onDuplicate}
@@ -1006,6 +1032,29 @@ function Sheet({ mode, meta, data, queryString, act, config }) {
       </section>
 
       {filterFor ? <HeaderFilter column={filterFor} queryString={queryString} act={act} t={t} onClose={() => setFilterFor(null)} go={go} /> : null}
+      {(() => {
+        // The Document column's dialog for one row (it lives here, not in the cell, so a double click or Enter opens it too).
+        const docRow = docsFor ? rows.find((x) => x.key === docsFor) : null;
+        if (!docRow) return null;
+        const fresh = !docRow.id || docRow.isNew;
+        return (
+          <DocumentsDialog
+            key={docsFor}
+            open
+            onClose={() => setDocsFor(null)}
+            title={cfg.titleKeys.map((k) => docRow.values[k]).flat().filter(Boolean).join(" · ")}
+            row={docRow}
+            config={meta.documents}
+            // Files are added (or, by an admin, removed) only on a row open for editing — Create New, or a row
+            // put in Bulk Edit; otherwise the dialog only shows and opens them (user, 2026-12-04).
+            canAdd={rowOpen(docRow)}
+            canRemoveSaved={Boolean(meta.can.document_delete) && rowOpen(docRow)}
+            act={act}
+            onAdded={(entry, saved) => onDocsChange(docRow.key, (list) => [...list, entry], saved)}
+            onRemoved={(entry, saved) => onDocsChange(docRow.key, (list) => list.filter((e) => e.file_id !== entry.file_id), saved)}
+          />
+        );
+      })()}
       <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={t("sheet.delete_title", { n: ticked.length })} description={t("sheet.delete_text")} confirmLabel={t("sheet.delete")} cancelLabel={t("sheet.cancel")} destructive loading={pending} onConfirm={remove} />
     </div>
       </JobNoCache.Provider>
@@ -1014,7 +1063,7 @@ function Sheet({ mode, meta, data, queryString, act, config }) {
 }
 
 /** One sheet row; redrawn only when its own data, its active cell or its edit state change. */
-const Row = memo(function Row({ row, ri, mode, shown, sources, open, canEdit, ticked, activeCol, editing, onCell, onCellEdit, onDone, onArtwork, onTick, onRemove, onDuplicate, freeze }) {
+const Row = memo(function Row({ row, ri, mode, shown, sources, open, canEdit, ticked, activeCol, editing, onCell, onCellEdit, onDone, onArtwork, onDocs, onTick, onRemove, onDuplicate, freeze }) {
   const t = useT("ordersummary");
   const cfg = useContext(SheetConfig);
   const { applies, rowHeight: fixedHeight, companions, jobNo } = cfg;
@@ -1073,11 +1122,11 @@ const Row = memo(function Row({ row, ri, mode, shown, sources, open, canEdit, ti
               <CellEditor column={c} value={value} seed={typeof editing === "object" ? editing.seed : undefined} options={sources[c.source] ?? []} sizes={sources.sizes ?? []} job={jobNo && c.key === jobNo.column ? { url: jobNo.url, factory: jobNo.factory ? (row.values[jobNo.factory] ?? null) : null, pick: !jobNo.factory, single: c.type !== "multi" || c.multiple === false } : null} companion={companions?.[c.key] ?? null} by={companions?.[c.key] ? row.values[companions[c.key]] : null} onDone={(raw, step) => onDone(ri, c, raw, step)} />
             ) : rowHeight ? (
               // The row keeps its height: what does not fit is cut, the full text is the tooltip.
-              <div style={{ maxHeight: rowHeight - 8 }} className="overflow-hidden" title={c.type === "image" ? undefined : display(c, value) || undefined}>
-                <Cell column={c} value={value} row={row} by={companions?.[c.key] ? row.values[companions[c.key]] : null} maxHeight={rowHeight ? rowHeight - 10 : null} editable={editableCell && canEdit} onArtwork={(id, url) => onArtwork(ri, id, url)} />
+              <div style={{ maxHeight: rowHeight - 8 }} className="overflow-hidden" title={c.type === "image" || c.type === "documents" ? undefined : display(c, value) || undefined}>
+                <Cell column={c} value={value} row={row} by={companions?.[c.key] ? row.values[companions[c.key]] : null} maxHeight={rowHeight ? rowHeight - 10 : null} editable={editableCell && canEdit} onArtwork={(id, url) => onArtwork(ri, id, url)} onDocs={() => onDocs(ri)} />
               </div>
             ) : (
-              <Cell column={c} value={value} row={row} by={companions?.[c.key] ? row.values[companions[c.key]] : null} maxHeight={rowHeight ? rowHeight - 10 : null} editable={editableCell && canEdit} onArtwork={(id, url) => onArtwork(ri, id, url)} />
+              <Cell column={c} value={value} row={row} by={companions?.[c.key] ? row.values[companions[c.key]] : null} maxHeight={rowHeight ? rowHeight - 10 : null} editable={editableCell && canEdit} onArtwork={(id, url) => onArtwork(ri, id, url)} onDocs={() => onDocs(ri)} />
             )}
           </td>
         );
@@ -1241,9 +1290,12 @@ function sendable(values, formulas) {
   return Object.fromEntries(Object.entries(values).filter(([k, v]) => !formulas.isFormula(k) && !blank(v)));
 }
 
-function Cell({ column, value, row, by, maxHeight, editable, onArtwork }) {
+function Cell({ column, value, row, by, maxHeight, editable, onArtwork, onDocs }) {
   if (column.type === "image") {
     return <ArtworkCell row={row} editable={editable} onArtwork={onArtwork} />;
+  }
+  if (column.type === "documents") {
+    return <DocumentsCell value={value} editable={editable} onOpen={onDocs} />;
   }
   const text = display(column, value);
   if (by && text) {

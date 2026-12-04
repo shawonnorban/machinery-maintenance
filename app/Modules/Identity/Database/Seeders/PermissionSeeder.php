@@ -527,6 +527,7 @@ class PermissionSeeder extends Seeder
                 'ordersummary.columns.manage' => ['Column Setup: add and change columns, formulas, colour rules and who sees each column'],
                 'ordersummary.team.manage' => ['Set up merchandising teams, their heads and each merchandiser\'s buyers'],
                 'ordersummary.mail.manage' => ['Set when the order edit mail goes out and send it now'],
+                'ordersummary.document.delete' => ['Remove a file from a saved order\'s Document column (admins only)'],
             ],
             // Pre-Budget (AnnotechERP 33/34, from Norban's Knit Woven and Accessories Pre-Budget).
             'prebudget' => [

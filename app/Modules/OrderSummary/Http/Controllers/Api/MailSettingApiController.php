@@ -39,7 +39,7 @@ class MailSettingApiController extends ApiController
             'waiting' => OsChange::query()->where('kind', 'EDIT')->whereNull('mailed_at')->count(),
             // The instant mail (user, 2026-11-22): on unless turned off; JOB No / PO Number / Shipment ID unless others are chosen.
             'instant_enabled' => OrderKeyMail::settings($s)[0], 'instant_columns' => OrderKeyMail::settings($s)[1],
-            'columns' => (new Sheet($this->caller()->companyId))->columns->reject(fn ($c) => $c->formula || in_array($c->type, ['system', 'image'], true))
+            'columns' => (new Sheet($this->caller()->companyId))->columns->reject(fn ($c) => $c->formula || in_array($c->type, ['system', 'image', 'documents'], true))
                 ->map(fn ($c) => ['value' => $c->key, 'label' => $c->label])->values()->all(),
             'services' => MailService::query()->where('active', true)->orderByDesc('is_default')->orderBy('service_name')->get(['id', 'service_name', 'smtp_host', 'from_address', 'is_default'])
                 ->map(fn ($m) => ['value' => $m->id, 'label' => trim("{$m->service_name} ({$m->from_address})").($m->is_default ? ' ★' : '')])->all(),

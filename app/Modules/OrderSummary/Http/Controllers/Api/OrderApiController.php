@@ -6,17 +6,21 @@ namespace App\Modules\OrderSummary\Http\Controllers\Api;
 
 use App\Modules\OrderSummary\Models\OsColumn;
 use App\Modules\OrderSummary\Models\OsOrder;
+use App\Modules\OrderSummary\Support\OrderDocuments;
 use App\Modules\OrderSummary\Support\OrderNotices;
 use App\Modules\OrderSummary\Support\OrderScope;
 use App\Modules\OrderSummary\Support\OrderStatus;
 use App\Modules\OrderSummary\Support\Sheet;
 use App\Modules\PreBudget\Support\OrderBudgetSync;
 use App\Shared\Files\Actions\StoreFileAttachment;
+use App\Shared\Files\Models\FileAttachment;
 use App\Shared\Files\Support\Thumbnails;
 use App\Shared\Formula\Formula;
 use App\Shared\Formula\FormulaSet;
 use App\Shared\Http\Api\ApiController;
+use App\Shared\Http\Api\ApiException;
 use App\Shared\Http\Api\ApiResponse;
+use App\Shared\Http\Api\ErrorCode;
 use App\Shared\JobNo\JobNumber;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -71,7 +75,10 @@ class OrderApiController extends ApiController
             'can' => [
                 'create' => $this->caller()->can('ordersummary.create'), 'update' => $this->caller()->can('ordersummary.update'),
                 'delete' => $this->caller()->can('ordersummary.delete'), 'columns' => $this->caller()->can('ordersummary.columns.manage'),
+                'document_delete' => $this->caller()->can(OrderDocuments::DELETE_PERMISSION),
             ],
+            // The Document column's dialog: its names, how big a file may be, what the picker offers.
+            'documents' => ['kinds' => OrderDocuments::kinds($sheet), 'max_mb' => intdiv(OrderDocuments::MAX_BYTES, 1024 * 1024), 'accept' => implode(',', array_map(fn ($e) => '.'.$e, OrderDocuments::EXTENSIONS))],
         ]);
     }
 
@@ -208,7 +215,7 @@ class OrderApiController extends ApiController
         $sheet = $this->sheet();
         $key = (string) $request->input('column');
         $c = $sheet->column($key);
-        if (! $c || $sheet->access($c) === 'none' || $c->type === 'image') {
+        if (! $c || $sheet->access($c) === 'none' || in_array($c->type, ['image', 'documents'], true)) {
             return ApiResponse::ok([]);
         }
         $query = $this->filtered($request, $sheet, except: $key);
@@ -363,6 +370,7 @@ class OrderApiController extends ApiController
             $out = [];
             foreach ($this->scoped()->whereKey($request->input('ids'))->orderBy('serial_no')->get() as $src) {
                 $values = $sheet->formulas->apply($src->values ?? [], Sheet::today());
+                unset($values[OrderDocuments::KEY]); // the copy starts without the original's files
                 $o = OsOrder::query()->create(['serial_no' => ++$next, 'buyer_id' => $src->buyer_id, 'values' => $values, 'version' => 1, 'created_by' => $by, 'updated_by' => $by]);
                 $sheet->log($o, 'CREATE', $sheet->diff([], $values), $batch, $by);
                 $out[] = $o;
@@ -381,6 +389,7 @@ class OrderApiController extends ApiController
      * remarks. The style, fabric, trims, lead times, prices and samples stay.
      */
     public const REORDER_CLEAR = [
+        OrderDocuments::KEY, // a repeat order starts without the original's files
         'tp_rcvd_date', 'last_update', 'commercial_contract_number', 'po_number', 'shipment_id_number', 'quantity_ticket',
         'delay_planning_inspection', 'delay_rfi_proposed', 'delay_ldd_proposed', 'buyer_feedback_on_delay', 'reprint_date', 'reprint_ldd_etd', 'reprint_shipment_mode', 'discount_penalty_percent',
         'po_wise_ldd_etd', 'shipout_date', 'shipout_condition', 'shipment_status',
@@ -475,6 +484,101 @@ class OrderApiController extends ApiController
     }
 
     /**
+     * A Document file (user, 2026-12-04): one file under one name of the list,
+     * up to 250 MB. Without `order_id` it waits for a new row (Create New) to be
+     * saved with it; with one, the saved order takes it at once — files are
+     * added to a saved order, never changed — and the change is logged.
+     */
+    public function uploadDocument(Request $request, StoreFileAttachment $files): JsonResponse
+    {
+        $this->allowEither('ordersummary.create', 'ordersummary.update');
+        $sheet = $this->sheet();
+        $data = $request->validate([
+            'kind' => ['required', 'string', Rule::in(OrderDocuments::kinds($sheet))],
+            'file' => ['required', 'file', 'max:'.intdiv(OrderDocuments::MAX_BYTES, 1024)],
+            'order_id' => ['nullable', 'string', 'size:26'],
+        ], [], ['kind' => __('ordersummary.doc.kind'), 'file' => __('ordersummary.doc.file')]);
+        $upload = $request->file('file');
+        $ext = strtolower($upload->getClientOriginalExtension());
+        // An e-mail saved as .eml may read as plain text; any other plain text is not a document here.
+        $extra = OrderDocuments::TYPES;
+        if ($ext === 'eml') {
+            $extra[] = 'text/plain';
+        }
+        $order = null;
+        if (! empty($data['order_id'])) {
+            $this->allow('ordersummary.update');
+            $order = $this->scoped()->whereKey($data['order_id'])->first();
+            abort_if($order === null, 404);
+        }
+        $by = $this->caller()->auditUserId();
+        $file = $files->handle($upload, OrderDocuments::ATTACHABLE, $this->caller()->companyId, $by, $extra, OrderDocuments::MAX_BYTES);
+        $entry = OrderDocuments::entry($file, $data['kind'], $by);
+        if ($order === null) {
+            return ApiResponse::created(['entry' => $entry]);
+        }
+        $row = DB::transaction(function () use ($order, $entry, $sheet, $by): OsOrder {
+            $o = OsOrder::query()->whereKey($order->id)->lockForUpdate()->first();
+            $values = $o->values ?? [];
+            $values[OrderDocuments::KEY] = [...($values[OrderDocuments::KEY] ?? []), $entry];
+            $o->forceFill(['values' => $values, 'version' => $o->version + 1, 'updated_by' => $by])->save();
+            $sheet->log($o, 'EDIT', [OrderDocuments::KEY => [null, OrderDocuments::text($entry)]], (string) Str::ulid(), $by);
+
+            return $o;
+        });
+
+        return ApiResponse::created(['entry' => $entry, 'row' => $this->row($row->fresh(['creator:id,name', 'updater:id,name']), $sheet)]);
+    }
+
+    /**
+     * A Document file dropped before its row was saved (Create New): only its
+     * uploader's own (or an admin's), and only while no order names it.
+     */
+    public function forgetDocument(string $file): JsonResponse
+    {
+        $this->allowEither('ordersummary.create', 'ordersummary.update');
+        $f = FileAttachment::query()->whereKey($file)->where('attachable_type', OrderDocuments::ATTACHABLE)->first();
+        abort_if($f === null, 404);
+        if ($f->uploaded_by !== $this->caller()->auditUserId() && ! $this->caller()->can(OrderDocuments::DELETE_PERMISSION)) {
+            throw ApiException::of(ErrorCode::FORBIDDEN, __('ordersummary.doc.not_yours'));
+        }
+        if (OrderDocuments::named($f->id)) {
+            throw ApiException::of(ErrorCode::FORBIDDEN, __('ordersummary.doc.saved_locked'));
+        }
+        OrderDocuments::erase($f);
+
+        return ApiResponse::noContent();
+    }
+
+    /** A saved order's file removed — an admin's act alone (user, 2026-12-04); logged. */
+    public function removeDocument(string $order, string $file): JsonResponse
+    {
+        $this->allow(OrderDocuments::DELETE_PERMISSION);
+        $sheet = $this->sheet();
+        $by = $this->caller()->auditUserId();
+        $row = DB::transaction(function () use ($order, $file, $sheet, $by): OsOrder {
+            $o = $this->scoped()->whereKey($order)->lockForUpdate()->first();
+            abort_if($o === null, 404);
+            $values = $o->values ?? [];
+            $list = $values[OrderDocuments::KEY] ?? [];
+            $gone = collect($list)->firstWhere('file_id', $file);
+            abort_if($gone === null, 404);
+            $rest = array_values(array_filter($list, fn ($e) => ($e['file_id'] ?? null) !== $file));
+            $values[OrderDocuments::KEY] = $rest === [] ? null : $rest;
+            $o->forceFill(['values' => $values, 'version' => $o->version + 1, 'updated_by' => $by])->save();
+            $sheet->log($o, 'EDIT', [OrderDocuments::KEY => [OrderDocuments::text($gone), null]], (string) Str::ulid(), $by);
+            $f = FileAttachment::query()->whereKey($file)->first();
+            if ($f && ! OrderDocuments::named($file)) {
+                OrderDocuments::erase($f);
+            }
+
+            return $o;
+        });
+
+        return ApiResponse::ok(['row' => $this->row($row->fresh(['creator:id,name', 'updater:id,name']), $sheet)]);
+    }
+
+    /**
      * The orders a notification is about (the phone, 2026-11-27): with
      * `serials` (an OS_ORDERS_CHANGED notice's "#12, #13") those orders;
      * else this person's open orders the morning's OS_PENDING_WORK counts —
@@ -565,6 +669,8 @@ class OrderApiController extends ApiController
 
     private function apply(Sheet $sheet, OsOrder $o, array $input, string $field, ?array $scope, string $batch, ?string $by): OsOrder
     {
+        // A saved order's files change only through their own endpoints (added, or removed by an admin).
+        unset($input[OrderDocuments::KEY]);
         [$values, $diff] = $sheet->put($o->values ?? [], $input, $field);
         if ($diff === []) {
             return $o;
@@ -770,7 +876,7 @@ class OrderApiController extends ApiController
         $key = (string) $request->input('sort', '');
         $dir = $request->input('dir') === 'asc' ? 'asc' : 'desc';
         $c = $sheet->column($key);
-        if ($c && ! $sheet->formulas->isVolatile($key) && ! in_array($c->type, ['image', 'system'], true)) {
+        if ($c && ! $sheet->formulas->isVolatile($key) && ! in_array($c->type, ['image', 'system', 'documents'], true)) {
             in_array($c->type, FormulaSet::NUMBER_TYPES, true)
                 ? $query->orderByRaw("nullif(\"values\"->>?, '')::numeric {$dir} nulls last", [$key])
                 : $query->orderByRaw("\"values\"->>? {$dir} nulls last", [$key]);

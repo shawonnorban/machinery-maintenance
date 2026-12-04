@@ -218,6 +218,9 @@ final class Sheet
                 return self::pairs($c, $raw, $fail);
             case 'image':
                 return is_string($raw) && strlen($raw) === 26 ? $raw : $fail('image');
+            case 'documents':
+                // A new order's files (OrderDocuments); a saved order's list never comes this way (OrderApiController::apply).
+                return OrderDocuments::clean($raw, $this, $fail);
             case 'system':
                 return null;
             case 'longtext':

@@ -96,7 +96,7 @@ class OrderSummaryTest extends TestCase
     public function test_the_sheet_starts_with_norbans_columns_and_works_formulas_out(): void
     {
         $meta = $this->api($this->owner)->getJson('/api/v1/order-summary/meta')->assertOk()->json('data');
-        $this->assertCount(161, $meta['columns']); // with Budget Status (worked out from Pre-Budget)
+        $this->assertCount(162, $meta['columns']); // with Budget Status (worked out from Pre-Budget) and Document (2026-12-04)
         $this->assertCount(18, $meta['groups']);
         $fob = collect($meta['columns'])->firstWhere('key', 'fob_value');
         // FOB is per piece, as the requisition sheet has it (user, 2026-11-24).

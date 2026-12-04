@@ -25,7 +25,7 @@ use Illuminate\Support\Facades\DB;
  */
 final class ColumnCatalog
 {
-    public const TYPES = ['text', 'longtext', 'number', 'money', 'percent', 'days', 'date', 'dropdown', 'multi', 'pairs', 'image', 'system'];
+    public const TYPES = ['text', 'longtext', 'number', 'money', 'percent', 'days', 'date', 'dropdown', 'multi', 'pairs', 'image', 'system', 'documents'];
 
     /** Lists a dropdown / multi column may pick from, besides any lookup table (lookup:<CODE>). */
     public const SOURCES = ['buyers', 'factories', 'items', 'colours', 'fabric_types', 'compositions', 'suppliers', 'merchandisers'];
@@ -220,6 +220,8 @@ final class ColumnCatalog
         ['code' => '18', 'key' => 'production_merchandiser', 'label' => 'Production Merchandiser', 'type' => 'dropdown', 'width' => 140, 'source' => 'lookup:OS_MERCHANDISER'],
         ['code' => '18', 'key' => 'buyer_merchandiser', 'label' => 'Buyer Merchandiser', 'type' => 'text', 'width' => 140], // typed in (user, 2026-11-22)
         ['code' => '18', 'key' => 'remarks', 'label' => 'Remarks', 'type' => 'longtext', 'width' => 220],
+        // The order's files under the Document Type names (OrderDocuments; user, 2026-12-04).
+        ['code' => '18', 'key' => 'documents', 'label' => 'Document', 'type' => 'documents', 'width' => 110, 'source' => 'lookup:OS_DOCUMENT_TYPE'],
         // Where the order stands in Pre-Budget, worked out each time (OrderStatus; user, 2026-11-24).
         ['code' => '18', 'key' => 'budget_status', 'label' => 'Budget Status', 'type' => 'system', 'width' => 130, 'rules' => [['op' => 'contains', 'value' => 'Cancelled', 'tone' => 'red'], ['op' => 'contains', 'value' => 'Approved', 'tone' => 'green'], ['op' => 'contains', 'value' => 'Submitted', 'tone' => 'yellow'], ['op' => 'contains', 'value' => 'Returned', 'tone' => 'lightred'], ['op' => 'contains', 'value' => 'Draft', 'tone' => 'blue'], ['op' => 'contains', 'value' => 'Requisition', 'tone' => 'gray']]],
     ];

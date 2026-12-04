@@ -466,7 +466,7 @@ class RoleSeeder extends Seeder
 
         // Order Summary (AnnotechERP 32): the factory admin does everything; the
         // factory manager reads every order and runs the reports.
-        foreach (['FACTORY_ADMIN' => ['ordersummary.view', 'ordersummary.view_all', 'ordersummary.create', 'ordersummary.update', 'ordersummary.delete', 'ordersummary.report', 'ordersummary.columns.manage', 'ordersummary.team.manage', 'ordersummary.mail.manage', 'ordersummary.rebudget'], 'FACTORY_MANAGER' => ['ordersummary.view', 'ordersummary.view_all', 'ordersummary.report']] as $code => $extra) {
+        foreach (['FACTORY_ADMIN' => ['ordersummary.view', 'ordersummary.view_all', 'ordersummary.create', 'ordersummary.update', 'ordersummary.delete', 'ordersummary.report', 'ordersummary.columns.manage', 'ordersummary.team.manage', 'ordersummary.mail.manage', 'ordersummary.rebudget', 'ordersummary.document.delete'], 'FACTORY_MANAGER' => ['ordersummary.view', 'ordersummary.view_all', 'ordersummary.report']] as $code => $extra) {
             if (isset($matrix[$code]) && is_array($matrix[$code]['permissions'])) {
                 $matrix[$code]['permissions'] = array_values(array_unique([...$matrix[$code]['permissions'], ...$extra]));
             }

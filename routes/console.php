@@ -14,6 +14,7 @@ use App\Modules\ItemMaster\Console\AlertExpiringLots;
 use App\Modules\ItemMaster\Console\ChaseOpenStockCounts;
 use App\Modules\Maintenance\Console\GenerateMaintenanceSchedules;
 use App\Modules\Notification\Console\EscalateNotifications;
+use App\Modules\OrderSummary\Console\PruneDocuments;
 use App\Modules\OrderSummary\Console\SendEditDigest;
 use App\Modules\Platform\Console\CheckTicketSla;
 use App\Modules\Procurement\Console\ScoreSuppliers;
@@ -240,6 +241,15 @@ Schedule::command(EscalateOverdueRequests::class)
  */
 Schedule::command(SendEditDigest::class)
     ->everyMinute()
+    ->withoutOverlapping()
+    ->runInBackground();
+
+/*
+ * Order Summary's Document files no order took (user, 2026-12-04): a row
+ * removed or a page left before saving. Nightly; a file waits a day first.
+ */
+Schedule::command(PruneDocuments::class)
+    ->dailyAt('02:40')
     ->withoutOverlapping()
     ->runInBackground();
 

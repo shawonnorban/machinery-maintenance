@@ -58,6 +58,9 @@ function colorSizeText(value, sep = ", ") {
 function display(column, value) {
   if (blank(value)) return "";
   switch (column.type) {
+    case "documents":
+      // The Document column's files by name (Ctrl+C, the print): "Tech Pack: techpack.pdf".
+      return Array.isArray(value) ? value.map((e) => `${e?.kind ?? ""}: ${e?.name ?? ""}`).join("\n") : "";
     case "pairs":
       return pairsText(column, value);
     case "colorsize":
@@ -172,7 +175,7 @@ const DEFAULT_COLUMNS = [
   "po_wise_ldd_etd", "po_wise_rfi_sd", "days_left_in_hand", "shipment_mode", "shipout_date", "shipout_condition", "shipment_status", "fabric_category", "fabric_type", "gsm",
   "fabric_details", "sustainability", "actual_leadtime_vs_confirm", "actual_po_issue_date", "act_leadtime_vs_po", "fob", "fob_value", "price_status", "short_order_status",
   "yarn_booking_date", "yarn_status", "fabric_status", "trims_status", "ffp_status", "prod_file_status", "garment_production_status", "rfi_plan_date",
-  "reason_of_discount_penalty", "remarks", "budget_status",
+  "reason_of_discount_penalty", "remarks", "documents", "budget_status",
 ];
 
 const EDITABLE_TYPES = ["text", "longtext", "number", "money", "percent", "days", "date", "dropdown", "multi", "pairs", "colorsize", "image"];

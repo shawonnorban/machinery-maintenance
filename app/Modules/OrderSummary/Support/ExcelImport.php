@@ -170,7 +170,7 @@ final class ExcelImport
                 continue;
             }
             // Worked out by the sheet, or a picture: not read as a value (Quantity (PCS) gives PAC).
-            if (($column->formula && $column->key !== 'quantity_pcs') || in_array($column->type, ['system', 'image'], true)) {
+            if (($column->formula && $column->key !== 'quantity_pcs') || in_array($column->type, ['system', 'image', 'documents'], true)) {
                 continue;
             }
             $map[$col] = $column;

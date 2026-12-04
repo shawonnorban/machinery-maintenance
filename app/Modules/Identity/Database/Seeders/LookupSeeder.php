@@ -133,6 +133,8 @@ class LookupSeeder extends Seeder
         'OS_FFP_STATUS' => ['Order Summary – FFP Status', self::SAMPLE_STATUSES],
         'OS_BULK_HANGER_STATUS' => ['Order Summary – Bulk Hanger Status', self::SAMPLE_STATUSES],
         'OS_PROD_FILE_STATUS' => ['Order Summary – Prod. File Status', ['Prod. File Pending', 'Prod. File Given']],
+        // The Document column's file names (user, 2026-12-04; the migration makes it on a running server).
+        'OS_DOCUMENT_TYPE' => ['Order Summary – Document Type', \App\Modules\OrderSummary\Support\OrderDocuments::KINDS],
         'OS_GARMENT_PROD_STATUS' => ['Order Summary – Garment Production Status', ['Not Started', 'Cutting Running', 'Sewing Running', 'Sewing Complete', 'Finishing Running', 'Finishing Complete', 'Ship Out', 'Full Completed', 'Sewing ShortFALL', 'ShortFALL', 'Other Alert!!']],
     ];
 

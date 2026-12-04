@@ -68,6 +68,8 @@ export function proxy(request) {
   return NextResponse.next({ request: { headers: forwarded } });
 }
 
+// The Order Summary Document upload stays out (2026-12-04): the proxy holds a request body in memory and cuts it
+// at 10 MB, and a tech pack may be 250 MB. Its route handler checks the session itself.
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|api/order-summary/document-file).*)"],
 };

@@ -281,7 +281,7 @@ class ColumnApiController extends ApiController
             throw ValidationException::withMessages(['kpi' => __('ordersummary.v.kpi_number')]);
         }
         $data['formula'] = trim((string) ($data['formula'] ?? '')) ?: null;
-        if ($data['formula'] && in_array($data['type'], ['image', 'multi', 'dropdown', 'pairs'], true)) {
+        if ($data['formula'] && in_array($data['type'], ['image', 'multi', 'dropdown', 'pairs', 'documents'], true)) {
             throw ValidationException::withMessages(['formula' => __('ordersummary.v.formula_type')]);
         }
         $data['role_access'] = array_filter($data['role_access'] ?? [], fn ($g) => $g !== 'edit') ?: null;

@@ -33,6 +33,8 @@ x-backend: &backend
     - backend-storage-framework:/var/www/html/storage/framework
     # More PHP-FPM workers than the image's 5 (docker/php/zz-pool.conf, 2026-12-04).
     - ./docker/php/zz-pool.conf:/usr/local/etc/php-fpm.d/zz-pool.conf:ro
+    # php.ini mounted too (2026-12-04, the 250 MB Document files): a change needs a recreate, not an image rebuild.
+    - ./docker/php/php.ini:/usr/local/etc/php/conf.d/machinery.ini:ro
   env_file:
     - ./.env
   # Compose `environment` overrides `env_file`, so everything below is

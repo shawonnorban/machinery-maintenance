@@ -195,6 +195,7 @@ class FileApiController extends ApiController
             'ai_intake_file' => 'aiimport.intake.view',
             'ds_sample_image' => 'devsample.view',
             'os_artwork' => 'ordersummary.view',
+            'os_document' => 'ordersummary.view',
             'pb_artwork' => 'prebudget.view',
             'tms_odometer_photo' => 'transport.view',
             default => 'work_order.work_order.view',
@@ -244,6 +245,7 @@ class FileApiController extends ApiController
             'ai_intake_file' => 'aiimport.intake.manage',
             'ds_sample_image' => 'devsample.update',
             'os_artwork' => 'ordersummary.update',
+            'os_document' => 'ordersummary.document.delete', // an order's Document file: an admin's to remove
             'pb_artwork' => 'prebudget.update',
             'tms_odometer_photo' => 'transport.manage',
             default => 'work_order.work_order.update',

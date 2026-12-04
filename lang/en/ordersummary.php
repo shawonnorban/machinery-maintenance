@@ -32,6 +32,7 @@ return [
         'date' => ':column must be a date.',
         'option' => ':column must be one of its list.',
         'image' => ':column must be an uploaded image.',
+        'documents' => ':column holds files uploaded for it, each under a name of its list.',
         'read_only' => 'You may not change :column.',
         'row_gone' => 'This order is no longer there.',
         'budget_locked' => 'SSL :ssl: its budget :budgets is sent for approval or approved. Changing :column cancels that budget and needs the permission to re-budget.',
@@ -144,7 +145,7 @@ return [
         'functions' => 'Functions', 'columns_pick' => 'Columns',
         'formula_help' => 'Click to put in. A blank input gives a blank result; N([x]) reads a blank as 0. Dates: ADD_DAYS([date], 10), DAYS([later], [earlier]).',
         'f' => ['bold' => 'Bold text', 'label' => 'Column name', 'group' => 'Group', 'after' => 'Place', 'type' => 'Type', 'source' => 'List', 'decimals' => 'Decimal places', 'prefix' => 'Prefix', 'suffix' => 'Suffix', 'kpi' => 'Total row', 'pair_reduce' => 'Number a formula reads', 'text_tone' => 'Text colour', 'width' => 'Width (px)', 'vertical' => 'Vertical text in cells', 'required' => 'Mandatory', 'required_hint' => 'A new row cannot be saved without this column', 'formula' => 'Formula', 'rules' => 'Colour rules', 'roles' => 'Who sees and edits it'],
-        'type' => ['text' => 'Text', 'longtext' => 'Long text', 'number' => 'Number', 'money' => 'Money', 'percent' => 'Percent', 'days' => 'Days', 'date' => 'Date', 'dropdown' => 'Dropdown', 'multi' => 'Several values', 'pairs' => 'Lines (name + number)', 'colorsize' => 'Colours with sizes', 'image' => 'Image', 'system' => 'System'],
+        'type' => ['text' => 'Text', 'longtext' => 'Long text', 'number' => 'Number', 'money' => 'Money', 'percent' => 'Percent', 'days' => 'Days', 'date' => 'Date', 'dropdown' => 'Dropdown', 'multi' => 'Several values', 'pairs' => 'Lines (name + number)', 'colorsize' => 'Colours with sizes', 'image' => 'Image', 'system' => 'System', 'documents' => 'Documents (files)'],
         'op' => ['any' => 'has a value', 'blank' => 'is blank', 'eq' => 'equals', 'neq' => 'is not', 'contains' => 'contains', 'lt' => 'less than', 'lte' => 'at most', 'gt' => 'more than', 'gte' => 'at least', 'between' => 'between'],
         'tone' => ['green' => 'Green (good)', 'yellow' => 'Yellow (neutral)', 'lightred' => 'Light red (bad)', 'red' => 'Red (alert)', 'brightgreen' => 'Bright green', 'highlight' => 'Yellow, red text', 'peach' => 'Peach', 'blue' => 'Blue', 'orange' => 'Orange', 'pink' => 'Pink', 'purple' => 'Purple', 'gray' => 'Grey', 'cyan' => 'Cyan'],
         'text' => ['orange' => 'Orange', 'green' => 'Dark green', 'navy' => 'Navy, bold', 'red' => 'Red'],
@@ -184,6 +185,22 @@ return [
         'attrs' => ['enabled' => 'on/off', 'times' => 'times', 'mail_service_id' => 'mail service'],
         'no_service' => 'No active mail service — add one in Access Control → Mail Service Configuration.',
         'failed' => 'The mail could not be sent: :error',
+    ],
+
+    // The Document column's dialog (user, 2026-12-04).
+    'doc' => [
+        'title' => 'Documents', 'kind' => 'Document', 'file' => 'File', 'choose_kind' => 'Choose the document…', 'choose_file' => 'Choose a file',
+        'add_line' => 'Add another', 'upload' => 'Upload', 'uploading' => 'Uploading… :pct%', 'done' => 'Uploaded', 'failed' => 'Not uploaded: :error',
+        'open' => 'Open', 'download' => 'Download', 'remove' => 'Remove', 'remove_confirm' => 'Remove :name? This cannot be undone.', 'none' => 'No documents yet.',
+        'by_at' => ':by · :at', 'count' => ':n file(s)', 'close' => 'Close', 'add_title' => 'Upload documents',
+        'hint' => 'PDF, Excel, Word, pictures or e-mails (.eml/.msg), up to :mb MB a file. Choose its name, then the file; several at once.',
+        'locked' => 'Saved with the order: a file can be opened, not removed (an admin can remove one).',
+        'pending' => 'Not saved yet: the files go with the row when you save it, and you may still remove them.',
+        'view_only' => 'You may open these files. To add one, tick the row and press Bulk Edit.',
+        'not_yours' => 'Only the one who uploaded this file can remove it.',
+        'saved_locked' => 'This file is saved with an order: only an admin can remove it.',
+        'too_big' => ':name is over :mb MB.',
+        'need_kind' => 'Choose the document name for every file.',
     ],
 
     'mail' => [

@@ -31,6 +31,10 @@ Route::middleware(['api.auth', 'throttle:api'])->prefix('order-summary')->name('
     Route::post('/orders/reorder', [OrderApiController::class, 'reorder'])->name('orders.reorder');
     Route::delete('/orders', [OrderApiController::class, 'destroy'])->name('orders.destroy');
     Route::post('/orders/artwork', [OrderApiController::class, 'artwork'])->name('orders.artwork');
+    // The Document column's files (2026-12-04): uploaded, dropped before the row is saved, removed by an admin after.
+    Route::post('/documents', [OrderApiController::class, 'uploadDocument'])->name('documents.store');
+    Route::delete('/documents/{file}', [OrderApiController::class, 'forgetDocument'])->name('documents.forget');
+    Route::delete('/orders/{order}/documents/{file}', [OrderApiController::class, 'removeDocument'])->name('orders.documents.destroy');
 
     Route::get('/columns', [ColumnApiController::class, 'index'])->name('columns.index');
     Route::get('/columns/history', [ColumnApiController::class, 'history'])->name('columns.history');

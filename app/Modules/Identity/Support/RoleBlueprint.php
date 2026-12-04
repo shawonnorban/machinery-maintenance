@@ -26,7 +26,7 @@ final class RoleBlueprint
     /** Held only by an admin: the write side of master data, settings and setup. */
     public const ADMIN_ONLY = [
         '*.master.manage', '*.settings.manage', '*.columns.manage',
-        'ordersummary.team.manage', 'ordersummary.mail.manage',
+        'ordersummary.team.manage', 'ordersummary.mail.manage', 'ordersummary.document.delete',
         'settings.*', 'masterdata.manage', 'custom_field.*', 'webhook.*', 'billing.*',
         'admin.user.manage', 'admin.role.manage', 'admin.api_client.manage',
         'approval.type.manage', 'buyergateway.admin.manage', 'hrpayroll.letter.template',

@@ -39,9 +39,13 @@ const CALLS = {
   saveHeads: (body) => ["/order-summary/department-heads", json("PUT", body)],
   saveMail: (body) => ["/order-summary/mail-settings", json("PUT", body)],
   sendNow: () => ["/order-summary/mail-settings/send-now", json("POST", {})],
+  // The Document column (2026-12-04): a file dropped before its row is saved; a saved order's file removed (admin).
+  forgetDocument: (fileId) => [`/order-summary/documents/${fileId}`, json("DELETE")],
+  removeDocument: (orderId, fileId) => [`/order-summary/orders/${orderId}/documents/${fileId}`, json("DELETE")],
 };
 
-const READS = new Set(["distinct", "orders", "checkFormula", "history"]);
+// Calls that change nothing the page shows from the server (a new row's own file is in the browser).
+const READS = new Set(["distinct", "orders", "checkFormula", "history", "forgetDocument"]);
 
 async function osAction(name, ...args) {
   const call = CALLS[name];
