@@ -30,6 +30,7 @@ use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use App\Modules\Notification\Support\NoticeRows;
+use App\Shared\Formula\JsonbTotals;
 
 /**
  * Dev Sample Status (AnnotechERP 31, from Norban; Column Setup 2026-11-21):
@@ -704,20 +705,8 @@ class DevSampleApiController extends ApiController
         if ($cols->isEmpty()) {
             return [];
         }
-        $select = [];
-        $bindings = [];
-        foreach ($cols as $i => $c) {
-            $select[] = ($c->kpi === 'AVG' ? 'avg' : 'sum')."(case when jsonb_typeof(\"values\"->?) = 'number' then (\"values\"->>?)::numeric end) as t{$i}";
-            array_push($bindings, $c->key, $c->key);
-        }
-        $row = (array) $query->toBase()->selectRaw(implode(', ', $select), $bindings)->reorder()->first();
-        $out = [];
-        foreach ($cols as $i => $c) {
-            $v = $row["t{$i}"] ?? null;
-            $out[$c->key] = $v === null ? null : round((float) $v, 6);
-        }
-
-        return $out;
+        // Every row opened once, every total from that one pass (JsonbTotals, 2026-12-04: about ten times faster).
+        return JsonbTotals::of($query, $cols);
     }
 
     /**

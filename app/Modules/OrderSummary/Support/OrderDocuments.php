@@ -110,6 +110,50 @@ final class OrderDocuments
         return $out === [] ? null : $out;
     }
 
+    /**
+     * A saved order's list as the sheet's Save sent it (user, 2026-12-04: files added on a row in Bulk Edit
+     * are saved — and logged — with the row's other changes). Entries already saved stay exactly as they
+     * were; a new one must be an uploaded Document file no other order names; one left out is a removal,
+     * an admin's alone.
+     *
+     * @param  list<array<string, mixed>>  $old  the order's list now
+     * @return array{0: list<array<string, mixed>>|null, 1: list<array<string, mixed>>, 2: list<array<string, mixed>>} the list, what was added, what was removed
+     */
+    public static function merge(array $old, mixed $raw, string $orderId, Sheet $sheet, bool $canDelete, callable $fail): array
+    {
+        if ($raw !== null && $raw !== '' && ! is_array($raw)) {
+            $fail('documents');
+        }
+        $byId = collect($old)->keyBy('file_id');
+        $sent = [];
+        foreach ((array) $raw as $item) {
+            $id = is_array($item) ? (string) ($item['file_id'] ?? '') : '';
+            if (strlen($id) !== 26) {
+                $fail('documents');
+            }
+            $sent[$id] = $item;
+        }
+        $removed = $byId->reject(fn ($e, $id) => isset($sent[$id]))->values()->all();
+        if ($removed !== [] && ! $canDelete) {
+            $fail('documents_locked');
+        }
+        $kinds = self::kinds($sheet);
+        $added = [];
+        $fresh = array_diff_key($sent, $byId->all());
+        $files = $fresh === [] ? collect() : FileAttachment::query()->whereKey(array_keys($fresh))->where('attachable_type', self::ATTACHABLE)->get()->keyBy('id');
+        foreach ($fresh as $id => $item) {
+            $kind = trim((string) ($item['kind'] ?? ''));
+            $file = $files[$id] ?? null;
+            if (! $file || ! in_array($kind, $kinds, true) || self::named($id, $orderId)) {
+                $fail('documents');
+            }
+            $added[] = self::entry($file, $kind, $file->uploaded_by, is_string($item['at'] ?? null) ? $item['at'] : null);
+        }
+        $list = [...$byId->filter(fn ($e, $id) => isset($sent[$id]))->values()->all(), ...$added];
+
+        return [$list === [] ? null : $list, $added, $removed];
+    }
+
     /** Whether any order (a deleted one too, of any company — file ids are unique) names this file. */
     public static function named(string $fileId, ?string $exceptOrder = null): bool
     {

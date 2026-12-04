@@ -88,7 +88,7 @@ export function BusyOverlay() {
 
   if (!busy) return null;
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/25" role="status" aria-live="polite">
+    <div className="fixed inset-0 z-[200] flex items-center justify-center" role="status" aria-live="polite">
       <div className="flex items-center gap-3 rounded-lg border border-border bg-surface px-6 py-4 shadow-xl">
         <span className="size-5 animate-spin rounded-full border-2 border-brand border-t-transparent" aria-hidden />
         <span className="text-base font-semibold text-foreground">

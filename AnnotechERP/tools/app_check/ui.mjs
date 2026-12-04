@@ -50,7 +50,8 @@ await page.goto(`${base}/login`, { timeout: 120000 });
 await page.locator('form input:not([type=password]):not([type=hidden]):not([type=checkbox])').first().fill(process.env.AS_USER || env.APP_USER || 'owner@delta.test');
 await page.locator('form input[type=password]').first().fill(process.env.AS_PASS || env.APP_PASS || 'password123');
 await page.locator('form button[type=submit]').first().click();
-await page.waitForURL((u) => u.pathname !== '/login', { timeout: 60000 });
+// A slow dev home page (50 s+ after a restart) must not end the run.
+await page.waitForURL((u) => u.pathname !== '/login', { timeout: 180000, waitUntil: 'commit' });
 await settle();
 
 // A form control by the label beside it: <label for>, aria-label, or the control in the same field box.

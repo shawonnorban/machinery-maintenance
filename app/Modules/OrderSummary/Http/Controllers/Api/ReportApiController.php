@@ -8,6 +8,7 @@ use App\Modules\OrderSummary\Models\OsChange;
 use App\Modules\OrderSummary\Models\OsOrder;
 use App\Modules\OrderSummary\Support\OrderPending;
 use App\Modules\OrderSummary\Support\OrderScope;
+use App\Modules\OrderSummary\Support\OsCache;
 use App\Modules\OrderSummary\Support\Sheet;
 use App\Shared\Formula\Formula;
 use App\Shared\Http\Api\ApiController;
@@ -35,6 +36,14 @@ class ReportApiController extends ApiController
     {
         $this->allow('ordersummary.view');
         $sheet = new Sheet($this->caller()->companyId, $this->caller()->user);
+
+        // Worked out over every order the person sees: kept a while for them (OsCache, dropped on any change).
+        return ApiResponse::ok(OsCache::remember($this->caller()->companyId, 'dashboard', [$this->caller()->user?->id], fn () => $this->dashboardData($sheet)));
+    }
+
+    /** @return array<string, mixed> */
+    private function dashboardData(Sheet $sheet): array
+    {
         $rows = $this->rows($sheet);
         $open = $rows->reject(fn ($v) => $this->shipped($v));
         $bucket = function (array $v): string {
@@ -51,7 +60,7 @@ class ReportApiController extends ApiController
         ])->sortKeys()->values();
         $users = DB::table('users')->pluck('name', 'id');
 
-        return ApiResponse::ok([
+        return [
             'totals' => [
                 'orders' => $rows->count(), 'styles' => $rows->flatMap(fn ($v) => (array) ($v['style_number_name'] ?? []))->unique()->count(),
                 'qty' => $this->sum($rows, 'quantity_pcs'), 'value' => $this->sum($rows, 'fob_value'),
@@ -69,7 +78,7 @@ class ReportApiController extends ApiController
                     'at' => $g->first()->changed_at?->toIso8601String(), 'kind' => $g->first()->kind, 'by' => $users[$g->first()->changed_by] ?? null,
                     'orders' => $g->pluck('order_id')->unique()->count(), 'cells' => $g->whereNotNull('column_key')->count(),
                 ])->values(),
-        ]);
+        ];
     }
 
     /** Each pending report's own cells, shown beside its rows (the dates whose blank makes it pending first). */

@@ -86,12 +86,31 @@ class OrderDocumentsTest extends TestCase
         $this->assertSame(['techpack.pdf', 'spec.pdf'], array_column($row['values']['documents'], 'name'));
         $this->assertSame($this->merch->name, $row['values']['documents'][0]['by_name']);
 
-        // Saved: no longer droppable by its uploader, and the sheet's own saves cannot take it off.
+        // Saved: no longer droppable by its uploader, and a merchandiser's Save cannot take one off.
         $this->api($this->merch)->deleteJson("/api/v1/order-summary/documents/{$tech['file_id']}")->assertForbidden();
-        $this->api($this->merch)->patchJson('/api/v1/order-summary/orders', ['rows' => [['id' => $row['id'], 'version' => $row['version'], 'values' => ['documents' => null, 'remarks' => 'Seen']]]])->assertOk();
-        $saved = OsOrder::query()->find($row['id']);
-        $this->assertCount(2, $saved->values['documents']);
-        $this->assertSame('Seen', $saved->values['remarks']);
+        $this->api($this->merch)->patchJson('/api/v1/order-summary/orders', ['rows' => [['id' => $row['id'], 'version' => $row['version'], 'values' => ['documents' => [$row['values']['documents'][0]], 'remarks' => 'Seen']]]])
+            ->assertUnprocessable()->assertJsonValidationErrors('rows.0.values.documents');
+        $this->assertCount(2, OsOrder::query()->find($row['id'])->values['documents']);
+
+        // A file added on the row in Bulk Edit goes with the row's Save, logged in that save's batch with its other cells.
+        $later = $this->upload($this->merch, 'Fit Sample Comments (Email)', 'fit-comments.pdf');
+        $row = $this->api($this->merch)->patchJson('/api/v1/order-summary/orders', ['rows' => [['id' => $row['id'], 'version' => $row['version'], 'values' => [
+            'documents' => [...$row['values']['documents'], $later], 'remarks' => 'Seen',
+        ]]]])->assertOk()->json('data.rows.0');
+        $this->assertSame(['techpack.pdf', 'spec.pdf', 'fit-comments.pdf'], array_column($row['values']['documents'], 'name'));
+        $this->assertSame('Seen', $row['values']['remarks']);
+        $batch = OsChange::query()->where('order_id', $row['id'])->where('column_key', 'remarks')->value('batch');
+        $this->assertSame('Fit Sample Comments (Email): fit-comments.pdf', OsChange::query()->where('batch', $batch)->where('column_key', 'documents')->value('new_value'));
+        // An admin's Save may take one off (logged as what went), and the file goes with it.
+        $row = $this->api($this->owner)->patchJson('/api/v1/order-summary/orders', ['rows' => [['id' => $row['id'], 'version' => $row['version'], 'values' => [
+            'documents' => array_values(array_filter($row['values']['documents'], fn ($e) => $e['file_id'] !== $later['file_id'])),
+        ]]]])->assertOk()->json('data.rows.0');
+        $this->assertCount(2, $row['values']['documents']);
+        $this->assertNull(FileAttachment::query()->find($later['file_id']));
+        $this->assertTrue(OsChange::query()->where('order_id', $row['id'])->where('column_key', 'documents')->where('old_value', 'Fit Sample Comments (Email): fit-comments.pdf')->exists());
+        // Bulk Update never touches the files.
+        $this->api($this->owner)->postJson('/api/v1/order-summary/orders/bulk-update', ['ids' => [$row['id']], 'values' => ['documents' => null, 'remarks' => 'Bulk']])->assertOk();
+        $this->assertCount(2, OsOrder::query()->find($row['id'])->values['documents']);
         // Nor does a copy or a re-order carry the files.
         $copy = $this->api($this->merch)->postJson('/api/v1/order-summary/orders/copy', ['ids' => [$row['id']]])->assertCreated()->json('data.rows.0');
         $this->assertArrayNotHasKey('documents', array_filter($copy['values']));

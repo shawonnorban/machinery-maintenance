@@ -1044,14 +1044,15 @@ function Sheet({ mode, meta, data, queryString, act, config }) {
             onClose={() => setDocsFor(null)}
             title={cfg.titleKeys.map((k) => docRow.values[k]).flat().filter(Boolean).join(" · ")}
             row={docRow}
+            savedIds={(data?.rows?.find((r) => r.id === docRow.id)?.values?.documents ?? []).map((e) => e.file_id)}
             config={meta.documents}
             // Files are added (or, by an admin, removed) only on a row open for editing — Create New, or a row
             // put in Bulk Edit; otherwise the dialog only shows and opens them (user, 2026-12-04).
             canAdd={rowOpen(docRow)}
             canRemoveSaved={Boolean(meta.can.document_delete) && rowOpen(docRow)}
             act={act}
-            onAdded={(entry, saved) => onDocsChange(docRow.key, (list) => [...list, entry], saved)}
-            onRemoved={(entry, saved) => onDocsChange(docRow.key, (list) => list.filter((e) => e.file_id !== entry.file_id), saved)}
+            onAdded={(entry) => onDocsChange(docRow.key, (list) => [...list, entry])}
+            onRemoved={(entry) => onDocsChange(docRow.key, (list) => list.filter((e) => e.file_id !== entry.file_id))}
           />
         );
       })()}

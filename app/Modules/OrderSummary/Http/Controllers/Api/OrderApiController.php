@@ -9,6 +9,7 @@ use App\Modules\OrderSummary\Models\OsOrder;
 use App\Modules\OrderSummary\Support\OrderDocuments;
 use App\Modules\OrderSummary\Support\OrderNotices;
 use App\Modules\OrderSummary\Support\OrderScope;
+use App\Modules\OrderSummary\Support\OsCache;
 use App\Modules\OrderSummary\Support\OrderStatus;
 use App\Modules\OrderSummary\Support\Sheet;
 use App\Modules\PreBudget\Support\OrderBudgetSync;
@@ -25,11 +26,13 @@ use App\Shared\JobNo\JobNumber;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use App\Modules\Notification\Support\NoticeRows;
+use App\Shared\Formula\JsonbTotals;
 
 /**
  * Order Summary's sheet (AnnotechERP 32): what it is made of for this user
@@ -44,6 +47,9 @@ class OrderApiController extends ApiController
 {
     /** What the saves of this request did beyond the order (a budget cancelled…), said on the page. @var list<string> */
     private array $notices = [];
+
+    /** @var list<string> Document files a save took off its orders: gone once the save is in. */
+    private array $eraseAfter = [];
 
     /** @var array<string, string> artwork file id => thumbnail data URI (the list's page) */
     private array $thumbs = [];
@@ -119,8 +125,11 @@ class OrderApiController extends ApiController
             $ship = ['all' => (clone $base)->count(), 'out' => $out];
             $ship['pending'] = $ship['all'] - $out;
         }
-        $styles = $lite ? null : $this->styleCount(clone $query);
-        $totals = $lite ? [] : $this->totals(clone $query, $sheet);
+        // The style count and the column totals over every filtered row: kept a while per person and filter
+        // (OsCache, dropped on any change) — a page turn or a refresh does not work them out again.
+        [$styles, $totals] = $lite ? [null, []] : OsCache::remember($sheet->companyId, 'totals', [
+            $this->caller()->user?->id, Arr::except($request->query(), ['page', 'per_page', 'sort', 'dir', 'lite', 'ship_counts']),
+        ], fn () => [$this->styleCount(clone $query), $this->totals(clone $query, $sheet)]);
         $all = $request->input('per_page') === 'all';
         $perPage = $all ? max($total, 1) : (int) $request->input('per_page', 50);
         $this->sort($query, $request, $sheet);
@@ -191,21 +200,8 @@ class OrderApiController extends ApiController
         if ($cols->isEmpty()) {
             return [];
         }
-        $select = [];
-        $bindings = [];
-        foreach ($cols as $i => $c) {
-            // Only numbers count; a stray text value is skipped, as SUBTOTAL skips text.
-            $select[] = ($c->kpi === 'AVG' ? 'avg' : 'sum')."(case when jsonb_typeof(\"values\"->?) = 'number' then (\"values\"->>?)::numeric end) as t{$i}";
-            array_push($bindings, $c->key, $c->key);
-        }
-        $row = (array) $query->toBase()->selectRaw(implode(', ', $select), $bindings)->reorder()->first();
-        $out = [];
-        foreach ($cols as $i => $c) {
-            $v = $row["t{$i}"] ?? null;
-            $out[$c->key] = $v === null ? null : round((float) $v, 6);
-        }
-
-        return $out;
+        // Every row opened once, every total from that one pass (JsonbTotals, 2026-12-04: about ten times faster).
+        return JsonbTotals::of($query, $cols);
     }
 
     /** Distinct values of one column under the other filters — an Excel header filter's list. */
@@ -325,11 +321,17 @@ class OrderApiController extends ApiController
 
                     continue;
                 }
-                $saved[] = $this->apply($sheet, $o, (array) $row['values'], "rows.{$i}.values", $scope, $batch, $by);
+                $saved[] = $this->apply($sheet, $o, (array) $row['values'], "rows.{$i}.values", $scope, $batch, $by, documents: true);
             }
 
             return [$saved, $conflicts];
         });
+        // Files an admin took off with this save: their bytes go now that it is in (unless another order names one).
+        foreach (array_unique($this->eraseAfter) as $id) {
+            if (! OrderDocuments::named($id) && ($f = FileAttachment::query()->find($id))) {
+                OrderDocuments::erase($f);
+            }
+        }
 
         return ApiResponse::ok(['rows' => array_map(fn (OsOrder $o) => $this->row($o->fresh(['creator:id,name', 'updater:id,name']), $sheet), $saved), 'conflicts' => $conflicts, 'notice' => $this->notices === [] ? null : implode(' ', $this->notices)]);
     }
@@ -667,11 +669,28 @@ class OrderApiController extends ApiController
         return $buyer;
     }
 
-    private function apply(Sheet $sheet, OsOrder $o, array $input, string $field, ?array $scope, string $batch, ?string $by): OsOrder
+    private function apply(Sheet $sheet, OsOrder $o, array $input, string $field, ?array $scope, string $batch, ?string $by, bool $documents = false): OsOrder
     {
-        // A saved order's files change only through their own endpoints (added, or removed by an admin).
+        // The Document column comes only with the sheet's own Save (`$documents`), never Bulk Update: files added
+        // on a row in Bulk Edit are saved — and logged — with the row's other cells (user, 2026-12-04).
+        $docs = null;
+        if ($documents && array_key_exists(OrderDocuments::KEY, $input)) {
+            $fail = fn (string $msg) => throw ValidationException::withMessages(["{$field}.".OrderDocuments::KEY => __("ordersummary.v.{$msg}", ['column' => $sheet->column(OrderDocuments::KEY)?->label ?? 'Document'])]);
+            $docs = OrderDocuments::merge($o->values[OrderDocuments::KEY] ?? [], $input[OrderDocuments::KEY], $o->id, $sheet, $this->caller()->can(OrderDocuments::DELETE_PERMISSION), $fail);
+        }
         unset($input[OrderDocuments::KEY]);
         [$values, $diff] = $sheet->put($o->values ?? [], $input, $field);
+        if ($docs !== null && ($docs[1] !== [] || $docs[2] !== [])) {
+            $values[OrderDocuments::KEY] = $docs[0];
+            // Logged as one more cell of this save: what went, what came ("Tech Pack: techpack.pdf").
+            $diff[OrderDocuments::KEY] = [
+                $docs[2] === [] ? null : implode("\n", array_map([OrderDocuments::class, 'text'], $docs[2])),
+                $docs[1] === [] ? null : implode("\n", array_map([OrderDocuments::class, 'text'], $docs[1])),
+            ];
+            foreach ($docs[2] as $gone) {
+                $this->eraseAfter[] = (string) $gone['file_id'];
+            }
+        }
         if ($diff === []) {
             return $o;
         }

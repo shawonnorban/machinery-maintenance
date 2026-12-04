@@ -58,12 +58,14 @@ function send(file, kind, orderId, onProgress) {
  * going too); a saved order takes a file at once and keeps it — removed only
  * by an admin. Everyone who sees the order may open its files.
  */
-export function DocumentsDialog({ open, onClose, title, row, config, canAdd, canRemoveSaved, act, onAdded, onRemoved }) {
+export function DocumentsDialog({ open, onClose, title, row, savedIds = [], config, canAdd, canRemoveSaved, act, onAdded, onRemoved }) {
   const t = useT("ordersummary");
   const toast = useToastManager();
   const kinds = config?.kinds ?? [];
   const maxMb = config?.max_mb ?? 250;
   const saved = Boolean(row?.id) && !row?.isNew;
+  // The files the order holds on the server; any other in the list waits for the row's Save (user, 2026-12-04).
+  const stored = new Set(savedIds);
   const list = Array.isArray(row?.values?.documents) ? row.values.documents : [];
   const [lines, setLines] = useState([{ kind: "", file: null, pct: null, error: null }]);
   const [busy, setBusy] = useState(false);
@@ -93,9 +95,10 @@ export function DocumentsDialog({ open, onClose, title, row, config, canAdd, can
     for (const [l, i] of todo) {
       setLine(i, { pct: 0, error: null });
       try {
-        const data = await send(l.file, l.kind, saved ? row.id : null, (pct) => setLine(i, { pct: Math.min(pct, 99) }));
+        // Uploaded, but named on the order only with the row's Save — a new row's or one in Bulk Edit alike.
+        const data = await send(l.file, l.kind, null, (pct) => setLine(i, { pct: Math.min(pct, 99) }));
         setLine(i, { pct: 100 });
-        onAdded(data.entry, data.row ?? null);
+        onAdded(data.entry);
       } catch (e) {
         failed = true;
         setLine(i, { pct: null, error: e.message });
@@ -108,24 +111,29 @@ export function DocumentsDialog({ open, onClose, title, row, config, canAdd, can
 
   const remove = async () => {
     const entry = removing;
-    setRemoveBusy(true);
-    const res = saved ? await act("removeDocument", row.id, entry.file_id) : await act("forgetDocument", entry.file_id);
-    setRemoveBusy(false);
-    setRemoving(null);
-    if (res?.status !== "success") {
-      toast.add({ title: res?.message ?? "Error", type: "danger" });
-      return;
+    // A file not saved yet goes at once (its upload with it); a saved one leaves the list now and the order with
+    // the row's Save — an admin's act, checked again by the server.
+    if (!stored.has(entry.file_id)) {
+      setRemoveBusy(true);
+      const res = await act("forgetDocument", entry.file_id);
+      setRemoveBusy(false);
+      if (res?.status !== "success") {
+        setRemoving(null);
+        toast.add({ title: res?.message ?? "Error", type: "danger" });
+        return;
+      }
     }
-    onRemoved(entry, saved ? (res.data?.row ?? null) : null);
+    setRemoving(null);
+    onRemoved(entry);
   };
 
-  const removable = (entry) => (saved ? canRemoveSaved : canAdd) && Boolean(entry?.file_id);
+  const removable = (entry) => Boolean(entry?.file_id) && (stored.has(entry.file_id) ? canRemoveSaved : canAdd);
 
   return (
     <Modal open={open} onOpenChange={(o) => !o && !busy && onClose()} title={`${t("doc.title")}${title ? ` — ${title}` : ""}`} className="max-w-2xl">
       <div onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} className="flex flex-col gap-4 text-sm">
         <p className={cn("rounded px-3 py-2 text-xs", saved ? "bg-surface-muted text-foreground-muted" : "bg-warning-subtle text-foreground")}>
-          {saved ? (canAdd ? t("doc.locked") : t("doc.view_only")) : t("doc.pending")}
+          {saved ? (canAdd ? t("doc.save_with_row") : t("doc.view_only")) : t("doc.pending")}
         </p>
 
         {/* The files, by name in the list's order. */}
@@ -143,7 +151,10 @@ export function DocumentsDialog({ open, onClose, title, row, config, canAdd, can
                     <li key={e.file_id} className="flex items-center gap-2 px-3 py-2">
                       <FileText className="size-4 shrink-0 text-brand" aria-hidden />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate font-medium text-foreground" title={e.name}>{e.name}</span>
+                        <span className="flex items-center gap-1.5">
+                          <span className="truncate font-medium text-foreground" title={e.name}>{e.name}</span>
+                          {saved && !stored.has(e.file_id) ? <span className="shrink-0 rounded bg-warning-subtle px-1.5 text-[10px] font-semibold text-foreground">{t("doc.unsaved")}</span> : null}
+                        </span>
                         <span className="block text-[11px] text-foreground-muted">
                           {fileSize(e.size)} · {t("doc.by_at", { by: e.by_name || "—", at: dateTime12(e.at) })}
                         </span>
