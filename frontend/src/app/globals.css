@@ -369,3 +369,13 @@
 .chat-emoji {
   font-family: var(--font-segoe-ui), var(--font-anek-bangla), var(--font-noto-emoji), system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
 }
+
+/* The toast time bar (components/ui/toast.jsx): full width down to nothing. */
+@keyframes toast-timer {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
