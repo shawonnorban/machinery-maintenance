@@ -222,7 +222,7 @@ class ReportApiController extends ApiController
 
         $reports = [];
         foreach (self::PENDING_TYPES as $type) {
-            $details = self::PENDING_DETAILS[$type];
+            $details = array_values(array_filter(self::PENDING_DETAILS[$type], fn ($k) => ! isset($this->hidden[$k])));
             $list = OrderPending::rows($rows, $type)->map(function ($p) use ($date, $today, $details, $join, $text) {
                 $v = $p['values'];
                 $day = isset($v[$date]) ? Formula::day($v[$date]) : null;
@@ -249,8 +249,8 @@ class ReportApiController extends ApiController
             $reports[$type] = [
                 'rows' => $list,
                 'counts' => $counts,
-                'summary' => ['orders' => $list->count(), 'styles' => $styles($list), 'qty' => round((float) $list->sum('qty'), 2), 'value' => round((float) $list->sum('value'), 2)],
-                'buyers' => $list->groupBy('buyer')->sortKeys()->map(fn ($g, $b) => ['buyer' => (string) $b, 'orders' => $g->count(), 'styles' => $styles($g), 'qty' => round((float) $g->sum('qty'), 2), 'value' => round((float) $g->sum('value'), 2)])->values(),
+                'summary' => ['orders' => $list->count(), 'styles' => $styles($list), 'qty' => $this->total($list, 'qty', 'quantity_pcs'), 'value' => $this->total($list, 'value', 'fob_value')],
+                'buyers' => $list->groupBy('buyer')->sortKeys()->map(fn ($g, $b) => ['buyer' => (string) $b, 'orders' => $g->count(), 'styles' => $styles($g), 'qty' => $this->total($g, 'qty', 'quantity_pcs'), 'value' => $this->total($g, 'value', 'fob_value')])->values(),
             ];
         }
         $distinct = fn (array $columns) => $open->flatMap(fn ($v) => array_map(fn ($c) => $text($v[$c] ?? null), $columns))->filter(fn ($x) => $x !== '')->unique()->sort()->values();
@@ -258,8 +258,9 @@ class ReportApiController extends ApiController
         return [
             'basis' => $basis, 'type' => $data['type'] ?? ($basis === 'rfi' ? 'trims_booking_pending' : 'fabric_booking_pending'), 'types' => self::PENDING_TYPES,
             'reports' => $reports,
-            'details' => collect(self::PENDING_DETAILS)->map(fn ($keys) => collect($keys)->map(fn ($k) => ['key' => $k, 'label' => $sheet->column($k)?->label ?? $k, 'date' => str_ends_with($k, '_date')])->values()),
+            'details' => collect(self::PENDING_DETAILS)->map(fn ($keys) => collect($keys)->reject(fn ($k) => isset($this->hidden[$k]))->map(fn ($k) => ['key' => $k, 'label' => $sheet->column($k)?->label ?? $k, 'date' => str_ends_with($k, '_date')])->values()),
             'options' => collect(self::PENDING_FILTERS)->map(fn ($columns) => $distinct($columns)),
+            'hidden' => array_keys($this->hidden),
         ];
     }
 
@@ -343,10 +344,13 @@ class ReportApiController extends ApiController
         $data = $request->validate(['from' => ['nullable', 'date'], 'to' => ['nullable', 'date'], 'kind' => ['nullable', Rule::in(['CREATE', 'EDIT', 'DELETE', 'RECALC'])], 'user' => ['nullable', 'string', 'size:26'], 'q' => ['nullable', 'string', 'max:120'], 'page' => ['nullable', 'integer', 'min:1'],
             // One order's updates (the app's order view, 2026-12-03).
             'order' => ['nullable', 'string', 'size:26']]);
-        $sheet = new Sheet($this->caller()->companyId);
+        $sheet = new Sheet($this->caller()->companyId, $this->caller()->user);
         $labels = $sheet->columns->pluck('label', 'key');
         $users = DB::table('users')->pluck('name', 'id');
+        $hidden = $sheet->hiddenKeys();
         $base = OsChange::query()->whereIn('order_id', $this->scoped(true)->select('id'))
+            // A column hidden from this person (Column Access) is left out of its log too.
+            ->when($hidden !== [], fn ($q) => $q->where(fn ($w) => $w->whereNull('column_key')->orWhereNotIn('column_key', $hidden)))
             ->when($data['order'] ?? null, fn ($q, $o) => $q->where('order_id', $o))
             ->when($data['kind'] ?? null, fn ($q, $k) => $q->where('kind', $k))
             ->when($data['user'] ?? null, fn ($q, $u) => $q->where('changed_by', $u))
@@ -396,7 +400,10 @@ class ReportApiController extends ApiController
         static $cache = [];
         $key = spl_object_id($sheet);
 
-        return $cache[$key] ??= $this->scoped()->get()->map(fn (OsOrder $o) => $sheet->read($o))->values();
+        // Only what this person may see (Column Access): a hidden column counts as blank, its totals as hidden.
+        $this->hidden = array_flip($sheet->hiddenKeys());
+
+        return $cache[$key] ??= $this->scoped()->get()->map(fn (OsOrder $o) => $sheet->shown($sheet->read($o)))->values();
     }
 
     /**
@@ -436,8 +443,22 @@ class ReportApiController extends ApiController
         return OrderPending::shipped($v);
     }
 
-    private function sum(Collection $rows, string $key): float
+    /** A report list's total of one figure; null when its column is hidden from this person. */
+    private function total(Collection $list, string $field, string $key): ?float
     {
+        return isset($this->hidden[$key]) ? null : round((float) $list->sum($field), 2);
+    }
+
+    /** @var array<string, int> columns hidden from the person the report is for */
+    private array $hidden = [];
+
+    /** A column's total; null when the column is hidden from this person (shown as a dash). */
+    private function sum(Collection $rows, string $key): ?float
+    {
+        if (isset($this->hidden[$key])) {
+            return null;
+        }
+
         return round((float) $rows->sum(fn ($v) => Formula::num($v[$key] ?? null) ?? 0), 2);
     }
 

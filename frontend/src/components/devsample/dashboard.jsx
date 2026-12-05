@@ -14,8 +14,8 @@ import { dateTime12 } from "@/lib/clock";
  * each linking to View All filtered to it.
  */
 
-const n0 = (v) => Number(v ?? 0).toLocaleString("en-US", { maximumFractionDigits: 0 });
-const usd = (v) => `$${Number(v ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const n0 = (v) => v === null ? "—" : Number(v ?? 0).toLocaleString("en-US", { maximumFractionDigits: 0 });
+const usd = (v) => v === null ? "—" : `$${Number(v ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const listOf = (key, value) => (value ? `/dev-sample-status/list?f[${key}][]=${encodeURIComponent(value)}` : "/dev-sample-status/list");
 
 function DsDashboard({ data }) {

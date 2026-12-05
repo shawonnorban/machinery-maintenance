@@ -35,10 +35,14 @@ class DsAuditApiController extends ApiController
             'from' => ['nullable', 'date'], 'to' => ['nullable', 'date'], 'kind' => ['nullable', Rule::in(self::KINDS)],
             'user' => ['nullable', 'string', 'size:26'], 'q' => ['nullable', 'string', 'max:120'], 'page' => ['nullable', 'integer', 'min:1'],
         ]);
-        $labels = (new DsSheet($this->caller()->companyId, $this->caller()->user))->columns->pluck('label', 'key');
+        $sheet = new DsSheet($this->caller()->companyId, $this->caller()->user);
+        $labels = $sheet->columns->pluck('label', 'key');
+        $hidden = $sheet->hiddenKeys();
         $users = DB::table('users')->pluck('name', 'id');
         $visible = $this->visible()->withTrashed()->select('id');
         $base = DsChange::query()->whereIn('sample_id', $visible)
+            // A column hidden from this person (Column Access) is left out of its log too.
+            ->when($hidden !== [], fn ($q) => $q->where(fn ($w) => $w->whereNull('column_key')->orWhereNotIn('column_key', $hidden)))
             ->when($data['kind'] ?? null, fn ($q, $k) => $q->where('kind', $k))
             ->when($data['user'] ?? null, fn ($q, $u) => $q->where('changed_by', $u))
             ->when($data['from'] ?? null, fn ($q, $d) => $q->whereRaw("(changed_at at time zone 'Asia/Dhaka')::date >= ?", [$d]))

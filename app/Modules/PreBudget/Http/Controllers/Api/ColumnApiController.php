@@ -385,7 +385,7 @@ class ColumnApiController extends ApiController
         foreach (\App\Modules\PreBudget\Models\PbListValue::LISTS as $list) {
             $out[] = ['value' => "pb:{$list}", 'label' => __('prebudget.cs.source.pb', ['name' => __("prebudget.cs.list.{$list}")])];
         }
-        foreach (LookupTable::query()->visible()->where('active', true)->orderBy('name')->get(['code', 'name']) as $t) {
+        foreach (LookupTable::query()->effective()->where('active', true)->orderBy('name')->get(['code', 'name']) as $t) {
             $out[] = ['value' => "lookup:{$t->code}", 'label' => __('ordersummary.cs.source.lookup', ['name' => $t->name])];
         }
 

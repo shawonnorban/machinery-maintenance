@@ -457,8 +457,7 @@ class OrderSummaryTest extends TestCase
             ['user_id' => $this->merchA->id, 'buyer_ids' => [$this->hm]], ['user_id' => $this->merchB->id, 'buyer_ids' => [$this->next]],
         ]])->assertCreated();
         MailService::query()->create(['company_id' => $this->delta->id, 'service_name' => 'Office SMTP', 'smtp_host' => 'smtp.test', 'port' => 587, 'smtp_username' => 'erp@delta.test', 'password_env' => 'OS_TEST_SMTP_PASS', 'encryption' => 'tls', 'from_address' => 'erp@delta.test', 'from_name' => 'Delta ERP', 'is_default' => true, 'active' => true]);
-        // The instant mail (JOB / PO / Shipment ID) is off here: this test is the timed edit mail alone.
-        $this->api($this->owner)->putJson('/api/v1/order-summary/mail-settings', ['enabled' => true, 'times' => ['10:00', '18:00'], 'instant_enabled' => false])->assertOk();
+        $this->api($this->owner)->putJson('/api/v1/order-summary/mail-settings', ['enabled' => true, 'times' => ['10:00', '18:00']])->assertOk();
         OsMailSetting::query()->update(['last_slot' => null]);
 
         $rows = $this->api($this->owner)->postJson('/api/v1/order-summary/orders', ['rows' => [['values' => $this->order()], ['values' => $this->order(['buyer' => 'Next'])]]])->json('data.rows');
@@ -479,47 +478,23 @@ class OrderSummaryTest extends TestCase
         $this->assertTrue(OsChange::query()->where('kind', 'CREATE')->whereNull('mailed_at')->exists());
     }
 
-    public function test_job_po_and_shipment_numbers_added_or_changed_are_mailed_at_once(): void
+    public function test_nothing_is_mailed_at_once_on_save_only_at_the_set_times(): void
     {
         Mail::fake();
         $dept = (string) Str::ulid();
         $unit = TenantFixture::factory($this->delta, 'Dhaka Unit 1', 'FAC01');
         DB::table('departments')->insert(['id' => $dept, 'company_id' => $this->delta->id, 'factory_id' => $unit->id, 'name' => 'Merchandising', 'code' => 'MER', 'created_at' => now(), 'updated_at' => now()]);
         $this->api($this->owner)->postJson('/api/v1/order-summary/teams', ['name' => 'Team Alpha', 'department_id' => $dept, 'team_head_id' => $this->teamHead->id, 'members' => [
-            ['user_id' => $this->merchA->id, 'buyer_ids' => [$this->hm]], ['user_id' => $this->merchB->id, 'buyer_ids' => [$this->next]],
+            ['user_id' => $this->merchA->id, 'buyer_ids' => [$this->hm]],
         ]])->assertCreated();
-        // On by default, for the three columns.
-        $set = $this->api($this->owner)->getJson('/api/v1/order-summary/mail-settings')->assertOk()->json('data');
-        $this->assertTrue($set['instant_enabled']);
-        $this->assertSame(['job_no', 'po_number', 'shipment_id_number'], $set['instant_columns']);
-        // No mail service yet: nothing goes, nothing breaks.
-        $this->api($this->owner)->postJson('/api/v1/order-summary/orders', ['rows' => [['values' => $this->order(['job_no' => ['J-0']])]]])->assertCreated();
-        Mail::assertNothingSent();
         MailService::query()->create(['company_id' => $this->delta->id, 'service_name' => 'Office SMTP', 'smtp_host' => 'smtp.test', 'port' => 587, 'smtp_username' => 'erp@delta.test', 'password_env' => 'OS_TEST_SMTP_PASS', 'encryption' => 'tls', 'from_address' => 'erp@delta.test', 'from_name' => 'Delta ERP', 'is_default' => true, 'active' => true]);
 
-        // A new H&M order (one JOB No, two POs): Karim (H&M) and the team head are told; Rahim (Next) and the owner who saved are not.
-        $row = $this->api($this->owner)->postJson('/api/v1/order-summary/orders', ['rows' => [['values' => $this->order(['job_no' => ['J-101'], 'po_number' => ['PO-9', 'PO-8']])]]])->assertCreated()->json('data.rows.0');
-        $this->assertSame(['J-101'], $row['values']['job_no']);
-        Mail::assertSent(OrderEditDigestMail::class, fn ($m) => $m->hasTo('karim@delta.test') && str_contains($m->body, 'J-101') && str_contains($m->body, 'PO-9, PO-8') && str_contains((string) $m->subjectLine, 'JOB No'));
-        Mail::assertSent(OrderEditDigestMail::class, fn ($m) => $m->hasTo('teamhead@delta.test'));
-        Mail::assertNotSent(OrderEditDigestMail::class, fn ($m) => $m->hasTo('rahim@delta.test') || $m->hasTo('owner@delta.test'));
-        $before = count(Mail::sent(OrderEditDigestMail::class));
-
-        // Karim adds a shipment ID: the team head is told, Karim himself is not.
-        $this->api($this->merchA)->patchJson('/api/v1/order-summary/orders', ['rows' => [['id' => $row['id'], 'version' => $row['version'], 'values' => ['shipment_id_number' => ['SH-1'], 'remarks' => 'x']]]])->assertOk();
-        $mails = Mail::sent(OrderEditDigestMail::class);
-        $this->assertCount($before + 1, $mails);
-        $last = $mails->last();
-        $this->assertTrue($last->hasTo('teamhead@delta.test'));
-        $this->assertStringContainsString('SH-1', $last->body);
-        $this->assertStringNotContainsString('Remarks', $last->body);
-
-        // Another column alone is not mailed at once; turned off, nothing is.
-        $this->api($this->owner)->patchJson('/api/v1/order-summary/orders', ['rows' => [['id' => $row['id'], 'version' => $row['version'] + 1, 'values' => ['remarks' => 'y']]]])->assertOk();
-        $this->assertCount($before + 1, Mail::sent(OrderEditDigestMail::class));
-        $this->api($this->owner)->putJson('/api/v1/order-summary/mail-settings', ['enabled' => false, 'times' => [], 'instant_enabled' => false])->assertOk();
-        $this->api($this->owner)->patchJson('/api/v1/order-summary/orders', ['rows' => [['id' => $row['id'], 'version' => $row['version'] + 2, 'values' => ['po_number' => ['PO-9', 'PO-10']]]]])->assertOk();
-        $this->assertCount($before + 1, Mail::sent(OrderEditDigestMail::class));
+        // The instant mail is gone (user, 2026-12-05: too many mails): JOB No, PO and Shipment ID wait for the day's mail like the rest.
+        $this->assertArrayNotHasKey('instant_enabled', $this->api($this->owner)->getJson('/api/v1/order-summary/mail-settings')->json('data'));
+        $row = $this->api($this->owner)->postJson('/api/v1/order-summary/orders', ['rows' => [['values' => $this->order(['job_no' => ['J-101']])]]])->assertCreated()->json('data.rows.0');
+        $this->api($this->merchA)->patchJson('/api/v1/order-summary/orders', ['rows' => [['id' => $row['id'], 'version' => $row['version'], 'values' => ['shipment_id_number' => ['SH-1'], 'po_number' => ['PO-9']]]]])->assertOk();
+        Mail::assertNothingSent();
+        $this->assertSame(2, OsChange::query()->where('kind', 'EDIT')->whereIn('column_key', ['shipment_id_number', 'po_number'])->whereNull('mailed_at')->count());
     }
 
     public function test_the_job_no_dialog_offers_this_years_next_serial_of_the_factory(): void
@@ -780,6 +755,185 @@ class OrderSummaryTest extends TestCase
         $this->assertStringContainsString('PO wise LDD/ETD', $refused);
         $this->assertStringContainsString('Shipment Mode', $refused);
         $this->api($this->owner)->postJson('/api/v1/order-summary/orders', ['rows' => [['values' => $this->order(['po_wise_ldd_etd' => '2026-12-20', 'shipment_mode' => 'FOB SEA'])]]])->assertCreated();
+    }
+
+    public function test_every_column_can_be_mailed_in_the_day_mail_the_admin_designed(): void
+    {
+        Mail::fake();
+        CarbonImmutable::setTestNow(CarbonImmutable::now('Asia/Dhaka')->setTime(9, 0)->utc());
+        \Illuminate\Support\Carbon::setTestNow(CarbonImmutable::now());
+        $dept = (string) Str::ulid();
+        $unit = TenantFixture::factory($this->delta, 'Dhaka Unit 1', 'FAC01');
+        DB::table('departments')->insert(['id' => $dept, 'company_id' => $this->delta->id, 'factory_id' => $unit->id, 'name' => 'Merchandising', 'code' => 'MER', 'created_at' => now(), 'updated_at' => now()]);
+        $this->api($this->owner)->postJson('/api/v1/order-summary/teams', ['name' => 'Team Alpha', 'department_id' => $dept, 'team_head_id' => $this->teamHead->id, 'members' => [
+            ['user_id' => $this->merchA->id, 'buyer_ids' => [$this->hm]], ['user_id' => $this->merchB->id, 'buyer_ids' => [$this->next]],
+        ]])->assertCreated();
+        MailService::query()->create(['company_id' => $this->delta->id, 'service_name' => 'Office SMTP', 'smtp_host' => 'smtp.test', 'port' => 587, 'smtp_username' => 'erp@delta.test', 'password_env' => 'OS_TEST_SMTP_PASS', 'encryption' => 'tls', 'from_address' => 'erp@delta.test', 'from_name' => 'Delta ERP', 'is_default' => true, 'active' => true]);
+
+        // Every column is offered — formulas, Document, Budget Status — but SSL and Last Update; grouped by Department unless changed.
+        $set = $this->api($this->owner)->getJson('/api/v1/order-summary/mail-settings')->assertOk()->json('data');
+        $offered = array_column($set['columns'], 'value');
+        foreach (['fob_value', 'days_left_in_hand', 'documents', 'budget_status', 'remarks'] as $k) {
+            $this->assertContains($k, $offered);
+        }
+        $this->assertNotContains('serial_no', $offered);
+        $this->assertNotContains('last_update', $offered);
+        $this->assertSame('department', $set['template']['group_by']);
+        $this->assertContains('department', array_column($set['group_columns'], 'value'));
+
+        $this->api($this->owner)->putJson('/api/v1/order-summary/mail-settings', [
+            'enabled' => true, 'times' => ['10:00'],
+            'template' => [
+                'subject' => '[{company}] {count} changes for {name}', 'intro' => 'Hello {name}', 'heading' => ['style_number_name', 'bogus'], 'group_by' => 'department',
+                'phrases' => ['po_number' => 'PO {after}', 'remarks' => 'Note: {after}', 'bogus' => 'x', 'serial_no' => 'y', 'item' => '  '],
+                'show' => ['by', 'nope'], 'color' => '#0E7490', 'signature' => 'MIS Team',
+            ],
+        ])->assertOk();
+        OsMailSetting::query()->update(['last_slot' => null]);
+        $saved = $this->api($this->owner)->getJson('/api/v1/order-summary/mail-settings')->json('data.template');
+        $this->assertSame(['style_number_name'], $saved['heading']);
+        $this->assertSame(['po_number' => 'PO {after}', 'remarks' => 'Note: {after}'], $saved['phrases']);
+        $this->assertSame(['by'], $saved['show']);
+        $this->assertSame('#0e7490', $saved['color']);
+        $this->assertSame([], $saved['columns']);
+
+        // The preview draws the template as sent.
+        $pv = $this->api($this->owner)->postJson('/api/v1/order-summary/mail-settings/preview', ['template' => $saved])->assertOk()->json('data');
+        $this->assertStringContainsString('Delta Apparels Ltd', $pv['subject']);
+        $this->assertStringContainsString('MIS Team', $pv['html']);
+
+        // Two H&M orders in two departments, edited through the day.
+        $rows = $this->api($this->owner)->postJson('/api/v1/order-summary/orders', ['rows' => [
+            ['values' => $this->order(['department' => 'Mens', 'style_number_name' => ['2241405 Solid NOS']])],
+            ['values' => $this->order(['department' => 'Kids', 'style_number_name' => ['2266846 QEI']])],
+        ]])->assertCreated()->json('data.rows');
+        [$a, $b] = $rows;
+        $this->api($this->owner)->patchJson('/api/v1/order-summary/orders', ['rows' => [
+            ['id' => $a['id'], 'version' => $a['version'], 'values' => ['remarks' => 'Fabric late', 'po_number' => ['PO-77']]],
+            ['id' => $b['id'], 'version' => $b['version'], 'values' => ['season_quarter' => 'AW-26', 'quantity_ticket' => 3000]],
+        ]])->assertOk();
+        $this->api($this->owner)->patchJson('/api/v1/order-summary/orders', ['rows' => [
+            ['id' => $a['id'], 'version' => $a['version'] + 1, 'values' => ['remarks' => 'Fabric in']],
+            ['id' => $b['id'], 'version' => $b['version'] + 1, 'values' => ['season_quarter' => 'SS-26']],
+        ]])->assertOk();
+        Mail::assertNothingSent(); // nothing at once
+
+        // 10:05 Dhaka: one mail each with the whole day (Karim + the team head; Rahim's Next has nothing).
+        $this->assertSame(2, MailDigest::run($this->delta->id, CarbonImmutable::now('Asia/Dhaka')->setTime(10, 5)->utc())['sent']);
+        $sa = $a['serial_no'];
+        $sb = $b['serial_no'];
+        Mail::assertSent(OrderEditDigestMail::class, function ($m) use ($sa, $sb) {
+            $body = $m->body;
+
+            return $m->hasTo('karim@delta.test')
+                && str_starts_with((string) $m->subjectLine, '[Delta Apparels Ltd] ') && str_ends_with((string) $m->subjectLine, ' changes for '.$this->merchA->name)
+                && str_contains($body, 'Hello '.$this->merchA->name)
+                // Grouped by Department, each order under its heading, each change in the column's sentence.
+                && str_contains($body, '>Department<') && str_contains($body, '>Mens<') && str_contains($body, '>Kids<')
+                && str_contains($body, '2241405 Solid NOS') && str_contains($body, '2266846 QEI')
+                && str_contains($body, 'PO <b>PO-77</b>') && str_contains($body, 'Note: <b>Fabric in</b>')
+                // The day's first value to its last: the remark's middle step and a season set back are not told.
+                && ! str_contains($body, 'Fabric late') && ! str_contains($body, 'AW-26')
+                && str_contains($body, 'Quantity (Ticket)')
+                // Links to the sheet holding just those orders: each order, and all of them.
+                && str_contains($body, '/order-summary/list?f%5Bserial_no%5D%5B%5D='.$sa.'"')
+                && str_contains($body, '/order-summary/list?f%5Bserial_no%5D%5B%5D='.min($sa, $sb).'&amp;f%5Bserial_no%5D%5B%5D='.max($sa, $sb).'"')
+                && str_contains($body, 'By: '.$this->owner->name) && str_contains($body, 'MIS Team') && str_contains($body, '#0e7490');
+        });
+        Mail::assertNotSent(OrderEditDigestMail::class, fn ($m) => $m->hasTo('rahim@delta.test'));
+        $this->assertSame(0, OsChange::query()->where('kind', 'EDIT')->whereNull('mailed_at')->count());
+
+        // The link opens the sheet on just that order.
+        $this->assertSame([$sa], array_column($this->api($this->merchA)->getJson('/api/v1/order-summary/orders?f[serial_no][]='.$sa)->assertOk()->json('data.rows'), 'serial_no'));
+
+        // Budget Status: the first look only notes; a requisition completed is a change, logged — and told in the next mail, not at once.
+        Mail::fake();
+        $this->assertSame(0, \App\Modules\OrderSummary\Support\BudgetStatusWatch::sweep($this->delta->id));
+        $req = DB::table('pb_requisitions')->where('os_order_id', $a['id'])->value('id');
+        if ($req) {
+            DB::table('pb_requisitions')->where('id', $req)->update(['status' => 'COMPLETE', 'serial_no' => 1]);
+        } else {
+            DB::table('pb_requisitions')->insert(['id' => (string) Str::ulid(), 'company_id' => $this->delta->id, 'serial_no' => 1, 'entry_type' => 'KNIT', 'status' => 'COMPLETE', 'os_order_id' => $a['id'], 'values' => '{}', 'version' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        }
+        $this->assertSame(1, \App\Modules\OrderSummary\Support\BudgetStatusWatch::sweep($this->delta->id));
+        $logged = OsChange::query()->where('order_id', $a['id'])->where('column_key', 'budget_status')->first();
+        $this->assertSame([null, 'Requisition'], [$logged->old_value, $logged->new_value]);
+        Mail::assertNothingSent();
+        $this->assertSame(0, \App\Modules\OrderSummary\Support\BudgetStatusWatch::sweep($this->delta->id)); // seen now: not twice
+        MailDigest::run($this->delta->id, CarbonImmutable::now(), true);
+        Mail::assertSent(OrderEditDigestMail::class, fn ($m) => $m->hasTo('karim@delta.test') && str_contains($m->body, 'Budget Status') && str_contains($m->body, 'Requisition'));
+    }
+
+    public function test_column_access_profiles_hide_and_lock_columns_for_one_merchandiser_only(): void
+    {
+        Mail::fake();
+        $dept = (string) Str::ulid();
+        $unit = TenantFixture::factory($this->delta, 'Dhaka Unit 1', 'FAC01');
+        DB::table('departments')->insert(['id' => $dept, 'company_id' => $this->delta->id, 'factory_id' => $unit->id, 'name' => 'Merchandising', 'code' => 'MER', 'created_at' => now(), 'updated_at' => now()]);
+        MailService::query()->create(['company_id' => $this->delta->id, 'service_name' => 'Office SMTP', 'smtp_host' => 'smtp.test', 'port' => 587, 'smtp_username' => 'erp@delta.test', 'password_env' => 'OS_TEST_SMTP_PASS', 'encryption' => 'tls', 'from_address' => 'erp@delta.test', 'from_name' => 'Delta ERP', 'is_default' => true, 'active' => true]);
+
+        // A profile: FOB hidden, Remarks view-only (Order Summary); FOB Price hidden on Dev Sample.
+        $pid = $this->api($this->owner)->postJson('/api/v1/order-summary/column-profiles', ['sheet' => 'os', 'name' => 'Junior', 'grants' => ['columns' => ['fob' => 'none', 'remarks' => 'view', 'bogus' => 'none'], 'groups' => []]])->assertCreated()->json('data.id');
+        $dsPid = $this->api($this->owner)->postJson('/api/v1/order-summary/column-profiles', ['sheet' => 'ds', 'name' => 'Junior DS', 'grants' => ['columns' => ['fob_price' => 'none']]])->assertCreated()->json('data.id');
+        $this->api($this->merchA)->getJson('/api/v1/order-summary/column-profiles?sheet=os')->assertForbidden();
+
+        // Karim and Rahim both work H&M; only Karim holds the profile — and the team head, who is never limited.
+        $this->api($this->owner)->postJson('/api/v1/order-summary/teams', ['name' => 'Team Alpha', 'department_id' => $dept, 'team_head_id' => $this->teamHead->id, 'members' => [
+            ['user_id' => $this->merchA->id, 'buyer_ids' => [$this->hm], 'os_profile_id' => $pid, 'ds_profile_id' => $dsPid],
+            ['user_id' => $this->merchB->id, 'buyer_ids' => [$this->hm]],
+            ['user_id' => $this->teamHead->id, 'buyer_ids' => [$this->hm], 'os_profile_id' => $pid],
+        ]])->assertCreated();
+        $list = $this->api($this->owner)->getJson('/api/v1/order-summary/column-profiles?sheet=os')->assertOk()->json('data.profiles.0');
+        $this->assertSame(['fob' => 'none', 'remarks' => 'view'], $list['grants']['columns']);
+        $this->assertCount(2, $list['users']);
+        $team = $this->api($this->owner)->getJson('/api/v1/order-summary/teams')->json('data.teams.0.members');
+        $this->assertSame($pid, collect($team)->firstWhere('user_id', $this->merchA->id)['os_profile_id']);
+
+        $row = $this->api($this->owner)->postJson('/api/v1/order-summary/orders', ['rows' => [['values' => $this->order(['fob' => 1.69, 'remarks' => 'First'])]]])->assertCreated()->json('data.rows.0');
+
+        // Karim: FOB and what is worked out from it (FOB Value) are gone everywhere; Remarks is view-only.
+        $meta = collect($this->api($this->merchA)->getJson('/api/v1/order-summary/meta')->json('data.columns'))->keyBy('key');
+        $this->assertFalse($meta->has('fob'));
+        $this->assertFalse($meta->has('fob_value'));
+        $this->assertSame('view', $meta['remarks']['access']);
+        $mine = $this->api($this->merchA)->getJson('/api/v1/order-summary/orders?all=1')->assertOk()->json('data');
+        $this->assertArrayNotHasKey('fob', $mine['rows'][0]['values']);
+        $this->assertArrayNotHasKey('fob_value', $mine['rows'][0]['values']);
+        $this->assertSame('First', $mine['rows'][0]['values']['remarks']);
+        $this->assertArrayNotHasKey('fob_value', $mine['totals']);
+        $this->assertSame(0, $this->api($this->merchA)->getJson('/api/v1/order-summary/orders?all=1&q=1.69')->json('data.page.total'));
+        $this->api($this->merchA)->patchJson('/api/v1/order-summary/orders', ['rows' => [['id' => $row['id'], 'version' => $row['version'], 'values' => ['remarks' => 'Mine']]]])->assertUnprocessable();
+        $this->api($this->merchA)->patchJson('/api/v1/order-summary/orders', ['rows' => [['id' => $row['id'], 'version' => $row['version'], 'values' => ['fob' => 9]]]])->assertUnprocessable();
+        $this->assertNull($this->api($this->merchA)->getJson('/api/v1/order-summary/dashboard')->json('data.totals.value'));
+
+        // Rahim (no profile) and the team head (never limited) see and edit all of it.
+        $this->assertSame(1, $this->api($this->merchB)->getJson('/api/v1/order-summary/orders?all=1&q=1.69')->json('data.page.total'));
+        $this->assertEqualsWithDelta(1.69, $this->api($this->teamHead)->getJson('/api/v1/order-summary/orders?all=1')->json('data.rows.0.values.fob'), 0.001);
+        $this->assertNotNull($this->api($this->merchB)->getJson('/api/v1/order-summary/dashboard')->json('data.totals.value'));
+
+        // The owner changes FOB: the day's mail tells Rahim, not Karim (nothing he may see changed).
+        Mail::fake();
+        $this->api($this->owner)->patchJson('/api/v1/order-summary/orders', ['rows' => [['id' => $row['id'], 'version' => $row['version'], 'values' => ['fob' => 2.1]]]])->assertOk();
+        MailDigest::run($this->delta->id, CarbonImmutable::now(), true);
+        Mail::assertSent(OrderEditDigestMail::class, fn ($m) => $m->hasTo('rahim@delta.test') && str_contains($m->body, '2.1'));
+        Mail::assertNotSent(OrderEditDigestMail::class, fn ($m) => $m->hasTo('karim@delta.test'));
+        // …and his update log leaves the FOB cells out.
+        $cells = collect($this->api($this->merchA)->getJson('/api/v1/order-summary/audit-log')->json('data.entries'))->flatMap(fn ($e) => $e['cells'])->pluck('column');
+        $this->assertNotContains('FOB', $cells->all());
+        $this->assertContains('Remarks', $cells->all());
+
+        // Dev Sample: the same person, its own profile.
+        $ds = new \App\Modules\DevSample\Support\DsSheet($this->delta->id, $this->merchA);
+        $this->assertSame('none', $ds->access($ds->column('fob_price')));
+        $dsB = new \App\Modules\DevSample\Support\DsSheet($this->delta->id, $this->merchB);
+        $this->assertSame('edit', $dsB->access($dsB->column('fob_price')));
+
+        // The profile taken away in Merchandising Team: Karim is back to everything.
+        $this->api($this->owner)->patchJson('/api/v1/order-summary/teams/'.$this->api($this->owner)->getJson('/api/v1/order-summary/teams')->json('data.teams.0.id'), ['name' => 'Team Alpha', 'department_id' => $dept, 'team_head_id' => $this->teamHead->id, 'members' => [
+            ['user_id' => $this->merchA->id, 'buyer_ids' => [$this->hm], 'os_profile_id' => null],
+            ['user_id' => $this->merchB->id, 'buyer_ids' => [$this->hm]],
+        ]])->assertOk();
+        $this->assertTrue(collect($this->api($this->merchA)->getJson('/api/v1/order-summary/meta')->json('data.columns'))->contains('key', 'fob'));
     }
 
     private function order(array $over = []): array

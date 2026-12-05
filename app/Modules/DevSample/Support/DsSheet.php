@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\DevSample\Support;
 
+use App\Modules\OrderSummary\Support\ColumnProfiles;
 use App\Modules\Identity\Models\LookupTable;
 use App\Modules\Identity\Models\User;
 use App\Modules\Identity\Models\UserRole;
@@ -50,6 +51,12 @@ final class DsSheet
     /** @var array<string, list<array{value: string, label: string}>> */
     private array $options = [];
 
+    /** @var array{groups: array<string, string>, columns: array<string, string>}|null the person's Column Access profile */
+    private ?array $profile = null;
+
+    /** @var array<string, string>|null */
+    private ?array $levels = null;
+
     public function __construct(public readonly string $companyId, public readonly ?User $user = null)
     {
         DsCatalog::ensure($companyId);
@@ -60,6 +67,7 @@ final class DsSheet
         $this->formulas = new FormulaSet($this->columns->mapWithKeys(fn (DsColumn $c) => [$c->key => ['formula' => $c->formula, 'type' => $c->type, 'decimals' => $c->decimals, 'reduce' => $c->pair_reduce]])->all());
         if ($user) {
             $this->roles = array_fill_keys(UserRole::query()->where('company_id', $companyId)->where('user_id', $user->id)->pluck('role_id')->map(fn ($id) => (string) $id)->all(), true);
+            $this->profile = ColumnProfiles::for('ds', $companyId, (string) $user->id);
         }
     }
 
@@ -76,30 +84,25 @@ final class DsSheet
     /** none, view or edit — as Order Summary: role grants in Column Setup, formula and system columns read-only. */
     public function access(DsColumn $c): string
     {
-        $grant = 'edit';
-        if ($this->roles !== null && ! empty($c->role_access)) {
-            $grant = 'none';
-            foreach ($c->role_access as $role => $g) {
-                if (isset($this->roles[(string) $role])) {
-                    $grant = self::wider($grant, (string) $g);
-                }
-            }
-            if (array_diff_key($this->roles, $c->role_access) !== []) {
-                $grant = 'edit';
-            }
-        }
-        if ($grant === 'edit' && ($this->formulas->isFormula($c->key) || $c->type === 'system')) {
-            return 'view';
-        }
-
-        return $grant;
+        return $this->levels()[$c->key] ?? 'edit';
     }
 
-    private static function wider(string $a, string $b): string
+    /** Every column's level for this person, worked out once (ColumnProfiles). @return array<string, string> */
+    public function levels(): array
     {
-        $rank = ['none' => 0, 'view' => 1, 'edit' => 2];
+        return $this->levels ??= ColumnProfiles::levels($this->columns, $this->groups, $this->formulas, $this->roles, $this->profile);
+    }
 
-        return ($rank[$b] ?? 0) > ($rank[$a] ?? 0) ? $b : $a;
+    /** The column keys hidden from this person. @return list<string> */
+    public function hiddenKeys(): array
+    {
+        return array_keys(array_filter($this->levels(), fn ($l) => $l === 'none'));
+    }
+
+    /** A row's values without what this person may not see. @param array<string, mixed> $values @return array<string, mixed> */
+    public function shown(array $values): array
+    {
+        return array_diff_key($values, array_flip($this->hiddenKeys()));
     }
 
     /** @return Collection<int, DsColumn> */

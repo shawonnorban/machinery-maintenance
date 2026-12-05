@@ -12,4 +12,4 @@
 
 ## নোট
 
-_এই মডিউলের ক্রস-কাটিং সিদ্ধান্ত এখানে লেখা হবে।_
+**কলাম অনুমতি — Column Access (২০২৬-১২-০৫):** Order Summary-র মতো একই নিয়ম — Setup → Column Access-এ Hidden / View / Edit প্রোফাইল, Merchandising Team-এ প্রতিটা member-কে "Dev Sample কলাম" প্রোফাইল দেওয়া হয়; Team Head, Department Head আর Admin সব দেখে; সেট না করা ও নতুন কলাম খোলা; রোল-অনুমতি পাশাপাশি থাকে। পুরো নিয়ম: [Order Summary → কলাম অনুমতি](../32_Order_Summary/00_Index.md)।

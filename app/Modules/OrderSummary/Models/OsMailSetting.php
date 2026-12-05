@@ -16,10 +16,10 @@ class OsMailSetting extends BaseModel
 
     protected $table = 'os_mail_settings';
 
-    protected $fillable = ['company_id', 'enabled', 'times', 'mail_service_id', 'instant_enabled', 'instant_columns', 'last_sent_at', 'last_slot', 'updated_by'];
+    protected $fillable = ['company_id', 'enabled', 'times', 'mail_service_id', 'instant_enabled', 'instant_columns', 'templates', 'last_sent_at', 'last_slot', 'updated_by'];
 
     protected function casts(): array
     {
-        return ['enabled' => 'boolean', 'times' => 'array', 'last_sent_at' => 'datetime', 'instant_enabled' => 'boolean', 'instant_columns' => 'array'];
+        return ['enabled' => 'boolean', 'times' => 'array', 'last_sent_at' => 'datetime', 'instant_enabled' => 'boolean', 'instant_columns' => 'array', 'templates' => 'array'];
     }
 }

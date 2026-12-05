@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\OrderSummary\Http\Controllers\Api\ColumnApiController;
+use App\Modules\OrderSummary\Http\Controllers\Api\ColumnProfileApiController;
 use App\Modules\OrderSummary\Http\Controllers\Api\MailSettingApiController;
 use App\Modules\OrderSummary\Http\Controllers\Api\OrderApiController;
 use App\Modules\OrderSummary\Http\Controllers\Api\ReportApiController;
@@ -47,6 +48,12 @@ Route::middleware(['api.auth', 'throttle:api'])->prefix('order-summary')->name('
     Route::post('/groups', [ColumnApiController::class, 'storeGroup'])->name('groups.store');
     Route::patch('/groups/{group}', [ColumnApiController::class, 'updateGroup'])->name('groups.update');
 
+    // Column Access profiles (2026-12-05), for Order Summary and Dev Sample Status (?sheet=os|ds).
+    Route::get('/column-profiles', [ColumnProfileApiController::class, 'index'])->name('column-profiles.index');
+    Route::post('/column-profiles', [ColumnProfileApiController::class, 'store'])->name('column-profiles.store');
+    Route::put('/column-profiles/{profile}', [ColumnProfileApiController::class, 'update'])->name('column-profiles.update');
+    Route::delete('/column-profiles/{profile}', [ColumnProfileApiController::class, 'destroy'])->name('column-profiles.destroy');
+
     Route::get('/teams', [TeamApiController::class, 'index'])->name('teams.index');
     Route::put('/department-heads', [TeamApiController::class, 'heads'])->name('teams.heads');
     Route::post('/teams', [TeamApiController::class, 'store'])->name('teams.store');
@@ -56,6 +63,8 @@ Route::middleware(['api.auth', 'throttle:api'])->prefix('order-summary')->name('
     Route::get('/mail-settings', [MailSettingApiController::class, 'show'])->name('mail.show');
     Route::put('/mail-settings', [MailSettingApiController::class, 'save'])->name('mail.save');
     Route::post('/mail-settings/send-now', [MailSettingApiController::class, 'sendNow'])->name('mail.send-now');
+    Route::post('/mail-settings/preview', [MailSettingApiController::class, 'preview'])->name('mail.preview');
+    Route::post('/mail-settings/test', [MailSettingApiController::class, 'test'])->name('mail.test');
 
     Route::get('/dashboard', [ReportApiController::class, 'dashboard'])->name('dashboard');
     Route::get('/reports/pending-summary', [ReportApiController::class, 'pendingSummary'])->name('reports.pending-summary');

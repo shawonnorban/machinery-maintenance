@@ -9,7 +9,6 @@ use App\Modules\OrderSummary\Models\OsChange;
 use App\Modules\OrderSummary\Models\OsMailSetting;
 use App\Modules\OrderSummary\Models\OsOrder;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 
@@ -65,14 +64,15 @@ final class MailDigest
             return ['sent' => 0, 'changes' => 0, 'skipped' => 'no_mail_service'];
         }
         $changes = OsChange::query()->where('company_id', $companyId)->where('kind', 'EDIT')->whereNull('mailed_at')->where('changed_at', '<=', $now)->orderBy('changed_at')->get();
+        // The template may carry only some columns' edits; the rest are passed over, marked as mailed all the same.
+        $template = MailTemplate::of($s, 'digest');
+        $mailed = $template['columns'] === [] ? $changes : $changes->filter(fn ($c) => in_array($c->column_key, $template['columns'], true))->values();
         $sent = 0;
-        if ($changes->isNotEmpty()) {
-            $sheet = new Sheet($companyId);
-            $labels = $sheet->columns->pluck('label', 'key');
-            $orders = OsOrder::withTrashed()->whereKey($changes->pluck('order_id')->unique())->get()->keyBy('id');
+        if ($mailed->isNotEmpty()) {
+            $orders = OsOrder::withTrashed()->whereKey($mailed->pluck('order_id')->unique())->get()->keyBy('id');
             $users = DB::table('users')->pluck('name', 'id');
             $byUser = [];
-            foreach ($changes->groupBy('buyer_id') as $buyer => $rows) {
+            foreach ($mailed->groupBy('buyer_id') as $buyer => $rows) {
                 if ($buyer === '' || $buyer === null) {
                     continue;
                 }
@@ -82,11 +82,18 @@ final class MailDigest
             }
             $mailer = self::mailer($service);
             $emails = DB::table('users')->whereIn('id', array_keys($byUser))->where('status', 'ACTIVE')->pluck('email', 'id');
+            $company = MailTemplate::company($companyId);
             foreach ($byUser as $userId => $rows) {
                 if (empty($emails[$userId])) {
                     continue;
                 }
-                $mailer->to($emails[$userId])->send(new OrderEditDigestMail(self::html($rows, $orders, $labels, $users), $service, count($rows)));
+                // Only the columns this person may see (Column Access); nothing left, no mail.
+                [$mine, $rows] = MailTemplate::forPerson($companyId, (string) $userId, $rows);
+                if ($rows->isEmpty()) {
+                    continue;
+                }
+                [$subject, $html] = MailTemplate::render($template, $rows, $orders, $mine, $users, ['name' => $users[$userId] ?? '', 'company' => $company]);
+                $mailer->to($emails[$userId])->send(new OrderEditDigestMail($html, $service, count($rows), $subject));
                 $sent++;
             }
         }
@@ -108,27 +115,5 @@ final class MailDigest
         ]]);
 
         return Mail::mailer($name);
-    }
-
-    /** The mail's body: order by order, the changed cells. */
-    public static function html(Collection $rows, Collection $orders, Collection $labels, Collection $users, ?string $intro = null): string
-    {
-        $e = fn ($v) => htmlspecialchars((string) $v, ENT_QUOTES);
-        $tz = Sheet::TIMEZONE;
-        $out = '<div style="font:13px Segoe UI,Arial,sans-serif;color:#111827"><p>'.$e($intro ?? __('ordersummary.mail.intro', ['count' => $rows->count()])).'</p>';
-        foreach ($rows->sortBy('changed_at')->groupBy('order_id') as $orderId => $cells) {
-            $o = $orders[$orderId] ?? null;
-            $v = $o?->values ?? [];
-            $title = implode(' · ', array_filter(['#'.($o?->serial_no ?? '?'), $v['buyer'] ?? null, implode(', ', (array) ($v['style_number_name'] ?? [])), implode(', ', (array) ($v['job_no'] ?? [])), implode(', ', (array) ($v['po_number'] ?? []))]));
-            $out .= '<h3 style="margin:18px 0 6px;font-size:14px;color:#4f46e5">'.$e($title).'</h3>'
-                .'<table cellpadding="6" cellspacing="0" style="border-collapse:collapse;width:100%;font-size:12px"><tr style="background:#eef2ff">'
-                .'<th align="left">'.$e(__('ordersummary.mail.column')).'</th><th align="left">'.$e(__('ordersummary.mail.before')).'</th><th align="left">'.$e(__('ordersummary.mail.after')).'</th><th align="left">'.$e(__('ordersummary.mail.by')).'</th><th align="left">'.$e(__('ordersummary.mail.at')).'</th></tr>';
-            foreach ($cells as $c) {
-                $out .= '<tr style="border-top:1px solid #e5e7eb"><td>'.$e($labels[$c->column_key] ?? $c->column_key).'</td><td style="color:#b91c1c">'.$e($c->old_value ?? '—').'</td><td style="color:#047857">'.$e($c->new_value ?? '—').'</td><td>'.$e($users[$c->changed_by] ?? '—').'</td><td>'.$e($c->changed_at?->setTimezone($tz)->format('d-M-Y h:i A')).'</td></tr>';
-            }
-            $out .= '</table>';
-        }
-
-        return $out.'</div>';
     }
 }

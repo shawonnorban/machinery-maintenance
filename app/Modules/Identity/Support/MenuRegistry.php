@@ -808,6 +808,8 @@ final class MenuRegistry
             ['ORDER_SUMMARY.COLUMNS', 'ORDER_SUMMARY', 'ORDER_SUMMARY.SETUP', 'ordersummary.screens.columns', '/order-summary/columns', 'Columns3', ['ordersummary.view'], ['ordersummary.columns'], true],
             ['ORDER_SUMMARY.TEAMS', 'ORDER_SUMMARY', 'ORDER_SUMMARY.SETUP', 'ordersummary.screens.teams', '/order-summary/teams', 'Users', ['ordersummary.view'], ['ordersummary.team'], true],
             ['ORDER_SUMMARY.MAIL', 'ORDER_SUMMARY', 'ORDER_SUMMARY.SETUP', 'ordersummary.screens.mail', '/order-summary/mail', 'Mail', ['ordersummary.mail.manage'], ['ordersummary.mail'], true],
+            // Column Access profiles (2026-12-05): who of a team sees or edits which columns.
+            ['ORDER_SUMMARY.ACCESS', 'ORDER_SUMMARY', 'ORDER_SUMMARY.SETUP', 'ordersummary.screens.access', '/order-summary/access', 'ShieldCheck', ['ordersummary.columns.manage'], ['ordersummary.columns'], true],
 
             // Pre-Budget (AnnotechERP 33/34), laid out like Order Summary (user, 2026-11-21): Requisition (with the
             // module's Dashboard), Budget, Accessories Budget and Setup (the two Column Setups and Master Data).
@@ -845,6 +847,7 @@ final class MenuRegistry
             ['DEV_SAMPLE.REPORT', 'DEV_SAMPLE', 'DEV_SAMPLE.REPORTS', 'devsample.screens.report', '/dev-sample-status/report', 'ChartPie', ['devsample.report'], [], true],
             ['DEV_SAMPLE.AUDIT', 'DEV_SAMPLE', 'DEV_SAMPLE.REPORTS', 'devsample.screens.audit', '/dev-sample-status/audit', 'History', ['devsample.view'], [], true],
             ['DEV_SAMPLE.COLUMNS', 'DEV_SAMPLE', 'DEV_SAMPLE.SETUP', 'devsample.screens.columns', '/dev-sample-status/columns', 'Columns3', ['devsample.columns.manage'], ['devsample.columns'], true],
+            ['DEV_SAMPLE.ACCESS', 'DEV_SAMPLE', 'DEV_SAMPLE.SETUP', 'devsample.screens.access', '/dev-sample-status/access', 'ShieldCheck', ['devsample.columns.manage'], ['devsample.columns'], true],
 
             // Export Statement (AnnotechERP 35, Norban's MD Sir Export Status), laid out like Order Summary (user, 2026-11-21).
             ['EXPORT_STATEMENT.DASHBOARD', 'EXPORT_STATEMENT', null, 'exportstatement.screens.dashboard', '/export-statement/dashboard', 'LayoutDashboard', ['exportstatement.view'], [], true],

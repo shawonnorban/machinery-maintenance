@@ -14,8 +14,8 @@ import { dateTime12 } from "@/lib/clock";
  * the latest saves — each linking to the sheet or report behind it.
  */
 
-const n0 = (v) => Number(v ?? 0).toLocaleString("en-US", { maximumFractionDigits: 0 });
-const usd = (v) => `$${Number(v ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const n0 = (v) => v === null ? "—" : Number(v ?? 0).toLocaleString("en-US", { maximumFractionDigits: 0 });
+const usd = (v) => v === null ? "—" : `$${Number(v ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /** A days-left bucket's sheet filters (query pairs from the API) as the list's address. */
 function bucketHref(pairs) {

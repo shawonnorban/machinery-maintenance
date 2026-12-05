@@ -93,6 +93,12 @@ final class FormulaSet
         return isset($this->trees[$key]);
     }
 
+    /** @return list<string> the columns a formula column reads (none for a typed column) */
+    public function refs(string $key): array
+    {
+        return isset($this->trees[$key]) ? array_values(array_unique(Formula::refs($this->trees[$key]))) : [];
+    }
+
     public function isVolatile(string $key): bool
     {
         return isset($this->volatile[$key]);

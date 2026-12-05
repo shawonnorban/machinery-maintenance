@@ -33,6 +33,7 @@ function TeamSetup({ data, act }) {
   // Only the departments that have heads or teams; another is added through the picker.
   const used = data.departments.filter((d) => (data.heads[d.value] ?? []).length || data.teams.some((tm) => tm.department_id === d.value));
   const name = (id) => data.users.find((u) => u.value === id)?.label?.replace(/ \(.*\)$/, "") ?? "—";
+  const profileName = (sheet, id) => (id ? (data.profiles?.[sheet] ?? []).find((p) => p.value === id)?.label : null);
   const buyer = (id) => data.buyers.find((b) => b.value === id)?.label ?? id;
   const dept = (id) => data.departments.find((d) => d.value === id)?.label ?? "—";
 
@@ -102,7 +103,11 @@ function TeamSetup({ data, act }) {
               </div>
               <ul className="mt-2 divide-y divide-border text-[12px]">
                 {tm.members.map((m) => (
-                  <li key={m.user_id} className="py-1"><b>{name(m.user_id)}</b> — {m.buyer_ids.map(buyer).join(", ") || <span className="text-foreground-subtle">{t("team.no_buyers")}</span>}</li>
+                  <li key={m.user_id} className="py-1"><b>{name(m.user_id)}</b> — {m.buyer_ids.map(buyer).join(", ") || <span className="text-foreground-subtle">{t("team.no_buyers")}</span>}
+                    {profileName("os", m.os_profile_id) || profileName("ds", m.ds_profile_id) ? (
+                      <span className="ml-2 text-foreground-muted">· {[profileName("os", m.os_profile_id) && `${t("team.os_profile")}: ${profileName("os", m.os_profile_id)}`, profileName("ds", m.ds_profile_id) && `${t("team.ds_profile")}: ${profileName("ds", m.ds_profile_id)}`].filter(Boolean).join(" · ")}</span>
+                    ) : null}
+                  </li>
                 ))}
               </ul>
             </article>
@@ -127,7 +132,7 @@ function TeamEditor({ team, data, t, pending, onClose, onSave }) {
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
   const used = new Set(f.members.map((m) => m.user_id));
   return (
-    <Modal open onOpenChange={(o) => !o && onClose()} title={t(team.id ? "team.edit" : "team.add")} className="max-w-3xl"
+    <Modal open onOpenChange={(o) => !o && onClose()} title={t(team.id ? "team.edit" : "team.add")} className="max-w-5xl"
       footer={<><Button variant="outline" onClick={onClose}>{t("sheet.cancel")}</Button><Button disabled={pending || !f.name.trim()} onClick={() => onSave({ ...f, department_id: f.department_id || null, team_head_id: f.team_head_id || null })}><Save /> {t("sheet.save")}</Button></>}>
       <div className="flex flex-col gap-3 text-[13px]">
         <div className="grid gap-3 sm:grid-cols-3">
@@ -142,17 +147,25 @@ function TeamEditor({ team, data, t, pending, onClose, onSave }) {
         <label className="flex items-center gap-2"><input type="checkbox" checked={f.active} onChange={(e) => set("active", e.target.checked)} /> {t("team.active")}</label>
         <div className="font-semibold">{t("team.merchandisers")}</div>
         {f.members.map((m, i) => (
-          <div key={i} className="grid items-center gap-2 sm:grid-cols-[16rem_1fr_auto]">
+          <div key={i} className="grid items-center gap-2 sm:grid-cols-[13rem_1fr_11rem_11rem_auto]">
             <select className={sel} value={m.user_id} onChange={(e) => set("members", f.members.map((x, j) => (j === i ? { ...x, user_id: e.target.value } : x)))} aria-label={t("team.merchandiser")}>
               <option value="">—</option>
               {data.users.filter((u) => u.value === m.user_id || !used.has(u.value)).map((u) => <option key={u.value} value={u.value}>{u.label}</option>)}
             </select>
             <MultiPick options={data.buyers} value={m.buyer_ids} onChange={(v) => set("members", f.members.map((x, j) => (j === i ? { ...x, buyer_ids: v } : x)))} placeholder={t("team.buyers")} ariaLabel={t("team.buyers")} />
+            {["os", "ds"].map((sh) => (
+              <select key={sh} className={sel} value={m[`${sh}_profile_id`] ?? ""} title={t(`team.${sh}_profile`)} aria-label={t(`team.${sh}_profile`)}
+                onChange={(e) => set("members", f.members.map((x, j) => (j === i ? { ...x, [`${sh}_profile_id`]: e.target.value || null } : x)))}>
+                <option value="">{t(`team.${sh}_profile`)}: {t("team.full")}</option>
+                {(data.profiles?.[sh] ?? []).map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+              </select>
+            ))}
             <Button type="button" variant="ghost" size="sm" onClick={() => set("members", f.members.filter((_, j) => j !== i))} aria-label={t("team.remove")}><X /></Button>
           </div>
         ))}
         <div><Button type="button" size="sm" variant="outline" onClick={() => set("members", [...f.members, { user_id: "", buyer_ids: [] }])}><Plus /> {t("team.add_merchandiser")}</Button></div>
         <p className="text-[12px] text-foreground-muted">{t("team.buyers_hint")}</p>
+        <p className="text-[12px] text-foreground-muted">{t("team.profile_hint")}</p>
       </div>
     </Modal>
   );

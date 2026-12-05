@@ -133,7 +133,7 @@ class DevSampleApiController extends ApiController
             'rows' => collect($page->items())->map(fn (DevSample $s) => $this->row($s, $sheet))->all(),
             'page' => ['current' => $page->currentPage(), 'last' => $page->lastPage(), 'per_page' => $all ? 'all' : $perPage, 'total' => $total, 'all_total' => $this->visible()->count()],
             'totals' => $this->totals(clone $query, $sheet),
-            'stats' => $this->stats(clone $query),
+            'stats' => $this->stats(clone $query, $sheet),
         ]);
     }
 
@@ -149,7 +149,11 @@ class DevSampleApiController extends ApiController
         $label = fn (string $list, string $code) => DevSampleOptions::label($list, $code);
         $pendingLabel = $label('sample_status', 'SUBMISSION_PENDING');
         $today = Carbon::parse(DsSheet::today());
-        $rows = $this->visible()->get(['id', 'values'])->map(fn (DevSample $s) => $s->values ?? []);
+        $sheet = $this->sheet();
+        $hidden = array_flip($sheet->hiddenKeys());
+        // Only what this person may see (Column Access): hidden columns count as blank, their figures as hidden.
+        $rows = $this->visible()->get(['id', 'values'])->map(fn (DevSample $s) => $sheet->shown($s->values ?? []));
+        $hide = fn (array $cols, $v) => array_any($cols, fn ($c) => isset($hidden[$c])) ? null : $v;
         $num = fn (array $v, string $k, string $reduce = 'FIRST') => is_array($v[$k] ?? null) ? FormulaSet::pairsNumber($v[$k], $reduce) : (is_numeric($v[$k] ?? null) ? (float) $v[$k] : null);
         $value = fn (array $v) => ($num($v, 'possible_qty') ?? 0) * ($num($v, 'fob_price') ?? 0);
         $bucket = function (array $v) use ($today): string {
@@ -167,16 +171,16 @@ class DevSampleApiController extends ApiController
         $users = DB::table('users')->pluck('name', 'id');
 
         return ApiResponse::ok([
-            'stats' => $this->stats($this->visible()),
+            'stats' => $this->stats($this->visible(), $sheet),
             'deadline' => collect(['overdue', 'week', 'month', 'later', 'none'])->mapWithKeys(fn ($b) => [$b => $pending->filter(fn ($v) => $bucket($v) === $b)->count()]),
             'by_status' => collect($statuses)->merge($byStatus->keys()->reject(fn ($s) => in_array($s, $statuses, true)))
                 ->map(fn ($s) => ['status' => $s, 'samples' => (int) ($byStatus[$s] ?? 0)])->filter(fn ($r) => $r['samples'] > 0 || $r['status'] !== '')->values(),
             'by_buyer' => $rows->groupBy(fn ($v) => (string) ($v['buyer'] ?? ''))->map(fn ($g, $b) => [
-                'buyer' => $b, 'samples' => $g->count(), 'qty' => (int) round($g->sum(fn ($v) => $num($v, 'sample_qty') ?? 0)),
-                'value' => round($g->sum($value), 2), 'pending' => $g->filter(fn ($v) => ($v['sample_status'] ?? null) === $pendingLabel)->count(),
+                'buyer' => $b, 'samples' => $g->count(), 'qty' => $hide(['sample_qty'], (int) round($g->sum(fn ($v) => $num($v, 'sample_qty') ?? 0))),
+                'value' => $hide(['possible_qty', 'fob_price'], round($g->sum($value), 2)), 'pending' => $g->filter(fn ($v) => ($v['sample_status'] ?? null) === $pendingLabel)->count(),
             ])->sortByDesc('samples')->values(),
             'by_month' => $rows->groupBy(fn ($v) => substr((string) ($v['buyer_requested_date'] ?? ''), 0, 7))->map(fn ($g, $m) => [
-                'month' => $m, 'samples' => $g->count(), 'qty' => (int) round($g->sum(fn ($v) => $num($v, 'sample_qty') ?? 0)),
+                'month' => $m, 'samples' => $g->count(), 'qty' => $hide(['sample_qty'], (int) round($g->sum(fn ($v) => $num($v, 'sample_qty') ?? 0))),
             ])->sortKeys()->values(),
             'recent' => DsChange::query()->whereIn('sample_id', $this->visible()->withTrashed()->select('id'))->where('kind', '!=', 'RECALC')
                 ->orderByDesc('changed_at')->limit(300)->get()->groupBy('batch')->take(8)->map(fn ($g) => [
@@ -373,8 +377,9 @@ class DevSampleApiController extends ApiController
         }
         // The report counts by Norban's codes; the sheet keeps the labels.
         $code = fn (string $list, mixed $label) => $label === null ? null : (array_column(DevSampleOptions::labelled($list), 'value', 'label')[$label] ?? $label);
-        $rows = $query->get(['id', 'values'])->map(function (DevSample $s) use ($code): array {
-            $v = $s->values ?? [];
+        $sheet = $this->sheet();
+        $rows = $query->get(['id', 'values'])->map(function (DevSample $s) use ($code, $sheet): array {
+            $v = $sheet->shown($s->values ?? []); // nothing hidden from this person (Column Access)
 
             return [
                 'buyer' => $v['buyer'] ?? null,
@@ -546,6 +551,8 @@ class DevSampleApiController extends ApiController
         }
         $rows = [];
         $counts = ['overdue' => 0, 'soon' => 0];
+        $sheet = $this->sheet();
+        $shown = fn (array $v) => $sheet->shown($v);
         foreach ($query->limit(500)->get(['id', 'serial_no', 'values']) as $sample) {
             $v = $sample->values ?? [];
             $d = is_string($v['submission_deadline'] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}/', $v['submission_deadline']) ? substr($v['submission_deadline'], 0, 10) : null;
@@ -558,6 +565,7 @@ class DevSampleApiController extends ApiController
             if ($flag) {
                 $counts[$flag]++;
             }
+            $v = $shown($v); // what the phone shows: nothing hidden from this person (Column Access)
             $text = fn (string $k) => \App\Shared\Formula\Formula::text($v[$k] ?? '') ?: null;
             $rows[] = [
                 'serial_no' => $sample->serial_no, 'styling' => $text('styling'), 'buyer' => $text('buyer'), 'customer' => $text('customer_name'),
@@ -613,7 +621,7 @@ class DevSampleApiController extends ApiController
     private function row(DevSample $s, DsSheet $sheet): array
     {
         return [
-            'id' => $s->id, 'serial_no' => $s->serial_no, 'version' => $s->version, 'values' => $sheet->read($s),
+            'id' => $s->id, 'serial_no' => $s->serial_no, 'version' => $s->version, 'values' => $sheet->shown($sheet->read($s)),
             'created_by' => $s->creator?->name, 'updated_by' => $s->updater?->name ?? $s->creator?->name, 'updated_at' => $s->updated_at?->toIso8601String(),
             'artwork_url' => isset($s->values['artwork']) ? "/api/files/{$s->values['artwork']}/download" : null,
         ];
@@ -642,12 +650,17 @@ class DevSampleApiController extends ApiController
         }
         $search = trim((string) $request->input('q', ''));
         if ($search !== '') {
-            $query->whereRaw('LOWER("values"::text) LIKE ?', ['%'.mb_strtolower(addcslashes($search, '\\%_')).'%']);
+            $like = '%'.mb_strtolower(addcslashes($search, '\\%_')).'%';
+            $hidden = $sheet->hiddenKeys();
+            // A column hidden from this person (Column Access) is not searched: a hit would give its value away.
+            $hidden === []
+                ? $query->whereRaw('LOWER("values"::text) LIKE ?', [$like])
+                : $query->whereRaw('exists (select 1 from jsonb_each(ds_samples."values") e where not (e.key = any(?)) and lower(e.value::text) like ?)', ['{'.implode(',', $hidden).'}', $like]);
         }
         foreach ((array) $request->input('f', []) as $key => $list) {
             $key = (string) $key;
             $c = $sheet->column($key);
-            if ($key === $except || (! $c && $key !== 'serial_no') || ($c && $sheet->formulas->isVolatile($key))) {
+            if ($key === $except || (! $c && $key !== 'serial_no') || ($c && ($sheet->formulas->isVolatile($key) || $sheet->access($c) === 'none'))) {
                 continue;
             }
             $list = array_map('strval', (array) $list);
@@ -678,7 +691,7 @@ class DevSampleApiController extends ApiController
         }
         foreach ((array) $request->input('r', []) as $key => $range) {
             $c = $sheet->column((string) $key);
-            if (! $c || $key === $except || $sheet->formulas->isVolatile((string) $key)) {
+            if (! $c || $key === $except || $sheet->formulas->isVolatile((string) $key) || $sheet->access($c) === 'none') {
                 continue;
             }
             $numeric = in_array($c->type, FormulaSet::NUMBER_TYPES, true);
@@ -716,7 +729,27 @@ class DevSampleApiController extends ApiController
      *
      * @return array<string, int|float>
      */
-    private function stats(Builder $query): array
+    private function stats(Builder $query, ?DsSheet $sheet = null): array
+    {
+        $out = $this->rawStats($query);
+        // A figure from a column hidden from this person (Column Access) is hidden too (shown as a dash).
+        $hidden = array_flip($sheet?->hiddenKeys() ?? []);
+        $needs = [
+            'submission_pending' => ['sample_status'], 'submitted' => ['sample_status'], 'order_dropped' => ['order_confirmation'], 'order_confirmed' => ['order_confirmation'],
+            'total_sample_qty' => ['sample_qty'], 'total_possible_qty' => ['possible_qty'], 'avg_target_price' => ['target_price'],
+            'avg_fob_price' => ['fob_price'], 'total_fob_value' => ['fob_price', 'possible_qty'],
+        ];
+        foreach ($needs as $k => $cols) {
+            if (array_any($cols, fn ($c) => isset($hidden[$c]))) {
+                $out[$k] = null;
+            }
+        }
+
+        return $out;
+    }
+
+    /** @return array<string, int|float> */
+    private function rawStats(Builder $query): array
     {
         // A number cell, or a pairs cell's first line (a price's summary level).
         $num = fn (string $k) => "(case jsonb_typeof(\"values\"->'{$k}') when 'number' then (\"values\"->>'{$k}')::numeric"

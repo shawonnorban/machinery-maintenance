@@ -284,7 +284,7 @@ class OrderApiController extends ApiController
                 }
                 $buyer = $this->checkBuyer($sheet, $values, $scope, "rows.{$i}.values.buyer");
                 $o = OsOrder::query()->create(['serial_no' => ++$next, 'buyer_id' => $buyer, 'values' => $values, 'version' => 1, 'created_by' => $by, 'updated_by' => $by]);
-                $sheet->log($o, 'CREATE', $diff, $batch, $by);
+                $sheet->log($o, 'CREATE', $diff + $sheet->volatileDiff([], $values), $batch, $by);
                 $out[] = $o;
             }
 
@@ -374,7 +374,7 @@ class OrderApiController extends ApiController
                 $values = $sheet->formulas->apply($src->values ?? [], Sheet::today());
                 unset($values[OrderDocuments::KEY]); // the copy starts without the original's files
                 $o = OsOrder::query()->create(['serial_no' => ++$next, 'buyer_id' => $src->buyer_id, 'values' => $values, 'version' => 1, 'created_by' => $by, 'updated_by' => $by]);
-                $sheet->log($o, 'CREATE', $sheet->diff([], $values), $batch, $by);
+                $sheet->log($o, 'CREATE', $sheet->diff([], $values) + $sheet->volatileDiff([], $values), $batch, $by);
                 $out[] = $o;
             }
 
@@ -438,7 +438,7 @@ class OrderApiController extends ApiController
                 }
                 $values = $sheet->formulas->apply($values, $today);
                 $o = OsOrder::query()->create(['serial_no' => ++$next, 'buyer_id' => $src->buyer_id, 'values' => $values, 'version' => 1, 'created_by' => $by, 'updated_by' => $by]);
-                $sheet->log($o, 'CREATE', $sheet->diff([], $values), $batch, $by);
+                $sheet->log($o, 'CREATE', $sheet->diff([], $values) + $sheet->volatileDiff([], $values), $batch, $by);
                 $out[] = $o;
             }
 
@@ -614,6 +614,7 @@ class OrderApiController extends ApiController
             foreach ($flags as $k => $on) {
                 $counts[$k] += $on ? 1 : 0;
             }
+            $v = $sheet->shown($v); // what the phone shows: nothing hidden from this person (Column Access)
             $rows[] = [
                 'serial_no' => $o->serial_no, 'buyer' => Formula::text($v['buyer'] ?? '') ?: null, 'style' => Formula::text($v['style_number_name'] ?? '') ?: null,
                 'job_no' => Formula::text($v['job_no'] ?? '') ?: null, 'item' => Formula::text($v['item'] ?? '') ?: null, 'department' => Formula::text($v['department'] ?? '') ?: null,
@@ -680,6 +681,8 @@ class OrderApiController extends ApiController
         }
         unset($input[OrderDocuments::KEY]);
         [$values, $diff] = $sheet->put($o->values ?? [], $input, $field);
+        // Day-dependent formulas (Days Left…) the save moved: logged too, so they can be mailed (user, 2026-12-05).
+        $diff += $sheet->volatileDiff($o->values ?? [], $values);
         if ($docs !== null && ($docs[1] !== [] || $docs[2] !== [])) {
             $values[OrderDocuments::KEY] = $docs[0];
             // Logged as one more cell of this save: what went, what came ("Tech Pack: techpack.pdf").
@@ -717,7 +720,7 @@ class OrderApiController extends ApiController
     private function row(OsOrder $o, Sheet $sheet): array
     {
         return [
-            'id' => $o->id, 'serial_no' => $o->serial_no, 'version' => $o->version, 'values' => array_filter([...$sheet->read($o), OrderStatus::KEY => OrderStatus::of($o)], fn ($v) => $v !== null),
+            'id' => $o->id, 'serial_no' => $o->serial_no, 'version' => $o->version, 'values' => $sheet->shown(array_filter([...$sheet->read($o), OrderStatus::KEY => OrderStatus::of($o)], fn ($v) => $v !== null)),
             'created_by' => $o->creator?->name, 'updated_by' => $o->updater?->name ?? $o->creator?->name, 'updated_at' => $o->updated_at?->toIso8601String(),
             'artwork_url' => isset($o->values['artwork']) ? "/api/files/{$o->values['artwork']}/download" : null,
             'artwork_thumb' => $this->thumbs[$o->values['artwork'] ?? ''] ?? null,
@@ -746,7 +749,12 @@ class OrderApiController extends ApiController
         }
         $search = trim((string) $request->input('q', ''));
         if ($search !== '') {
-            $query->whereRaw('LOWER("values"::text) LIKE ?', ['%'.mb_strtolower(addcslashes($search, '\\%_')).'%']);
+            $like = '%'.mb_strtolower(addcslashes($search, '\\%_')).'%';
+            $hidden = $sheet->hiddenKeys();
+            // A column hidden from this person (Column Access) is not searched: a hit would give its value away.
+            $hidden === []
+                ? $query->whereRaw('LOWER("values"::text) LIKE ?', [$like])
+                : $query->whereRaw('exists (select 1 from jsonb_each(os_orders."values") e where not (e.key = any(?)) and lower(e.value::text) like ?)', ['{'.implode(',', $hidden).'}', $like]);
         }
         if ($request->filled('season')) {
             $query->whereRaw('"values"->>\'season_quarter\' = ?', [(string) $request->input('season')]);
@@ -755,7 +763,7 @@ class OrderApiController extends ApiController
         foreach ((array) $request->input('f', []) as $key => $list) {
             $key = (string) $key;
             $c = $sheet->column($key);
-            if ($key === $except || (! $c && $key !== 'serial_no')) {
+            if ($key === $except || (! $c && $key !== 'serial_no') || ($c && $sheet->access($c) === 'none')) {
                 continue;
             }
             if ($c && $sheet->formulas->isVolatile($key)) {
@@ -895,7 +903,9 @@ class OrderApiController extends ApiController
         $key = (string) $request->input('sort', '');
         $dir = $request->input('dir') === 'asc' ? 'asc' : 'desc';
         $c = $sheet->column($key);
-        if ($c && ! $sheet->formulas->isVolatile($key) && ! in_array($c->type, ['image', 'system', 'documents'], true)) {
+        if ($c && $sheet->access($c) === 'none') {
+            // A hidden column (Column Access) does not order the list: the order would tell its values.
+        } elseif ($c && ! $sheet->formulas->isVolatile($key) && ! in_array($c->type, ['image', 'system', 'documents'], true)) {
             in_array($c->type, FormulaSet::NUMBER_TYPES, true)
                 ? $query->orderByRaw("nullif(\"values\"->>?, '')::numeric {$dir} nulls last", [$key])
                 : $query->orderByRaw("\"values\"->>? {$dir} nulls last", [$key]);

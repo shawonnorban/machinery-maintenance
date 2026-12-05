@@ -6,6 +6,7 @@ declare(strict_types=1);
 return [
     'folders' => ['samples' => 'Samples', 'reports' => 'Reports', 'setup' => 'Setup'],
     'screens' => [
+        'access' => 'Column Access',
         'dashboard' => 'Dashboard',
         'list' => 'View All Dev Sample',
         'new' => 'Add Dev Sample',
@@ -15,6 +16,7 @@ return [
         'audit' => 'Audit Log',
     ],
     'descriptions' => [
+        'access' => 'Profiles of hidden, view-only and editable columns, given to merchandisers in Merchandising Team.',
         'dashboard' => 'The samples at a glance: Norban\'s summary cards, samples to submit by days left to the deadline, samples by status, buyers and requested months, and the latest saves.',
         'list' => 'Every development sample as a sheet: filter any column, tick rows to edit them in place, copy and paste like Excel.',
         'new' => 'New development samples, typed into the sheet like Excel: the buyer\'s request, the sample\'s dates, quantities, quoted prices and status.',

@@ -53,7 +53,8 @@ export function proxy(request) {
 
   if (!hasSession) {
     const loginUrl = new URL("/login", request.url);
-    loginUrl.searchParams.set("from", pathname);
+    // The query kept too: a mailed link (/order-summary/list?f[serial_no][]=…) opens on its own orders after login.
+    loginUrl.searchParams.set("from", pathname + request.nextUrl.search);
     return NextResponse.redirect(loginUrl);
   }
 

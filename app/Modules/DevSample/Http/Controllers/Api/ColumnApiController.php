@@ -361,7 +361,7 @@ class ColumnApiController extends ApiController
         foreach (array_keys(DevSampleOptions::lists()) as $list) {
             $out[] = ['value' => "ds:{$list}", 'label' => __('devsample.cs.source.ds', ['name' => __("devsample.f.{$list}")])];
         }
-        foreach (LookupTable::query()->visible()->where('active', true)->orderBy('name')->get(['code', 'name']) as $t) {
+        foreach (LookupTable::query()->effective()->where('active', true)->orderBy('name')->get(['code', 'name']) as $t) {
             $out[] = ['value' => "lookup:{$t->code}", 'label' => __('ordersummary.cs.source.lookup', ['name' => $t->name])];
         }
 

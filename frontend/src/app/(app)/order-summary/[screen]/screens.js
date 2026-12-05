@@ -6,6 +6,7 @@ import { PendingSummary, BuyerMonthReport, AuditLog } from "@/components/ordersu
 import { ColumnSetup } from "@/components/ordersummary/column-setup";
 import { TeamSetup } from "@/components/ordersummary/teams";
 import { MailSchedule } from "@/components/ordersummary/mail";
+import { ColumnAccess } from "@/components/ordersummary/column-access";
 import { osAction } from "./actions";
 
 // JOB No in the company's form (26NCL00001): the year and the row's Factory fill themselves, the user types the number.
@@ -78,6 +79,10 @@ const SCREENS = {
   },
   teams: async function render() {
     return <TeamSetup data={await apiFetch("/order-summary/teams")} act={osAction} />;
+  },
+  access: async function render({ can }) {
+    if (!can("ordersummary.columns.manage")) forbidden();
+    return <ColumnAccess data={await apiFetch("/order-summary/column-profiles?sheet=os")} act={osAction} />;
   },
   mail: async function render({ can }) {
     if (!can("ordersummary.mail.manage")) forbidden();

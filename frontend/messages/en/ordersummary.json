@@ -5,6 +5,7 @@
         "setup": "Setup"
     },
     "screens": {
+        "access": "Column Access",
         "dashboard": "Dashboard",
         "list": "View All",
         "new": "Create New",
@@ -18,6 +19,7 @@
         "mail": "Mail Schedule"
     },
     "descriptions": {
+        "access": "Profiles of hidden, view-only and editable columns, given to merchandisers in Merchandising Team.",
         "dashboard": "Orders, quantity and value at a glance: days left, buyers, months, what is pending and the latest changes.",
         "list": "The garments order summary & tracking sheet: filter any column, edit in place and save, bulk update, copy and paste like Excel.",
         "new": "New order rows, worked out as you type.",
@@ -508,7 +510,42 @@
             "pb": "Merchandising list: :name"
         }
     },
+    "cprof": {
+        "add": "New profile",
+        "none": "No profile yet: everyone works the columns as Column Setup allows.",
+        "holders": ":n person(s)",
+        "explain": "A profile sets each group (and, where needed, a single column) to Hidden, View or Edit. Give it to a merchandiser in Merchandising Team. Anything not set stays editable; team and department heads and admins are never limited.",
+        "name": "Profile name",
+        "name_hint": "e.g. Junior Merchandiser",
+        "saved": "Profile saved.",
+        "deleted": "Profile deleted.",
+        "delete": "Delete",
+        "delete_title": "Delete :name?",
+        "delete_text": "Whoever holds it goes back to the column rights of their role.",
+        "held_by": "Held by",
+        "give_hint": "Nobody holds it yet: give it in Merchandising Team.",
+        "column": "Group / column",
+        "set": "Set here",
+        "result": "What they get",
+        "group_hint": "Its columns follow this unless set on their own.",
+        "why_reads": "hidden: worked out from :columns",
+        "why_worked": "worked out: view only",
+        "level": {
+            "none": "Hidden",
+            "view": "View",
+            "edit": "Edit",
+            "inherit": "As group"
+        },
+        "attrs": {
+            "name": "profile name",
+            "grants": "columns"
+        }
+    },
     "team": {
+        "os_profile": "OS columns",
+        "ds_profile": "Dev Sample columns",
+        "full": "all",
+        "profile_hint": "Column profiles (Setup → Column Access) limit which columns a merchandiser sees or edits. Team and department heads always see everything.",
         "pick_department": "Choose a department…",
         "set_heads": "Set heads",
         "no_heads": "No department heads yet.",
@@ -570,6 +607,62 @@
         },
         "no_service": "No active mail service — add one in Access Control → Mail Service Configuration.",
         "failed": "The mail could not be sent: :error"
+    },
+    "mailtpl": {
+        "default": {
+            "digest_subject": "Order Summary: {count} change(s)",
+            "digest_intro": "Dear {name}, {count} change(s) to {orders} order(s) of your buyers since the last mail.",
+            "instant_subject": "Order Summary: {what} changed on {orders} order(s) by {by}",
+            "instant_intro": "Dear {name}, {by} added or changed {what} on {orders} order(s) of your buyers."
+        },
+        "system": "Pre-Budget (system)",
+        "no_email": "Your user has no e-mail address to send the test to.",
+        "title": "Mail templates",
+        "explain": "How each mail looks. Text may hold placeholders, filled in for each person; the preview shows the latest edits.",
+        "digest": "Timed edit mail",
+        "instant": "Instant mail",
+        "subject": "Subject",
+        "intro": "Message on top",
+        "heading": "Each order's heading shows",
+        "parts": "The change table shows",
+        "color": "Colour",
+        "signature": "Signature (at the bottom)",
+        "columns": "Edits of these columns are mailed",
+        "columns_all": "All columns (none chosen)",
+        "placeholders": "Placeholders",
+        "preview": "Preview",
+        "refresh": "Refresh preview",
+        "test": "Send a test mail to me",
+        "test_sent": "Test mail sent to :email.",
+        "reset": "Back to the built-in look",
+        "add": "Add a column",
+        "save": "Save templates",
+        "subject_line": "Subject:",
+        "ph": {
+            "name": "the one it goes to",
+            "count": "number of changes",
+            "orders": "number of orders",
+            "date": "today",
+            "company": "company name",
+            "by": "who saved",
+            "what": "columns changed"
+        },
+        "summary": ":changes change(s) in :orders order(s)",
+        "open_all": "Open these :count order(s)",
+        "open_group": "Open these",
+        "orders_n": ":count order|:count orders",
+        "no_group": "(not set)",
+        "group_by": "Group the orders by",
+        "group_none": "Not grouped",
+        "phrases": "A sentence for each column",
+        "phrases_explain": "What the mail says when that column changes: {after} the new value, {before} the old one, {column} the name of the column. A column with no sentence shows \"Column: before → now\". A column changed several times in the day shows its first value and its last.",
+        "phrase_add": "Add a sentence for a column",
+        "phrase_hint": "e.g. PO {after}",
+        "phrase_default": "Built-in: :column: before → now",
+        "show": "Under each order",
+        "show_by": "Who changed it",
+        "show_at": "When",
+        "links": "Each order, each group and the whole mail link to Order Summary showing just those orders — no filtering needed."
     },
     "doc": {
         "title": "Documents",

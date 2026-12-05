@@ -31,6 +31,9 @@ const CALLS = {
   deleteColumn: (key) => [`/dev-sample/columns/${key}`, json("DELETE")],
   saveGroup: (body, id) => [id ? `/dev-sample/groups/${id}` : "/dev-sample/groups", json(id ? "PATCH" : "POST", body)],
   history: () => ["/dev-sample/columns/history", { method: "GET" }],
+  // Column Access profiles (2026-12-05): kept for Order Summary and Dev Sample alike.
+  saveProfile: (body, id) => [id ? `/order-summary/column-profiles/${id}` : "/order-summary/column-profiles", json(id ? "PUT" : "POST", body)],
+  deleteProfile: (id) => [`/order-summary/column-profiles/${id}`, json("DELETE")],
 };
 
 const READS = new Set(["distinct", "checkFormula", "history"]);

@@ -360,7 +360,7 @@ class ColumnApiController extends ApiController
         foreach (array_keys(EsOptions::LISTS) as $list) {
             $out[] = ['value' => "es:{$list}", 'label' => __('exportstatement.cs.source.es', ['name' => __("exportstatement.cs.list.{$list}")])];
         }
-        foreach (LookupTable::query()->visible()->where('active', true)->orderBy('name')->get(['code', 'name']) as $t) {
+        foreach (LookupTable::query()->effective()->where('active', true)->orderBy('name')->get(['code', 'name']) as $t) {
             $out[] = ['value' => "lookup:{$t->code}", 'label' => __('ordersummary.cs.source.lookup', ['name' => $t->name])];
         }
 

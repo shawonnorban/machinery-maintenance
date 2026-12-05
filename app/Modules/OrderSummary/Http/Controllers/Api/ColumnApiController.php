@@ -340,7 +340,7 @@ class ColumnApiController extends ApiController
         foreach (array_unique(array_values(MerchLists::OS_COLUMNS)) as $list) {
             $out[] = ['value' => "pb:{$list}", 'label' => __('ordersummary.cs.source.pb', ['name' => Str::title(str_replace('_', ' ', strtolower($list)))])];
         }
-        foreach (LookupTable::query()->visible()->where('active', true)->orderBy('name')->get(['code', 'name']) as $t) {
+        foreach (LookupTable::query()->effective()->where('active', true)->orderBy('name')->get(['code', 'name']) as $t) {
             $out[] = ['value' => "lookup:{$t->code}", 'label' => __('ordersummary.cs.source.lookup', ['name' => $t->name])];
         }
 

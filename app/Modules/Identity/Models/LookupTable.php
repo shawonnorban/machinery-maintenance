@@ -37,6 +37,19 @@ class LookupTable extends BaseModel
         return $query->where(fn (Builder $q) => $q->whereNull('company_id')->orWhere('company_id', $companyId));
     }
 
+    /**
+     * One table per code, as the company uses it: its own, else the shared
+     * one. A shared table the company edited has its own copy with the same
+     * code; listing both put one code in a dropdown twice.
+     */
+    public function scopeEffective(Builder $query): Builder
+    {
+        $companyId = app(TenantContext::class)->companyId();
+
+        return $query->where(fn (Builder $q) => $q->where('company_id', $companyId)->orWhere(fn (Builder $q) => $q->whereNull('company_id')
+            ->whereNotExists(fn ($own) => $own->selectRaw('1')->from('lookup_tables as own')->whereColumn('own.code', 'lookup_tables.code')->where('own.company_id', $companyId))));
+    }
+
     public function values(): HasMany
     {
         return $this->hasMany(LookupValue::class);

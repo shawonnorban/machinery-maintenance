@@ -68,10 +68,6 @@ final class SheetNotices
                     'es' => EsNotices::batch($batch),
                 };
             });
-            if ($module === 'os') {
-                // JOB No / PO Number / Shipment ID added or changed: mailed at once (user, 2026-11-22).
-                self::guard(fn () => \App\Modules\OrderSummary\Support\OrderKeyMail::batch($batch));
-            }
         }
     }
 

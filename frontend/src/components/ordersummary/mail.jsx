@@ -9,14 +9,15 @@ import { Switch } from "@/components/ui/switch";
 import { useToastManager } from "@/components/ui/toast";
 import { useT } from "@/lib/i18n";
 import { dateTime12 } from "@/lib/clock";
+import { MailTemplates } from "./mail-templates";
 
 /*
  * Order Summary → Mail Schedule (AnnotechERP 32): the edit mail on or off,
  * the times of day it goes (the factory's clock, Asia/Dhaka), the mail
  * service it goes through, when it last went and how many edits wait; Send
- * now sends what is waiting at once. Below it, the instant mail (user,
- * 2026-11-22): JOB No / PO Number / Shipment ID added or changed is mailed
- * at once — on or off, and which columns.
+ * now sends what is waiting at once. Below it, the mail's template. There is
+ * no instant mail (dropped 2026-12-05: too many mails) — the timed one holds
+ * the whole day's edits.
  */
 
 function MailSchedule({ data, act }) {
@@ -26,10 +27,9 @@ function MailSchedule({ data, act }) {
   const [enabled, setEnabled] = useState(data.enabled);
   const [times, setTimes] = useState(data.times.length ? data.times : ["10:00", "18:00"]);
   const [service, setService] = useState(data.mail_service_id ?? "");
-  const [instant, setInstant] = useState(data.instant_enabled ?? true);
-  const [instantCols, setInstantCols] = useState(data.instant_columns ?? []);
-  const label = (key) => data.columns?.find((c) => c.value === key)?.label ?? key;
   const [pending, start] = useTransition();
+  // What the schedule's own Save sends; the templates' Save sends it too, with the templates.
+  const base = { enabled, times: times.filter(Boolean), mail_service_id: service || null };
 
   const call = (promise, ok) =>
     start(async () => {
@@ -44,8 +44,8 @@ function MailSchedule({ data, act }) {
     });
 
   return (
-    <div className="flex max-w-3xl flex-col gap-4 text-[13px]">
-      <section className="rounded-lg border border-border bg-surface p-5">
+    <div className="flex max-w-6xl flex-col gap-4 text-[13px]">
+      <section className="max-w-3xl rounded-lg border border-border bg-surface p-5">
         <label className="flex items-center gap-3 font-semibold">
           <Switch checked={enabled} onCheckedChange={setEnabled} aria-label={t("mailset.enabled")} />
           {t("mailset.enabled")}
@@ -74,36 +74,14 @@ function MailSchedule({ data, act }) {
         </label>
 
         <div className="mt-5 flex gap-2">
-          <Button disabled={pending} onClick={() => call(act("saveMail", { enabled, times: times.filter(Boolean), mail_service_id: service || null, instant_enabled: instant, instant_columns: instantCols }), () => t("mailset.saved"))}><Save /> {t("sheet.save")}</Button>
+          <Button disabled={pending} onClick={() => call(act("saveMail", base), () => t("mailset.saved"))}><Save /> {t("sheet.save")}</Button>
           <Button variant="outline" disabled={pending || !data.waiting} onClick={() => call(act("sendNow"), (d) => t("mailset.sent", { sent: d.sent, changes: d.changes }))}><Send /> {t("mailset.send_now")}</Button>
         </div>
       </section>
 
-      <section className="rounded-lg border border-border bg-surface p-5">
-        <label className="flex items-center gap-3 font-semibold">
-          <Switch checked={instant} onCheckedChange={setInstant} aria-label={t("mailset.instant")} />
-          {t("mailset.instant")}
-        </label>
-        <p className="mt-1 text-foreground-muted">{t("mailset.instant_explain")}</p>
-        <div className="mt-4 font-semibold">{t("mailset.instant_columns")}</div>
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          {instantCols.map((k) => (
-            <span key={k} className="flex items-center gap-1 rounded-md border border-border bg-brand-subtle px-2 py-1 font-medium">
-              {label(k)}
-              <button type="button" onClick={() => setInstantCols((all) => all.filter((x) => x !== k))} aria-label={t("mailset.remove_time")} className="text-foreground-subtle hover:text-danger"><X className="size-3.5" /></button>
-            </span>
-          ))}
-          <select className="h-8 rounded-md border border-border bg-surface px-2" value="" onChange={(e) => e.target.value && setInstantCols((all) => [...new Set([...all, e.target.value])])} aria-label={t("mailset.instant_pick")}>
-            <option value="">{t("mailset.instant_pick")}</option>
-            {(data.columns ?? []).filter((c) => !instantCols.includes(c.value)).map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-          </select>
-        </div>
-        <div className="mt-5">
-          <Button disabled={pending} onClick={() => call(act("saveMail", { enabled, times: times.filter(Boolean), mail_service_id: service || null, instant_enabled: instant, instant_columns: instantCols }), () => t("mailset.saved"))}><Save /> {t("sheet.save")}</Button>
-        </div>
-      </section>
+      <MailTemplates data={data} act={act} base={base} />
 
-      <section className="grid gap-3 sm:grid-cols-2">
+      <section className="grid max-w-3xl gap-3 sm:grid-cols-2">
         <div className="rounded-lg border border-border bg-surface p-4"><div className="text-2xl font-bold tabular-nums">{data.waiting}</div><div className="text-foreground-muted">{t("mailset.waiting")}</div></div>
         <div className="rounded-lg border border-border bg-surface p-4"><div className="text-[15px] font-bold">{data.last_sent_at ? dateTime12(data.last_sent_at) : "—"}</div><div className="text-foreground-muted">{t("mailset.last_sent")}</div></div>
       </section>

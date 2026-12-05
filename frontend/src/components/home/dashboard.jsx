@@ -32,9 +32,9 @@ import { useT } from "@/lib/i18n";
  * More modules can be added here later.
  */
 
-const n0 = (v) => Number(v ?? 0).toLocaleString("en-US", { maximumFractionDigits: 0 });
-const usd = (v) => `$${Number(v ?? 0).toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
-const usd2 = (v) => `$${Number(v ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const n0 = (v) => v === null ? "—" : Number(v ?? 0).toLocaleString("en-US", { maximumFractionDigits: 0 });
+const usd = (v) => v === null ? "—" : `$${Number(v ?? 0).toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
+const usd2 = (v) => v === null ? "—" : `$${Number(v ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const pct = (a, b) => (b > 0 ? Math.round((a / b) * 100) : null);
 // Written out by hand, not toLocaleString: the server's and the browser's ICU differ ("Sept" / "Sep"), and the page must read the same on both.
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

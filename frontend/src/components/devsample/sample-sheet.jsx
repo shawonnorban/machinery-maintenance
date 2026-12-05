@@ -21,8 +21,8 @@ const DEFAULT_COLUMNS = [
   "buyer_requested_date", "submission_deadline", "sample_status", "order_confirmation", "remarks", "last_update",
 ];
 
-const qty = (n) => Number(n ?? 0).toLocaleString("en-US");
-const money = (n) => `$${Number(n ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`;
+const qty = (n) => n === null ? "—" : Number(n ?? 0).toLocaleString("en-US");
+const money = (n) => n === null ? "—" : `$${Number(n ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`;
 
 function SummaryCards({ stats }) {
   const t = useT("devsample");

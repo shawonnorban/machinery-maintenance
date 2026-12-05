@@ -4,6 +4,7 @@ import { SampleSheet } from "@/components/devsample/sample-sheet";
 import { PivotReport } from "@/components/devsample/pivot-report";
 import { DsDashboard } from "@/components/devsample/dashboard";
 import { ColumnSetup } from "@/components/ordersummary/column-setup";
+import { ColumnAccess } from "@/components/ordersummary/column-access";
 import { AuditLog } from "@/components/ordersummary/reports";
 import { dsAction } from "./actions";
 
@@ -51,6 +52,10 @@ const SCREENS = {
   },
   audit: async function render({ query }) {
     return <AuditLog ns="devsample" data={await apiFetch(`/dev-sample/audit-log?${qs(query, ["from", "to", "kind", "user", "q", "page"])}`)} query={query} />;
+  },
+  access: async function render({ can }) {
+    if (!can("devsample.columns.manage")) forbidden();
+    return <ColumnAccess data={await apiFetch("/order-summary/column-profiles?sheet=ds")} act={dsAction} />;
   },
   columns: async function render({ can }) {
     if (!can("devsample.columns.manage")) forbidden();

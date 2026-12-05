@@ -37,8 +37,13 @@ const CALLS = {
   saveTeam: (body, id) => [id ? `/order-summary/teams/${id}` : "/order-summary/teams", json(id ? "PATCH" : "POST", body)],
   deleteTeam: (id) => [`/order-summary/teams/${id}`, json("DELETE")],
   saveHeads: (body) => ["/order-summary/department-heads", json("PUT", body)],
+  // Column Access profiles (2026-12-05): kept for Order Summary and Dev Sample alike.
+  saveProfile: (body, id) => [id ? `/order-summary/column-profiles/${id}` : "/order-summary/column-profiles", json(id ? "PUT" : "POST", body)],
+  deleteProfile: (id) => [`/order-summary/column-profiles/${id}`, json("DELETE")],
   saveMail: (body) => ["/order-summary/mail-settings", json("PUT", body)],
   sendNow: () => ["/order-summary/mail-settings/send-now", json("POST", {})],
+  previewMail: (body) => ["/order-summary/mail-settings/preview", json("POST", body)],
+  testMail: (body) => ["/order-summary/mail-settings/test", json("POST", body)],
   // The Document column (2026-12-04): a file dropped before its row is saved; a saved order's file removed (admin).
   forgetDocument: (fileId) => [`/order-summary/documents/${fileId}`, json("DELETE")],
   removeDocument: (orderId, fileId) => [`/order-summary/orders/${orderId}/documents/${fileId}`, json("DELETE")],

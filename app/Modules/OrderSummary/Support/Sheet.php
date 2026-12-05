@@ -46,6 +46,12 @@ final class Sheet
     /** @var array<string, list<array{value: string, label: string}>> */
     private array $options = [];
 
+    /** @var array{groups: array<string, string>, columns: array<string, string>}|null the person's Column Access profile */
+    private ?array $profile = null;
+
+    /** @var array<string, string>|null */
+    private ?array $levels = null;
+
     public function __construct(public readonly string $companyId, public readonly ?User $user = null)
     {
         ColumnCatalog::ensure($companyId);
@@ -56,6 +62,7 @@ final class Sheet
         $this->formulas = new FormulaSet($this->columns->mapWithKeys(fn (OsColumn $c) => [$c->key => ['formula' => $c->formula, 'type' => $c->type, 'decimals' => $c->decimals, 'reduce' => $c->pair_reduce]])->all());
         if ($user) {
             $this->roles = array_fill_keys(UserRole::query()->where('company_id', $companyId)->where('user_id', $user->id)->pluck('role_id')->map(fn ($id) => (string) $id)->all(), true);
+            $this->profile = ColumnProfiles::for('os', $companyId, (string) $user->id);
         }
     }
 
@@ -77,31 +84,25 @@ final class Sheet
      */
     public function access(OsColumn $c): string
     {
-        $grant = 'edit';
-        if ($this->roles !== null && ! empty($c->role_access)) {
-            $grant = 'none';
-            foreach ($c->role_access as $role => $g) {
-                if (isset($this->roles[(string) $role])) {
-                    $grant = self::wider($grant, (string) $g);
-                }
-            }
-            // A role the column does not name keeps the default (edit).
-            if (array_diff_key($this->roles, $c->role_access) !== []) {
-                $grant = 'edit';
-            }
-        }
-        if ($grant === 'edit' && ($this->formulas->isFormula($c->key) || $c->type === 'system')) {
-            return 'view';
-        }
-
-        return $grant;
+        return $this->levels()[$c->key] ?? 'edit';
     }
 
-    private static function wider(string $a, string $b): string
+    /** Every column's level for this person, worked out once (ColumnProfiles). @return array<string, string> */
+    public function levels(): array
     {
-        $rank = ['none' => 0, 'view' => 1, 'edit' => 2];
+        return $this->levels ??= ColumnProfiles::levels($this->columns, $this->groups, $this->formulas, $this->roles, $this->profile);
+    }
 
-        return ($rank[$b] ?? 0) > ($rank[$a] ?? 0) ? $b : $a;
+    /** The column keys hidden from this person. @return list<string> */
+    public function hiddenKeys(): array
+    {
+        return array_keys(array_filter($this->levels(), fn ($l) => $l === 'none'));
+    }
+
+    /** A row's values without what this person may not see. @param array<string, mixed> $values @return array<string, mixed> */
+    public function shown(array $values): array
+    {
+        return array_diff_key($values, array_flip($this->hiddenKeys()));
     }
 
     /**
@@ -348,6 +349,27 @@ final class Sheet
         }
 
         return $out;
+    }
+
+    /**
+     * The day-dependent formula cells (Days Left, Reprint RFI/SD…) a save
+     * moved. They are never stored, so put()'s diff cannot see them; every
+     * column may be mailed (user, 2026-12-05), so a save logs them too —
+     * worked out on today's date, before and after.
+     *
+     * @return array<string, array{0: mixed, 1: mixed}>
+     */
+    public function volatileDiff(array $old, array $new): array
+    {
+        $keys = array_values(array_filter($this->formulas->keys(), fn ($k) => $this->formulas->isVolatile($k)));
+        if ($keys === []) {
+            return [];
+        }
+        $today = self::today();
+        $before = $old === [] ? [] : array_intersect_key($this->formulas->apply($old, $today, true), array_flip($keys));
+        $after = array_intersect_key($this->formulas->apply($new, $today, true), array_flip($keys));
+
+        return $this->diff($before, $after);
     }
 
     private function same(mixed $a, mixed $b): bool
