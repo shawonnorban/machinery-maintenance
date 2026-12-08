@@ -121,6 +121,9 @@ class ApiGateCoverageTest extends TestCase
         // link token issued from the TV screen setup is the key, and the
         // screen only reads that link's own board.
         'api/v1/public/production-tracking/tv/',
+        // Mail (AnnotechERP 40): a file too big for the mail server, sent as a link —
+        // its recipient has no login; the signed, 30-day URL is the key, to that one file.
+        'api/v1/public/mail/shared/',
         // The QC's phone (AnnotechERP 37): `mobile/` is the PIN sign-in and that
         // PIN session's own person, PIN and end (pinSession() refuses any other
         // token); `phone/` is the approved phone itself, by its id and secret

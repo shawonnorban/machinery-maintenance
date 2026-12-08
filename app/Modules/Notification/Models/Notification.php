@@ -129,6 +129,10 @@ class Notification extends BaseModel
         'PB_PENDING_WORK',
         'ES_STATEMENTS_CHANGED',
         'ES_PENDING_WORK',
+        // Post-Budget: its pre-budget's revision approved — the post-budget follows (step 6; issue held till then).
+        'PSB_REVISE_NEEDED',
+        // Post-Budget: a pre-budget approved — make its post-budget (step 7).
+        'PSB_POST_NEEDED',
         // Transport (AnnotechERP 39): a request reaches the Transport admins; the
         // requester hears of its vehicle, or of its refusal; a driver of his trip.
         'TMS_REQUEST_NEW',

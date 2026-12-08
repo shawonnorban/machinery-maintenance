@@ -86,7 +86,7 @@ function ApprovalsTable({ approvals, meta, page, status }) {
       rowKey={(approval) => approval.id}
       emptyTitle={t("no_requests_found")}
       emptyDescription={t("nothing_in_this_view")}
-      rowActions={(approval) => [{ label: tc("view"), onSelect: () => router.push(`/approvals/${approval.id}`) }]}
+      rowActions={(approval) => [{ label: tc("view"), onSelect: () => router.push(`/approvals/${encodeURIComponent(approval.ref_no ?? approval.id)}`) }]}
       pagination={{ page: meta.current_page, perPage: meta.per_page, total: meta.total }}
       onPageChange={navigate}
     />

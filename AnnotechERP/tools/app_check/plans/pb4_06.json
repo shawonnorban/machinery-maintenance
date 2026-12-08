@@ -1,0 +1,315 @@
+[
+ {
+  "goto": "/pre-budget/all-requisition"
+ },
+ {
+  "wait": 8000
+ },
+ {
+  "click": "[aria-label='Tick order #37']",
+  "after": 150
+ },
+ {
+  "click": "[aria-label='Tick order #38']",
+  "after": 150
+ },
+ {
+  "click": "[aria-label='Tick order #39']",
+  "after": 150
+ },
+ {
+  "click": "[aria-label='Tick order #40']",
+  "after": 150
+ },
+ {
+  "click": "[aria-label='Tick order #41']",
+  "after": 150
+ },
+ {
+  "click": "[aria-label='Tick order #42']",
+  "after": 150
+ },
+ {
+  "click": "[aria-label='Tick order #43']",
+  "after": 150
+ },
+ {
+  "click": "[aria-label='Tick order #44']",
+  "after": 150
+ },
+ {
+  "click": "[aria-label='Tick order #45']",
+  "after": 150
+ },
+ {
+  "click": "[aria-label='Tick order #46']",
+  "after": 150
+ },
+ {
+  "click": "[aria-label='Tick order #47']",
+  "after": 150
+ },
+ {
+  "click": "[aria-label='Tick order #48']",
+  "after": 150
+ },
+ {
+  "click": "[aria-label='Tick order #49']",
+  "after": 150
+ },
+ {
+  "click": "[aria-label='Tick order #50']",
+  "after": 150
+ },
+ {
+  "click": "[aria-label='Tick order #51']",
+  "after": 150
+ },
+ {
+  "click": "[aria-label='Tick order #52']",
+  "after": 150
+ },
+ {
+  "click": "[aria-label='Tick order #53']",
+  "after": 150
+ },
+ {
+  "click": "role=button[name=/Bulk Edit/]",
+  "after": 2500
+ },
+ {
+  "dblclick": "tbody tr:has([aria-label='Tick order #37']) td:has-text('26NCL')",
+  "after": 1500
+ },
+ {
+  "fill": "Job serial",
+  "sel": "[role=dialog] input[data-line]",
+  "text": "816"
+ },
+ {
+  "click": "[role=dialog] button:text-is('OK')",
+  "after": 500
+ },
+ {
+  "dblclick": "tbody tr:has([aria-label='Tick order #38']) td:has-text('26NCL')",
+  "after": 1500
+ },
+ {
+  "fill": "Job serial",
+  "sel": "[role=dialog] input[data-line]",
+  "text": "816"
+ },
+ {
+  "click": "[role=dialog] button:text-is('OK')",
+  "after": 500
+ },
+ {
+  "dblclick": "tbody tr:has([aria-label='Tick order #39']) td:has-text('26NCL')",
+  "after": 1500
+ },
+ {
+  "fill": "Job serial",
+  "sel": "[role=dialog] input[data-line]",
+  "text": "816"
+ },
+ {
+  "click": "[role=dialog] button:text-is('OK')",
+  "after": 500
+ },
+ {
+  "dblclick": "tbody tr:has([aria-label='Tick order #40']) td:has-text('26NCL')",
+  "after": 1500
+ },
+ {
+  "fill": "Job serial",
+  "sel": "[role=dialog] input[data-line]",
+  "text": "816"
+ },
+ {
+  "click": "[role=dialog] button:text-is('OK')",
+  "after": 500
+ },
+ {
+  "dblclick": "tbody tr:has([aria-label='Tick order #41']) td:has-text('26NCL')",
+  "after": 1500
+ },
+ {
+  "fill": "Job serial",
+  "sel": "[role=dialog] input[data-line]",
+  "text": "816"
+ },
+ {
+  "click": "[role=dialog] button:text-is('OK')",
+  "after": 500
+ },
+ {
+  "dblclick": "tbody tr:has([aria-label='Tick order #42']) td:has-text('26NCL')",
+  "after": 1500
+ },
+ {
+  "fill": "Job serial",
+  "sel": "[role=dialog] input[data-line]",
+  "text": "817"
+ },
+ {
+  "click": "[role=dialog] button:text-is('OK')",
+  "after": 500
+ },
+ {
+  "dblclick": "tbody tr:has([aria-label='Tick order #43']) td:has-text('26NCL')",
+  "after": 1500
+ },
+ {
+  "fill": "Job serial",
+  "sel": "[role=dialog] input[data-line]",
+  "text": "817"
+ },
+ {
+  "click": "[role=dialog] button:text-is('OK')",
+  "after": 500
+ },
+ {
+  "dblclick": "tbody tr:has([aria-label='Tick order #44']) td:has-text('26NCL')",
+  "after": 1500
+ },
+ {
+  "fill": "Job serial",
+  "sel": "[role=dialog] input[data-line]",
+  "text": "817"
+ },
+ {
+  "click": "[role=dialog] button:text-is('OK')",
+  "after": 500
+ },
+ {
+  "dblclick": "tbody tr:has([aria-label='Tick order #45']) td:has-text('26NCL')",
+  "after": 1500
+ },
+ {
+  "fill": "Job serial",
+  "sel": "[role=dialog] input[data-line]",
+  "text": "817"
+ },
+ {
+  "click": "[role=dialog] button:text-is('OK')",
+  "after": 500
+ },
+ {
+  "dblclick": "tbody tr:has([aria-label='Tick order #46']) td:has-text('26NCL')",
+  "after": 1500
+ },
+ {
+  "fill": "Job serial",
+  "sel": "[role=dialog] input[data-line]",
+  "text": "818"
+ },
+ {
+  "click": "[role=dialog] button:text-is('OK')",
+  "after": 500
+ },
+ {
+  "dblclick": "tbody tr:has([aria-label='Tick order #47']) td:has-text('26NCL')",
+  "after": 1500
+ },
+ {
+  "fill": "Job serial",
+  "sel": "[role=dialog] input[data-line]",
+  "text": "818"
+ },
+ {
+  "click": "[role=dialog] button:text-is('OK')",
+  "after": 500
+ },
+ {
+  "dblclick": "tbody tr:has([aria-label='Tick order #48']) td:has-text('26NCL')",
+  "after": 1500
+ },
+ {
+  "fill": "Job serial",
+  "sel": "[role=dialog] input[data-line]",
+  "text": "818"
+ },
+ {
+  "click": "[role=dialog] button:text-is('OK')",
+  "after": 500
+ },
+ {
+  "dblclick": "tbody tr:has([aria-label='Tick order #49']) td:has-text('26NCL')",
+  "after": 1500
+ },
+ {
+  "fill": "Job serial",
+  "sel": "[role=dialog] input[data-line]",
+  "text": "818"
+ },
+ {
+  "click": "[role=dialog] button:text-is('OK')",
+  "after": 500
+ },
+ {
+  "dblclick": "tbody tr:has([aria-label='Tick order #50']) td:has-text('26NCL')",
+  "after": 1500
+ },
+ {
+  "fill": "Job serial",
+  "sel": "[role=dialog] input[data-line]",
+  "text": "819"
+ },
+ {
+  "click": "[role=dialog] button:text-is('OK')",
+  "after": 500
+ },
+ {
+  "dblclick": "tbody tr:has([aria-label='Tick order #51']) td:has-text('26NCL')",
+  "after": 1500
+ },
+ {
+  "fill": "Job serial",
+  "sel": "[role=dialog] input[data-line]",
+  "text": "819"
+ },
+ {
+  "click": "[role=dialog] button:text-is('OK')",
+  "after": 500
+ },
+ {
+  "dblclick": "tbody tr:has([aria-label='Tick order #52']) td:has-text('26NCL')",
+  "after": 1500
+ },
+ {
+  "fill": "Job serial",
+  "sel": "[role=dialog] input[data-line]",
+  "text": "819"
+ },
+ {
+  "click": "[role=dialog] button:text-is('OK')",
+  "after": 500
+ },
+ {
+  "dblclick": "tbody tr:has([aria-label='Tick order #53']) td:has-text('26NCL')",
+  "after": 1500
+ },
+ {
+  "fill": "Job serial",
+  "sel": "[role=dialog] input[data-line]",
+  "text": "819"
+ },
+ {
+  "click": "[role=dialog] button:text-is('OK')",
+  "after": 500
+ },
+ {
+  "js": "[...document.querySelectorAll('tbody tr')].map(r=>r.textContent.match(/26NCL[0-9]{5}/)?.[0]).filter(Boolean).join(',')",
+  "as": "jobs_before_save"
+ },
+ {
+  "shot": "01-edited"
+ },
+ {
+  "click": "role=button[name='Save']",
+  "after": 20000
+ },
+ {
+  "shot": "02-saved"
+ }
+]

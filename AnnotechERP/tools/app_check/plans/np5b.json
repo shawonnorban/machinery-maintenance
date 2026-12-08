@@ -1,0 +1,43 @@
+[
+ {
+  "goto": "/pre-budget/all-requisition"
+ },
+ {
+  "wait": 9000
+ },
+ {
+  "click": "role=button[name='Column View']",
+  "after": 1200
+ },
+ {
+  "click": "label:has-text('Job No') >> nth=0",
+  "after": 300
+ },
+ {
+  "click": "role=button[name='Apply']",
+  "after": 4000
+ },
+ {
+  "click": "[aria-label='Tick order #65']",
+  "after": 200
+ },
+ {
+  "click": "role=button[name=/Bulk Edit/]",
+  "after": 3000
+ },
+ {
+  "dblclick": "tbody tr:has([aria-label='Tick order #65']) td:nth-child(6)",
+  "after": 2500
+ },
+ {
+  "shot": "06-row65"
+ },
+ {
+  "js": "document.querySelector('[role=dialog]')?.innerText.slice(0,200) || 'no dialog'",
+  "as": "dlg"
+ },
+ {
+  "js": "document.body.innerText.match(/Editing [0-9]+ row/)?.[0] || 'no edit'",
+  "as": "edit"
+ }
+]

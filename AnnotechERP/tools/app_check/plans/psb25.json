@@ -1,0 +1,1 @@
+[{"goto": "/post-budget/revise?budget=PSB-EURO-1226-0007"}, {"wait": 8000}, {"js": "document.querySelector('main')?.innerText.replace(/\\s+/g,' ').slice(0,300)", "as": "revise"}, {"goto": "/post-budget/budget-list"}, {"wait": 6000}, {"texts": "rows", "of": "table tbody tr"}]

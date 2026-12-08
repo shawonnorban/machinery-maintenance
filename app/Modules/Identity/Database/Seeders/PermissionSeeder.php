@@ -515,6 +515,14 @@ class PermissionSeeder extends Seeder
                 // Step 3: costs.
                 'transport.approve' => ['Approve and settle rental vendors\' monthly bills and drivers\' monthly pay'],
             ],
+            // Mail (AnnotechERP 40, Norban's webmail): sold separately — LicensedModules refuses every
+            // mail.* permission until the platform switches the module on. Which mailboxes one sees is
+            // set per mailbox (step 1), not by a permission.
+            'mail' => [
+                'mail.use' => ['Open Mail and work in the mailboxes one has been given'],
+                'mail.accounts.manage' => ['Set up the company\'s mailboxes, their server and certificate, and who may use each'],
+                'mail.monitor' => ['See the Sync Monitor: each mailbox\'s sync state and errors, and start a sync'],
+            ],
             // Order Summary (AnnotechERP 32, from Norban).
             'ordersummary' => [
                 'ordersummary.view' => ['View the order summary sheet (the orders of one\'s own buyers), the dashboard and the audit log'],
@@ -544,6 +552,20 @@ class PermissionSeeder extends Seeder
                 'prebudget.columns.manage' => ['Requisition Column Setup: columns, formulas, colour rules and who sees each column'],
                 'prebudget.master.view' => ['View Pre-Budget master data'],
                 'prebudget.master.manage' => ['Manage Pre-Budget master data'],
+            ],
+            // Post-Budget (AnnotechERP 41, user 2026-12-06): the merchandiser types a contract's budget; Commercial / Store issue.
+            'postbudget' => [
+                'postbudget.view' => ['View post-budgets of one\'s own buyers (merchandising team)'],
+                'postbudget.view_all' => ['See every buyer\'s post-budgets, not only one\'s own team\'s'],
+                'postbudget.create' => ['Make post-budgets from an approved Pre-Budget (or typed by hand), each head\'s USD'],
+                'postbudget.update' => ['Edit open post-budgets'],
+                'postbudget.delete' => ['Delete open post-budgets'],
+                'postbudget.accessories' => ['Edit the accessories of a post-budget (from the cost sheet import): change, add and delete lines, never below what is issued'],
+                'postbudget.close' => ['Close a post-budget when its contract is done (no more edits or issue), and reopen it'],
+                'postbudget.issue' => ['Commercial / Store: issue against post-budgets of every buyer, and see the issue log'],
+                'postbudget.issue_cancel' => ['Cancel an issue (a wrong entry); its USD goes back to the balance'],
+                'postbudget.export' => ['Export the Statement to Excel'],
+                'postbudget.columns.manage' => ['Statement Column Setup: columns, formulas, colour rules and who sees each column'],
             ],
             // Finishing Line → Master Data (AnnotechERP 18/01).
             'finishing' => [

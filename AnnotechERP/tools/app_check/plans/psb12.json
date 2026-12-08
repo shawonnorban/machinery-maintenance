@@ -1,0 +1,64 @@
+[
+ {
+  "goto": "/post-budget/budget"
+ },
+ {
+  "wait": 5000
+ },
+ {
+  "click": "role=button[name='Approved Pre-Budget']",
+  "after": 800
+ },
+ {
+  "click": "div.absolute button:has-text('PB-CNA-1126-0007')",
+  "after": 10000
+ },
+ {
+  "fill": "Contract No",
+  "sel": "input[aria-label='Contract No']",
+  "text": "NCL/C&A/PB0007-TEST/DEC/26"
+ },
+ {
+  "click": "tbody tr:has-text('26NCL00041') button[title='Remove']",
+  "after": 800
+ },
+ {
+  "click": "button:text-is('Remove')",
+  "after": 800
+ },
+ {
+  "click": "tbody tr:has-text('26NCL00043') button[title='Remove']",
+  "after": 800
+ },
+ {
+  "click": "button:text-is('Remove')",
+  "after": 800
+ },
+ {
+  "click": "role=button[name='Save budget']",
+  "after": 20000
+ },
+ {
+  "shot": "05-saved"
+ },
+ {
+  "goto": "/post-budget/budget"
+ },
+ {
+  "wait": 5000
+ },
+ {
+  "click": "role=button[name='Approved Pre-Budget']",
+  "after": 800
+ },
+ {
+  "shot": "06-list-used"
+ },
+ {
+  "click": "div.absolute button:has-text('PB-CNA-1126-0007')",
+  "after": 2500
+ },
+ {
+  "shot": "07-used-refused"
+ }
+]

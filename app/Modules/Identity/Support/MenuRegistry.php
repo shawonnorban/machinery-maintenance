@@ -72,6 +72,9 @@ final class MenuRegistry
             'TRANSPORT' => ['nav.transport', 'Bus', 66, 'HUMAN_RESOURCE'],
             // Chat (user 2026-11-22: Norban's chat module, WhatsApp style) — everyone of the company.
             'CHAT' => ['nav.chat', 'MessageCircle', 5, 'OVERVIEW'],
+            // Mail (AnnotechERP 40, user 2026-12-05: Norban's webmail, Outlook style): sold separately —
+            // the platform switches it on per company (LicensedModules).
+            'MAIL' => ['nav.mail', 'Mail', 6, 'OVERVIEW'],
             'COMMAND_CENTER' => ['nav.command_center', 'LayoutGrid', 10, 'OVERVIEW'],
             'BUYER_GATEWAY' => ['nav.buyer_gateway', 'Globe', 20, 'OVERVIEW'],
             'AI_IMPORT' => ['nav.ai_import', 'Bot', 25, 'OVERVIEW'],
@@ -82,6 +85,9 @@ final class MenuRegistry
             // PRE BUDGET (user, 2026-11-17/19): Knit Woven + Accessories Pre-Budget as one module; its masters
             // moved into the module's Setup folder, laid out like Order Summary (user, 2026-11-21).
             'PRE_BUDGET' => ['nav.pre_budget', 'ClipboardList', 85, 'PRE_BUDGET'],
+            // Post-Budget (AnnotechERP 41, user 2026-12-06): a contract's budget and what is issued against it,
+            // beside Pre-Budget in the section now called "Budget"; kept apart from Pre-Budget, compared later.
+            'POST_BUDGET' => ['nav.post_budget', 'Receipt', 86, 'PRE_BUDGET'],
             'MATERIAL' => ['nav.material_procurement', 'ShoppingCart', 78, 'SALES_MERCHANDISING'],
             'SALES_SHIPMENT' => ['nav.sales_shipment', 'Truck', 80, 'SALES_MERCHANDISING'],
             'CAPACITY' => ['nav.capacity_planning', 'CalendarRange', 85, 'PLANNING'],
@@ -262,6 +268,10 @@ final class MenuRegistry
             'PRE_BUDGET.ACCESSORIES' => ['PRE_BUDGET', 'prebudget.folders.accessories', 'PackagePlus', null],
             'PRE_BUDGET.REPORTS' => ['PRE_BUDGET', 'prebudget.folders.reports', 'FileBarChart', null],
             'PRE_BUDGET.SETUP' => ['PRE_BUDGET', 'prebudget.folders.setup', 'Settings2', null],
+            'POST_BUDGET.BUDGETS' => ['POST_BUDGET', 'postbudget.folders.budget', 'Receipt', null],
+            'POST_BUDGET.ISSUES' => ['POST_BUDGET', 'postbudget.folders.issue', 'PackageCheck', null],
+            'POST_BUDGET.REPORTS' => ['POST_BUDGET', 'postbudget.folders.reports', 'FileBarChart', null],
+            'POST_BUDGET.SETUP' => ['POST_BUDGET', 'postbudget.folders.setup', 'Settings2', null],
             'DEV_SAMPLE.SAMPLES' => ['DEV_SAMPLE', 'devsample.folders.samples', 'FlaskConical', null],
             'DEV_SAMPLE.REPORTS' => ['DEV_SAMPLE', 'devsample.folders.reports', 'FileBarChart', null],
             'DEV_SAMPLE.SETUP' => ['DEV_SAMPLE', 'devsample.folders.setup', 'Settings2', null],
@@ -309,6 +319,8 @@ final class MenuRegistry
             'GATE_PASS.MASTER_DATA' => ['GATE_PASS', 'gatepass.master.folders.master_data', 'Database', null],
             'GATE_PASS.GENERAL' => ['GATE_PASS', 'gatepass.gp.folders.general', 'FilePlus2', null],
             'GATE_PASS.DASHBOARD' => ['GATE_PASS', 'gatepass.gp.folders.dashboard', 'ClipboardList', null],
+            // Mail (AnnotechERP 40) step 1: the server and the mailboxes, admin only.
+            'MAIL.SETUP' => ['MAIL', 'mail.folders.setup', 'Settings2', null],
             'TRANSPORT.OPERATIONS' => ['TRANSPORT', 'transport.folders.operations', 'Route', null],
             'TRANSPORT.COSTS' => ['TRANSPORT', 'transport.folders.costs', 'Wallet', null],
             'TRANSPORT.REPORTS' => ['TRANSPORT', 'transport.folders.reports', 'ChartColumn', null],
@@ -840,6 +852,21 @@ final class MenuRegistry
             ['PRE_BUDGET_MASTER.ACC_BUDGET_COLUMN_SETUP', 'PRE_BUDGET', 'PRE_BUDGET.SETUP', 'prebudget.master.screens.acc-budget-column-setup', '/pre-budget-master/acc-budget-column-setup', 'TableProperties', ['prebudget.columns.manage'], ['prebudget.columns'], true],
             ['PRE_BUDGET_MASTER.MASTER_DATA', 'PRE_BUDGET', 'PRE_BUDGET.SETUP', 'prebudget.master.screens.master-data', '/pre-budget-master/master-data', 'Database', ['prebudget.master.view'], ['prebudget.master'], true],
 
+            // Post-Budget (AnnotechERP 41): step 1 — the budget list and the budget (new / open by number).
+            ['POST_BUDGET.DASHBOARD', 'POST_BUDGET', null, 'postbudget.screens.dashboard', '/post-budget/dashboard', 'LayoutDashboard', ['postbudget.view', 'postbudget.issue'], [], true],
+            ['POST_BUDGET.BUDGET_LIST', 'POST_BUDGET', 'POST_BUDGET.BUDGETS', 'postbudget.screens.budget-list', '/post-budget/budget-list', 'List', ['postbudget.view', 'postbudget.create'], ['postbudget'], true],
+            ['POST_BUDGET.AWAITING', 'POST_BUDGET', 'POST_BUDGET.BUDGETS', 'postbudget.screens.awaiting', '/post-budget/awaiting', 'Clock', ['postbudget.view', 'postbudget.create'], [], true],
+            ['POST_BUDGET.BUDGET', 'POST_BUDGET', 'POST_BUDGET.BUDGETS', 'postbudget.screens.budget', '/post-budget/budget', 'Plus', ['postbudget.create', 'postbudget.view'], ['postbudget'], true],
+            // Step 3: Commercial / Store issue against a contract's budget, and the log of every issue.
+            ['POST_BUDGET.ISSUE', 'POST_BUDGET', 'POST_BUDGET.ISSUES', 'postbudget.screens.issue', '/post-budget/issue', 'PackagePlus', ['postbudget.issue'], ['postbudget'], true],
+            ['POST_BUDGET.ISSUE_LOG', 'POST_BUDGET', 'POST_BUDGET.ISSUES', 'postbudget.screens.issue-log', '/post-budget/issue-log', 'ScrollText', ['postbudget.issue', 'postbudget.view'], ['postbudget'], true],
+            // Step 4: the Statement of Budget Sheet (Order Summary's sheet on the budgets) and its Column Setup.
+            ['POST_BUDGET.STATEMENT', 'POST_BUDGET', 'POST_BUDGET.REPORTS', 'postbudget.screens.statement', '/post-budget/statement', 'Sheet', ['postbudget.view', 'postbudget.issue'], ['postbudget'], true],
+            ['POST_BUDGET.LEDGER', 'POST_BUDGET', 'POST_BUDGET.REPORTS', 'postbudget.screens.ledger', '/post-budget/ledger', 'BookOpen', ['postbudget.view', 'postbudget.issue'], [], true],
+            ['POST_BUDGET.PENDING', 'POST_BUDGET', 'POST_BUDGET.REPORTS', 'postbudget.screens.pending', '/post-budget/pending', 'Hourglass', ['postbudget.view', 'postbudget.issue'], [], true],
+            ['POST_BUDGET.COMPARE', 'POST_BUDGET', 'POST_BUDGET.REPORTS', 'postbudget.screens.compare', '/post-budget/compare', 'Scale', ['postbudget.view', 'postbudget.issue'], [], true],
+            ['POST_BUDGET.COLUMNS', 'POST_BUDGET', 'POST_BUDGET.SETUP', 'postbudget.screens.columns', '/post-budget/columns', 'Columns3', ['postbudget.columns.manage'], ['postbudget.columns'], true],
+
             // Dev Sample Status (AnnotechERP 31, from Norban), laid out like Order Summary (user, 2026-11-21).
             ['DEV_SAMPLE.DASHBOARD', 'DEV_SAMPLE', null, 'devsample.screens.dashboard', '/dev-sample-status/dashboard', 'LayoutDashboard', ['devsample.view'], [], true],
             ['DEV_SAMPLE.LIST', 'DEV_SAMPLE', 'DEV_SAMPLE.SAMPLES', 'devsample.screens.list', '/dev-sample-status/list', 'List', ['devsample.view'], ['devsample'], true],
@@ -958,6 +985,11 @@ final class MenuRegistry
             ['BUYER_GATEWAY.BRANDING', 'BUYER_GATEWAY', 'BUYER_GATEWAY.ADMIN', 'buyergateway.screens.portal-branding', '/buyer-gateway/portal-branding', 'Palette', ['buyergateway.admin.view', 'buyergateway.admin.manage'], [], true],
             ['BUYER_GATEWAY.ACTIVITY', 'BUYER_GATEWAY', 'BUYER_GATEWAY.ADMIN', 'buyergateway.screens.portal-activity-log', '/buyer-gateway/portal-activity-log', 'FileClock', ['buyergateway.admin.view', 'buyergateway.admin.manage'], [], true],
             ['CHAT.MESSAGES', 'CHAT', null, 'chat.screens.messages', '/chat', 'MessageCircle', [], [], true],
+            // Mail (AnnotechERP 40): the mail screen (step 0) and Setup — server and mailboxes (step 1), the Sync Monitor (step 2).
+            ['MAIL.INBOX', 'MAIL', null, 'mail.screens.inbox', '/mail', 'Inbox', ['mail.use'], ['mail'], true],
+            ['MAIL.SERVERS', 'MAIL', 'MAIL.SETUP', 'mail.screens.servers', '/mail/servers', 'Server', ['mail.accounts.manage'], ['mail'], true],
+            ['MAIL.MAILBOXES', 'MAIL', 'MAIL.SETUP', 'mail.screens.mailboxes', '/mail/mailboxes', 'Mails', ['mail.accounts.manage'], ['mail'], true],
+            ['MAIL.MONITOR', 'MAIL', 'MAIL.SETUP', 'mail.screens.sync-monitor', '/mail/sync-monitor', 'Activity', ['mail.monitor', 'mail.accounts.manage'], ['mail'], true],
             ['COMMAND_CENTER.DECK', 'COMMAND_CENTER', 'COMMAND_CENTER.COMMAND', 'commandcenter.screens.command-deck', '/command-center/command-deck', 'Radar', ['commandcenter.command.view', 'commandcenter.command.manage'], [], true],
             ['COMMAND_CENTER.BOARDS', 'COMMAND_CENTER', 'COMMAND_CENTER.COMMAND', 'commandcenter.screens.department-dashboards', '/command-center/department-dashboards', 'LayoutGrid', ['commandcenter.command.view', 'commandcenter.command.manage'], [], true],
             ['COMMAND_CENTER.DRILL_DOWN', 'COMMAND_CENTER', 'COMMAND_CENTER.COMMAND', 'commandcenter.screens.drill-down-explorer', '/command-center/drill-down-explorer', 'SearchCheck', ['commandcenter.command.view', 'commandcenter.command.manage'], [], true],

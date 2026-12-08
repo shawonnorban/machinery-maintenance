@@ -1,0 +1,52 @@
+[
+ {
+  "goto": "/"
+ },
+ {
+  "wait": 4000
+ },
+ {
+  "js": "document.title + ' | ' + (document.body.innerText.includes('Page not found') ? '404' : 'ok')",
+  "as": "/"
+ },
+ {
+  "goto": "/order-summary/list"
+ },
+ {
+  "wait": 4000
+ },
+ {
+  "js": "document.title + ' | ' + (document.body.innerText.includes('Page not found') ? '404' : 'ok')",
+  "as": "/order-summary/list"
+ },
+ {
+  "goto": "/pre-budget/budget-finalized"
+ },
+ {
+  "wait": 4000
+ },
+ {
+  "js": "document.title + ' | ' + (document.body.innerText.includes('Page not found') ? '404' : 'ok')",
+  "as": "/pre-budget/budget-finalized"
+ },
+ {
+  "goto": "/post-budget/budget-list"
+ },
+ {
+  "wait": 4000
+ },
+ {
+  "js": "document.title + ' | ' + (document.body.innerText.includes('Page not found') ? '404' : 'ok')",
+  "as": "/post-budget/budget-list"
+ },
+ {
+  "goto": "/post-budget/compare"
+ },
+ {
+  "wait": 4000
+ },
+ {
+  "js": "document.title + ' | ' + (document.body.innerText.includes('Page not found') ? '404' : 'ok')",
+  "as": "/post-budget/compare"
+ }
+]

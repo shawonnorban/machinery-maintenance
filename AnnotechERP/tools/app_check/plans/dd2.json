@@ -1,0 +1,19 @@
+[
+ {
+  "goto": "/access-control/user-account?tab=new"
+ },
+ {
+  "wait": 8000
+ },
+ {
+  "click": "[data-slot=select-trigger]:visible >> nth=2",
+  "after": 1500
+ },
+ {
+  "js": "(()=>{const p=document.querySelector('[role=listbox]'); return p ? p.outerHTML.slice(0,600) : 'no listbox: '+[...document.querySelectorAll('[data-side]')].map(e=>e.outerHTML.slice(0,300)).join(' || ')})()",
+  "as": "popup"
+ },
+ {
+  "shot": "dd-prodline"
+ }
+]

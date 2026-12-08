@@ -1,0 +1,15 @@
+[
+  {"goto": "/post-budget/budget?budget=PSB-CNA-1226-0003"},
+  {"wait": 4000},
+  {"texts": "acc_head", "of": "section:has-text('Cost sheet import') > div > span"},
+  {"texts": "acc_groups", "of": "section:has-text('Cost sheet import') tbody tr[class*='cursor-pointer']"},
+  {"click": "section:has-text('Cost sheet import') tbody tr[class*='cursor-pointer'] >> nth=1", "after": 600},
+  {"click": "section:has-text('Cost sheet import') tbody tr[class*='cursor-pointer'] >> nth=2", "after": 600},
+  {"click": "section:has-text('Cost sheet import') tbody tr[class*='cursor-pointer'] >> nth=3", "after": 600},
+  {"click": "section:has-text('Cost sheet import') tbody tr[class*='cursor-pointer'] >> nth=4", "after": 600},
+  {"click": "section:has-text('Cost sheet import') tbody tr[class*='cursor-pointer'] >> nth=5", "after": 600},
+  {"js": "document.querySelector('section:last-of-type') && window.scrollTo(0, document.body.scrollHeight)", "as": "scroll"},
+  {"shot": "01-accessories"},
+  {"click": "role=button[name='History']", "after": 4000},
+  {"shot": "02-history"}
+]

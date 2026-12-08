@@ -1,0 +1,76 @@
+[
+ {
+  "goto": "/post-budget/compare"
+ },
+ {
+  "wait": 8000
+ },
+ {
+  "texts": "rows",
+  "of": "table tbody tr"
+ },
+ {
+  "texts": "foot",
+  "of": "table tfoot tr"
+ },
+ {
+  "shot": "01-total"
+ },
+ {
+  "js": "(() => { const s = document.querySelector(\"select[aria-label='Head']\"); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, 'ALL'); s.dispatchEvent(new Event('change', { bubbles: true })); return s.value; })()",
+  "as": "head"
+ },
+ {
+  "wait": 15000
+ },
+ {
+  "shot": "02-all-heads"
+ },
+ {
+  "click": "table tbody tr >> nth=0",
+  "after": 15000
+ },
+ {
+  "shot": "03-detail-head"
+ },
+ {
+  "click": "button:text-is('By job')",
+  "after": 1000
+ },
+ {
+  "shot": "04-detail-job"
+ },
+ {
+  "click": "button:text-is('Accessories by item')",
+  "after": 1000
+ },
+ {
+  "shot": "05-detail-items"
+ },
+ {
+  "goto": "/post-budget/compare?view=job"
+ },
+ {
+  "wait": 8000
+ },
+ {
+  "shot": "06-job-view"
+ },
+ {
+  "js": "fetch('/api/post-budget/compare-export?format=excel&head=ALL').then(r => r.status + ' ' + r.headers.get('content-type') + ' ' + r.headers.get('content-disposition'))",
+  "as": "excel"
+ },
+ {
+  "js": "fetch('/api/post-budget/compare-export?format=pdf').then(r => r.status + ' ' + r.headers.get('content-type'))",
+  "as": "pdf"
+ },
+ {
+  "goto": "/post-budget/dashboard"
+ },
+ {
+  "wait": 8000
+ },
+ {
+  "shot": "07-dashboard"
+ }
+]

@@ -1,0 +1,28 @@
+[
+ {
+  "goto": "/pre-budget/knit-dying-costing?budget=PB-CNA-1226-0008-R1"
+ },
+ {
+  "wait": 12000
+ },
+ {
+  "js": "document.querySelector(\"input[aria-label='CM Cost/Dz 2265515']\")?.value",
+  "as": "cm_before"
+ },
+ {
+  "fill": "cm",
+  "sel": "input[aria-label='CM Cost/Dz 2265515']",
+  "text": "6"
+ },
+ {
+  "click": "button:text-is('Complete')",
+  "after": 25000
+ },
+ {
+  "js": "document.querySelector(\"input[aria-label='CM Cost/Dz 2265515']\")?.value",
+  "as": "cm_after"
+ },
+ {
+  "shot": "07-r1-costing"
+ }
+]

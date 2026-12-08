@@ -74,6 +74,7 @@ Route::middleware(['api.auth', 'throttle:api'])->prefix('pre-budget')->name('pre
     Route::get('/budgets/{no}/overview/export', [BudgetApiController::class, 'overviewExport'])->name('budgets.overview.export');
     Route::get('/budgets/{no}/declaration', [BudgetApiController::class, 'declaration'])->name('budgets.declaration');
     Route::get('/budgets/{no}/accessories', [BomApiController::class, 'budget'])->name('budgets.accessories');
+    Route::get('/budgets/{no}/accessories/export', [BomApiController::class, 'export'])->name('budgets.accessories.export');
     Route::post('/budgets/{no}/boms', [BomApiController::class, 'store'])->name('boms.store');
     Route::post('/budgets', [BudgetApiController::class, 'store'])->name('budgets.store');
     Route::get('/budgets/{no}', [BudgetApiController::class, 'show'])->name('budgets.show');

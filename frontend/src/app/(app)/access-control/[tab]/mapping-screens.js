@@ -197,7 +197,7 @@ function mappingScreen(screenKey) {
     const subjectLabel = m(config.subject);
     const targetLabel = m(config.target);
     const basePath = `/access-control/${screenKey}`;
-    // ?subject= is a buyer's or a store's code, or (for users and menus) its id.
+    // ?subject= is a buyer's or a store's code, a user's login, a menu's code — or an id (an old link).
     const subjectId =
       options.subjects.find(
         (s) =>
@@ -416,7 +416,8 @@ async function userCompanyMapping({ t, te, tab, searchParams }) {
     ],
     body: async () => {
       if (tab === "matrix") {
-        const userId = searchParams.subject ?? null;
+        // ?subject= is the user's login (else e-mail), or an id (an old link) — 2026-12-08.
+        const userId = options.users.find((u) => u.key === searchParams.subject || u.value === searchParams.subject)?.value ?? null;
         const mine = userId ? rows.filter((r) => r.user_id === userId) : [];
         const companies = new Map([
           ...options.companies.map((c) => [c.value, c.label]),

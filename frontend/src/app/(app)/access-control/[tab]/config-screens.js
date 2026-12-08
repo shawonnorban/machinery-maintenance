@@ -191,6 +191,7 @@ function t2(c, key) {
     orientations: ["PORTRAIT", "LANDSCAPE"],
     papers: ["A4", "A5", "LETTER", "LEGAL"],
     encryptions: ["NONE", "SSL", "TLS", "STARTTLS"],
+    send_vias: ["SMTP", "MAILBOX"],
     severities: ["LOW", "MEDIUM", "HIGH", "CRITICAL"],
     violation_statuses: ["OPEN", "ACKNOWLEDGED", "WAIVED", "RESOLVED"],
     types: ["INFORMATION", "WARNING", "ALERT", "MAINTENANCE"],
@@ -234,13 +235,15 @@ const mailService = resourceScreen({
   },
   load: async () => ({
     modules: await apiFetch("/access/modules").catch(() => []),
+    // Mail step 6: a service may send through one of the company's mailboxes (Mail → Mailboxes).
+    mailboxes: await apiFetch("/erp/mail-mailboxes").catch(() => []),
   }),
-  decorate: (row, { modules }) => ({
+  decorate: (row, { c, modules }) => ({
     ...row,
-    relay: `${row.smtp_host}:${row.port}`,
+    relay: row.send_via === "MAILBOX" ? `${c("mail_account")}: ${row.from_address}` : `${row.smtp_host}:${row.port}`,
     module_name: modules.find((m) => m.code === row.module_code)?.name ?? null,
   }),
-  fields: ({ c, modules }) => [
+  fields: ({ c, modules, mailboxes }) => [
     {
       name: "service_name",
       label: c("service_name"),
@@ -266,13 +269,32 @@ const mailService = resourceScreen({
     { name: "cc_mail", label: c("cc_mail") },
     { name: "bcc_mail", label: c("bcc_mail") },
     {
+      name: "send_via",
+      label: c("send_via"),
+      type: "select",
+      required: true,
+      default: "SMTP",
+      options: choices(t2(c, "send_vias")),
+    },
+    {
+      name: "mail_account_id",
+      label: c("mail_account"),
+      type: "select",
+      required: true,
+      showWhen: { field: "send_via", value: "MAILBOX" },
+      options: mailboxes.filter((m) => m.active !== false).map((m) => opt(m.id, m.display_name ? `${m.display_name} <${m.email}>` : m.email)),
+      help: c("mail_account_help"),
+    },
+    {
       name: "smtp_host",
+      showWhen: { field: "send_via", value: "SMTP" },
       label: c("smtp_host"),
       required: true,
       placeholder: "smtp.company.com",
     },
     {
       name: "port",
+      showWhen: { field: "send_via", value: "SMTP" },
       label: c("port"),
       type: "number",
       required: true,
@@ -280,12 +302,14 @@ const mailService = resourceScreen({
     },
     {
       name: "smtp_username",
+      showWhen: { field: "send_via", value: "SMTP" },
       label: c("smtp_username"),
       required: true,
       placeholder: "erp-notifications",
     },
     {
       name: "password_env",
+      showWhen: { field: "send_via", value: "SMTP" },
       label: c("password_env"),
       required: true,
       placeholder: "SMTP_PASSWORD",
@@ -293,6 +317,7 @@ const mailService = resourceScreen({
     },
     {
       name: "encryption",
+      showWhen: { field: "send_via", value: "SMTP" },
       label: c("encryption"),
       type: "select",
       required: true,
@@ -306,6 +331,7 @@ const mailService = resourceScreen({
     },
     {
       name: "from_address",
+      showWhen: { field: "send_via", value: "SMTP" },
       label: c("from_address"),
       type: "email",
       required: true,

@@ -16,8 +16,8 @@ async function approveRequest(approvalId, previousState, formData) {
       body: JSON.stringify({ comment: formData.get("comment") || null }),
     });
 
-    revalidatePath(`/approvals/${approvalId}`);
-    revalidatePath("/approvals");
+    // The page opens by the document's number (2026-12-08), so the whole Approvals section is refreshed.
+    revalidatePath("/approvals", "layout");
 
     return { status: "success" };
   } catch (error) {
@@ -35,8 +35,8 @@ async function rejectRequest(approvalId, previousState, formData) {
       body: JSON.stringify({ comment: formData.get("comment") }),
     });
 
-    revalidatePath(`/approvals/${approvalId}`);
-    revalidatePath("/approvals");
+    // The page opens by the document's number (2026-12-08), so the whole Approvals section is refreshed.
+    revalidatePath("/approvals", "layout");
 
     return { status: "success" };
   } catch (error) {

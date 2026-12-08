@@ -28,7 +28,7 @@
             "code": "04",
             "name": "04. Delay Summary",
             "sort_order": 40,
-            "tone": "lightred",
+            "tone": "cyan",
             "is_system": true,
             "active": true
         },
@@ -1559,7 +1559,7 @@
             "width": 280,
             "vertical": false,
             "required": false,
-            "formula": "JOIN(\" \", {fabric_type}, {composition}, {gsm})",
+            "formula": "JOIN(\", \", {fabric_type}, {gsm}, {composition}, {fabric_finish_type})",
             "color_rules": null,
             "kpi": null,
             "role_access": null,

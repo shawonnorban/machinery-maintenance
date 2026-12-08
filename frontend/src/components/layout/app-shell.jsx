@@ -9,6 +9,7 @@ import { SyncIndicator } from "@/components/offline/sync-indicator";
 import { LocaleToggle } from "@/components/layout/locale-toggle";
 import { NotificationBell } from "@/components/layout/notification-bell";
 import { ChatButton } from "@/components/chat/chat-button";
+import { MailNotices } from "@/components/mail/mail-notices";
 import { ChatDock } from "@/components/chat/chat-dock";
 import { CompanySwitcher } from "@/components/layout/company-switcher";
 import { ErpSidebar } from "@/components/layout/erp-sidebar";
@@ -96,6 +97,7 @@ function AppShell({
             <ThemeToggle />
             <LocaleToggle locale={locale} />
             <ChatButton />
+            <MailNotices />
             <NotificationBell unreadCount={unreadNotifications} recent={recentNotifications} />
             <span className="mx-2 hidden h-8 w-px bg-border sm:block" aria-hidden />
             <UserMenu name={userName} email={userEmail} />

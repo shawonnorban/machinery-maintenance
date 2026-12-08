@@ -31,10 +31,25 @@ class ApprovalRequest extends BaseModel
     protected $fillable = [
         'company_id', 'workflow_id', 'entity_type', 'entity_id', 'status',
         'current_step', 'total_steps', 'requested_by', 'requested_at',
-        'completed_at', 'expires_at', 'context_json',
+        'completed_at', 'expires_at', 'context_json', 'ref_no',
         // Approval Center (AnnotechERP 04).
         'request_type_id', 'priority', 'due_at', 'request_to_user_id', 'escalated_at',
     ];
+
+    /**
+     * Opened by its document's number (user, 2026-12-08: no id in a URL) —
+     * /approvals/PB-CNA-1226-0008, the latest request for it when the
+     * document was sent more than once — and still by its id (old links).
+     */
+    public function resolveRouteBinding($value, $field = null)
+    {
+        $value = (string) $value;
+        if ($field === null && ! preg_match('/^[0-9a-z]{26}$/i', $value)) {
+            return $this->newQuery()->where('ref_no', $value)->orderByDesc('requested_at')->orderByDesc('id')->first();
+        }
+
+        return parent::resolveRouteBinding($value, $field);
+    }
 
     protected function casts(): array
     {

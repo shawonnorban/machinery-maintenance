@@ -1,0 +1,23 @@
+[
+ {
+  "goto": "/post-budget/budget"
+ },
+ {
+  "wait": 5000
+ },
+ {
+  "click": "role=button[name='Approved Pre-Budget']",
+  "after": 800
+ },
+ {
+  "click": "div.absolute button:has-text('PB-CNA-1226-0008')",
+  "after": 10000
+ },
+ {
+  "texts": "rows",
+  "of": "table tbody tr"
+ },
+ {
+  "shot": "01-pb8"
+ }
+]

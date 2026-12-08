@@ -1,0 +1,19 @@
+[
+ {
+  "goto": "/pre-budget/budget-finalized?budget=PB-CNA-1226-0008-R1"
+ },
+ {
+  "wait": 12000
+ },
+ {
+  "js": "[...document.querySelectorAll('button')].map(b=>b.innerText.trim()).filter(t=>/Approve|Reject/.test(t)).join('|')",
+  "as": "buttons"
+ },
+ {
+  "js": "(document.body.innerText.match(/(Waiting|Step|Approver)[^\n]{0,120}/g)||[]).slice(0,6).join(' || ')",
+  "as": "approval"
+ },
+ {
+  "shot": "10-r1-approval"
+ }
+]

@@ -543,6 +543,7 @@ return [
         ],
     ],
     'decl' => [
+        'none' => 'এই বাজেটে স্টকের কোনো সুতা বা কাপড় ব্যবহার হয়নি — প্রতিটা লাইনে “No stock” দেওয়া (সবই কিনতে হবে)।',
         'print' => 'প্রিন্ট',
         'title' => 'Stock Yarn Budget Declaration',
         'category' => 'ক্যাটাগরি',
@@ -709,6 +710,9 @@ return [
         'pick_unit' => 'একক',
         'locked' => 'বাজেটটি অনুমোদনের অপেক্ষায় বা অনুমোদিত: এর BOM আর বদলানো যাবে না।',
         'open_budget' => 'বাজেট খুলুন',
+        'excel' => 'Excel',
+        'excel_title' => 'Print BOM-এর মতো সাজিয়ে Excel ফাইল নামান',
+        'excel_save_first' => 'আগে সেভ করুন: Excel-এ সেভ করা BOM আসে',
         'all_budgeted' => 'এই বাজেটের সব স্টাইল কোনো না কোনো BOM-এ আছে।',
         'leave' => 'সেভ না করে চলে যাবেন?',
         'loading' => 'লোড হচ্ছে…',
@@ -874,5 +878,13 @@ return [
             'net_fob' => 'Net FOB ($)', 'cm_pct' => 'CM %', 'utilities' => 'All Utilities', 'utilities_pct' => 'All Utilities %', 'cm_utilities' => 'CM + Other Utilities', 'cm_utilities_pct' => 'CM Cost + Other Utilities Total %',
             'yarn_count' => 'Yarn Count', 'composition' => 'Composition', 'yarn_type' => 'Yarn Type', 'gsm' => 'GSM', 'fabric_type' => 'Fabric Type', 'need' => 'Need to Purchase', 'diff' => 'Excess / Shortage', 'diff_pct' => 'Excess %', 'avg_price' => 'Avg Price ($/kg)', 'stock_value' => 'Stock Use ($)', 'main_value' => 'Main (Need) ($)', 'pi_value' => 'PI Value ($)', 'short_value' => 'Short Purchase ($)', 'pi_total' => 'PI Total ($)', 'type' => 'ধরন', 'unit' => 'একক', 'qty' => 'পরিমাণ', 'action' => 'সিদ্ধান্ত', 'price' => 'দাম ($/একক)', 'value' => 'মূল্য ($)', 'updated_at' => 'হালনাগাদ', 'by' => 'কে', 'items' => 'আইটেম', 'suppliers' => 'সাপ্লায়ার', 'style_value' => 'Style Value ($)', 'cost_pc' => 'Cost / pc ($)', 'acc_pct' => 'Acc Cost %', 'sent_at' => 'পাঠানো', 'sent_by' => 'পাঠিয়েছেন', 'at_step' => 'অপেক্ষায় যেখানে', 'returns' => 'মোট ফেরত', 'days' => 'দিন', 'done_at' => 'শেষ', 'month' => 'মাস', 'at' => 'কখন', 'subject' => 'মডিউল', 'kind' => 'কাজ', 'ref' => 'নম্বর', 'summary' => 'বিবরণ', 'user' => 'ইউজার', 'approver' => 'অনুমোদনকারী', 'approved' => 'অনুমোদিত', 'returned' => 'ফেরত', 'rejected' => 'বাতিল', 'avg_hours' => 'গড় ঘণ্টা', 'sent' => 'পাঠানো', 'pending' => 'অপেক্ষায়', 'records' => 'রেকর্ড',
         ],
+    ],
+    'ad' => [
+        'buyer' => 'বায়ার', 'contract' => 'কন্ট্রাক্ট নং', 'styles' => 'স্টাইল', 'order_qty' => 'অর্ডার পরিমাণ', 'fob_value' => 'FOB মূল্য', 'discount' => 'ডিসকাউন্ট / TPA',
+        'net_fob' => 'নেট FOB', 'avg_fob' => 'গড় FOB / পিস', 'dollar_rate' => 'ডলার রেট', 'breakdown' => 'খরচের ভাগ', 'of_net_fob' => 'নেট FOB এর %',
+        'yarn' => 'সুতা', 'woven' => 'ওভেন কাপড়', 'knitting' => 'নিটিং', 'dyeing' => 'ডাইং ফিনিশিং', 'yarn_dyeing' => 'ইয়ার্ন ডাইং', 'aop' => 'AOP',
+        'accessories' => 'অ্যাক্সেসরিজ', 'embellishment' => 'এমবেলিশমেন্ট', 'badge' => 'ব্যাজ', 'total_cost' => 'মোট খরচ', 'cm' => 'CM',
+        'utilities' => 'ইউটিলিটি, ভাড়া, ব্যাংক, কমার্শিয়াল ও অন্যান্য', 'cm_utilities' => 'CM + অন্যান্য ইউটিলিটি', 'by_style' => 'স্টাইল ধরে', 'style' => 'স্টাইল', 'item' => 'আইটেম',
+        'job_no' => 'জব নং', 'cost_pct' => 'খরচ, FOB এর %', 'open' => 'বাজেট খুলুন', 'print_budget' => 'বাজেট প্রিন্ট', 'print_cost' => 'কস্ট প্রিন্ট', 'print_accessories' => 'অ্যাক্সেসরিজ প্রিন্ট',
     ],
 ];

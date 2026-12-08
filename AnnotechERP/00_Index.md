@@ -140,6 +140,7 @@ python AnnotechERP/tools/build_erp_docs.py --check                          # �
 | 26 | [AI File & PO Import](26_AI_File_PO_Import/00_Index.md) | ৬ | ৩২ | ১/৬ |
 | 27 | [Command Center](27_Command_Center/00_Index.md) | ৫ | ১৯ | ১/৫ |
 | 28 | [Insight Studio](28_Insight_Studio/00_Index.md) | ১ | ১ | ০/১ |
+| 40 | [Mail (Webmail)](40_Mail/00_Index.md) | ১ | ৪ | ধাপ ০–৬/৭ তৈরি |
 
 ### ফেজ ৯ — MIS (Erp.xlsx — ম্যানেজমেন্ট রিপোর্ট)
 

@@ -115,6 +115,55 @@ class BomTest extends TestCase
         $this->assertEquals(0.0425, collect($list)->firstWhere('style', '2261582')['cost_pc']); // 85.05 ÷ 2,000
     }
 
+    public function test_the_accessories_budget_downloads_as_an_excel_book_laid_out_as_print_bom(): void
+    {
+        [$no] = $this->budget();
+        $this->as()->postJson("/api/v1/pre-budget/budgets/{$no}/boms", ['styles' => [
+            ['style' => '2261582', 'lines' => [$this->line('Sewing Thread', 0.75, 'CONE', 50, 3000), $this->line('Care Label', 0.028, 'PCS', 1)]],
+            ['style' => '2261513', 'lines' => [$this->line('Button', 2.88, 'GRS', 6, null, 2, 1000)]],
+        ]])->assertCreated();
+        $this->as()->postJson("/api/v1/pre-budget/budgets/{$no}/boms", ['styles' => [['style' => 'W-100', 'lines' => [$this->line('Care Label', 0.03, 'PCS', 1)]]], 'final' => true])->assertCreated();
+
+        $book = function (string $query = '') use ($no) {
+            $path = tempnam(sys_get_temp_dir(), 'acc').'.xlsx';
+            file_put_contents($path, $this->as()->get("/api/v1/pre-budget/budgets/{$no}/accessories/export{$query}")->assertOk()->streamedContent());
+
+            return \PhpOffice\PhpSpreadsheet\IOFactory::load($path)->getActiveSheet();
+        };
+        // A column by its label in the label row (8), the strip's value under its label (row 4 → 5).
+        $row = fn ($ws, int $r) => $ws->rangeToArray("A{$r}:{$ws->getHighestColumn()}{$r}", null, false, false, true)[$r];
+        $col = fn ($ws, string $label) => array_search($label, $row($ws, 8), true) ?: null;
+        $strip = fn ($ws, string $label) => $ws->getCell(array_search($label, $row($ws, 4), true).'5')->getValue();
+
+        // Every BOM: each style's rows and its TOTAL row, the strip adding them all up.
+        $ws = $book();
+        $this->assertSame("Accessories Budget — {$no}", $ws->getCell('A1')->getValue());
+        $this->assertStringContainsString("{$no}-A1 (Draft), {$no}-A2 (Final)", $ws->getCell('A2')->getValue());
+        $style = $col($ws, 'STYLE NO');
+        $item = $col($ws, 'ACCESSORIES ITEM');
+        $value = $col($ws, 'TOTAL VALUE');
+        $this->assertNotNull($style);
+        $this->assertSame(['2261582', 'Sewing Thread', 26.25], [(string) $ws->getCell("{$style}9")->getValue(), $ws->getCell("{$item}9")->getValue(), $ws->getCell("{$value}9")->getValue()]);
+        $this->assertSame('Care Label', $ws->getCell("{$item}10")->getValue());
+        $this->assertSame('TOTAL', $ws->getCell("{$item}11")->getValue());
+        $this->assertEquals(85.05, $ws->getCell("{$value}11")->getValue());
+        $this->assertContains("{$style}9:{$style}11", array_keys($ws->getMergeCells())); // the style's cell down its rows
+        $this->assertSame('2261513', (string) $ws->getCell("{$style}12")->getValue());
+        $this->assertEquals(122.4, $ws->getCell("{$value}13")->getValue());
+        $this->assertSame('W-100', (string) $ws->getCell("{$style}14")->getValue());
+        $this->assertEquals(63, $ws->getCell("{$value}15")->getValue()); // 2,100 × 0.03
+        $this->assertEquals(6000, $strip($ws, 'Total Order Qty'));
+        $this->assertEquals(270.45, $strip($ws, 'Total Accessories Cost'));
+        $this->assertIsNumeric($ws->getCell("{$value}9")->getValue()); // numbers stay numbers
+
+        // One BOM alone.
+        $ws = $book("?bom={$no}-A2");
+        $this->assertSame("Accessories Budget — {$no}-A2", $ws->getCell('A1')->getValue());
+        $this->assertSame('W-100', (string) $ws->getCell($col($ws, 'STYLE NO').'9')->getValue());
+        $this->assertEquals(2000, $strip($ws, 'Total Order Qty'));
+        $this->as()->get("/api/v1/pre-budget/budgets/{$no}/accessories/export?bom={$no}-A9")->assertNotFound();
+    }
+
     public function test_a_style_leaving_the_budget_leaves_its_bom_and_only_a_draft_bom_is_deleted(): void
     {
         [$no, $ids] = $this->budget();

@@ -130,6 +130,82 @@ class PbBudget extends BaseModel implements Approvable
         ];
     }
 
+    /**
+     * What the approver sees of this budget on the approval page (user,
+     * 2026-12-08: the page had gone plain): its facts, the cost breakdown
+     * against the Net FOB (as the budget sheet's last lines), each style's
+     * quantity, value, cost and CM, and the budget and its prints. Figures are
+     * worked out now (an approved budget is locked, so they hold).
+     *
+     * @return array<string, mixed>
+     */
+    public function approvalDetails(): array
+    {
+        $rows = \App\Modules\PreBudget\Support\BudgetReport::rows($this, collect());
+        $t = array_fill_keys(\App\Modules\PreBudget\Support\BudgetReport::FIGURES, 0.0);
+        $styles = [];
+        foreach ($rows as $r) {
+            foreach ($t as $k => $_) {
+                $t[$k] += (float) ($r[$k] ?? 0);
+            }
+            $key = (string) ($r['style'] ?? '—');
+            $styles[$key] ??= ['style' => $key, 'item' => $r['item'] ?? null, 'job_no' => [], 'order_qty' => 0.0, 'fob_value' => 0.0, 'total_cost' => 0.0, 'cm' => 0.0];
+            foreach (['order_qty', 'fob_value', 'total_cost', 'cm'] as $k) {
+                $styles[$key][$k] += (float) ($r[$k] ?? 0);
+            }
+            if (! empty($r['job_no'])) {
+                $styles[$key]['job_no'][] = $r['job_no'];
+            }
+        }
+        $net = $t['net_fob'];
+        $pct = fn (float $v) => $net > 0 ? round($v / $net * 100, 2) : null;
+        $line = fn (string $key, float $v, bool $bold = false) => ['label' => __("prebudget.ad.{$key}"), 'usd' => round($v, 2), 'pct' => $pct($v), 'bold' => $bold];
+        $no = rawurlencode($this->label());
+
+        return [
+            'facts' => [
+                ['label' => __('prebudget.ad.buyer'), 'value' => $this->buyer_name],
+                ['label' => __('prebudget.ad.contract'), 'value' => $this->contract_no],
+                ['label' => __('prebudget.ad.styles'), 'value' => (string) count($styles)],
+                ['label' => __('prebudget.ad.order_qty'), 'value' => number_format($t['order_qty']).' pcs'],
+                ['label' => __('prebudget.ad.fob_value'), 'value' => '$'.number_format($t['fob_value'], 2)],
+                ['label' => __('prebudget.ad.discount'), 'value' => number_format((float) $this->discount_percent, 2).'%'],
+                ['label' => __('prebudget.ad.net_fob'), 'value' => '$'.number_format($net, 2)],
+                ['label' => __('prebudget.ad.avg_fob'), 'value' => $t['order_qty'] > 0 ? '$'.number_format($t['fob_value'] / $t['order_qty'], 2) : '—'],
+                ['label' => __('prebudget.ad.dollar_rate'), 'value' => $this->dollar_rate ? number_format((float) $this->dollar_rate, 2).' Tk' : '—'],
+            ],
+            'figures' => [
+                'title' => __('prebudget.ad.breakdown'), 'base' => __('prebudget.ad.of_net_fob'),
+                'rows' => [
+                    $line('yarn', $t['yarn_value']), $line('woven', $t['woven_value']), $line('knitting', $t['knitting']), $line('dyeing', $t['dyeing']),
+                    $line('yarn_dyeing', $t['yarn_dyeing']), $line('aop', $t['aop']), $line('accessories', $t['accessories']), $line('embellishment', $t['embellishment']),
+                    $line('badge', $t['badge']), $line('total_cost', $t['total_cost'], true), $line('cm', $t['cm']), $line('utilities', $t['utilities']),
+                    $line('cm_utilities', $t['cm_utilities'], true),
+                ],
+            ],
+            'table' => [
+                'title' => __('prebudget.ad.by_style'),
+                'columns' => [
+                    ['key' => 'style', 'label' => __('prebudget.ad.style')], ['key' => 'item', 'label' => __('prebudget.ad.item')], ['key' => 'job_no', 'label' => __('prebudget.ad.job_no')],
+                    ['key' => 'order_qty', 'label' => __('prebudget.ad.order_qty'), 'num' => 'qty'], ['key' => 'fob_value', 'label' => __('prebudget.ad.fob_value'), 'num' => 'usd'],
+                    ['key' => 'total_cost', 'label' => __('prebudget.ad.total_cost'), 'num' => 'usd'], ['key' => 'cm', 'label' => __('prebudget.ad.cm'), 'num' => 'usd'],
+                    ['key' => 'cost_pct', 'label' => __('prebudget.ad.cost_pct'), 'num' => 'pct'],
+                ],
+                'rows' => array_values(array_map(fn ($s) => [
+                    'style' => $s['style'], 'item' => $s['item'], 'job_no' => implode(', ', array_unique($s['job_no'])) ?: '—',
+                    'order_qty' => round($s['order_qty'], 2), 'fob_value' => round($s['fob_value'], 2), 'total_cost' => round($s['total_cost'], 2), 'cm' => round($s['cm'], 2),
+                    'cost_pct' => $s['fob_value'] > 0 ? round($s['total_cost'] / $s['fob_value'] * 100, 2) : null,
+                ], $styles)),
+            ],
+            'links' => [
+                ['label' => __('prebudget.ad.open'), 'url' => "/pre-budget/budget-finalized?budget={$no}", 'kind' => 'open'],
+                ['label' => __('prebudget.ad.print_budget'), 'url' => "/print/pre-budget/budget?budget={$no}", 'kind' => 'print'],
+                ['label' => __('prebudget.ad.print_cost'), 'url' => "/print/pre-budget/cost?budget={$no}", 'kind' => 'print'],
+                ['label' => __('prebudget.ad.print_accessories'), 'url' => "/print/pre-budget/accessories?budget={$no}", 'kind' => 'print'],
+            ],
+        ];
+    }
+
     public function onApprovalDecided(string $status): void
     {
         if ($this->status !== self::PENDING) {
@@ -137,13 +213,21 @@ class PbBudget extends BaseModel implements Approvable
         }
 
         match ($status) {
-            'APPROVED', 'NOT_REQUIRED' => $this->forceFill(['status' => self::APPROVED, 'approved_at' => CarbonImmutable::now(), 'approved_by' => $this->lastApprover(), 'version' => $this->version + 1])->save(),
+            'APPROVED', 'NOT_REQUIRED' => $this->approve(),
             // Rejected or returned: back with the merchandiser to change and Finalize again.
             'REJECTED', 'RETURNED' => $this->forceFill(['status' => self::RETURNED, 'version' => $this->version + 1])->save(),
             // Withdrawn by whoever sent it.
             'CANCELLED' => $this->forceFill(['status' => self::DRAFT, 'version' => $this->version + 1])->save(),
             default => null,
         };
+    }
+
+    private function approve(): void
+    {
+        $this->forceFill(['status' => self::APPROVED, 'approved_at' => CarbonImmutable::now(), 'approved_by' => $this->lastApprover(), 'version' => $this->version + 1])->save();
+        // Post-Budget (user, 2026-12-07): approved first — its merchandiser is told to make the post-budget (step 7);
+        // a revision approved — the post-budget made from an earlier one follows it (step 6).
+        \App\Modules\PostBudget\Support\PreRevision::approved($this);
     }
 
     private function lastApprover(): ?string

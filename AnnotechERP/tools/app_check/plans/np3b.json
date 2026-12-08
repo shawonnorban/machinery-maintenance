@@ -1,0 +1,426 @@
+[
+ {
+  "goto": "/pre-budget/all-requisition"
+ },
+ {
+  "wait": 9000
+ },
+ {
+  "click": "role=button[name='Column View']",
+  "after": 1200
+ },
+ {
+  "click": "label:has-text('Job No') >> nth=0",
+  "after": 300
+ },
+ {
+  "click": "role=button[name='Apply']",
+  "after": 4000
+ },
+ {
+  "click": "[aria-label='Tick order #54']",
+  "after": 120
+ },
+ {
+  "click": "[aria-label='Tick order #55']",
+  "after": 120
+ },
+ {
+  "click": "[aria-label='Tick order #56']",
+  "after": 120
+ },
+ {
+  "click": "[aria-label='Tick order #57']",
+  "after": 120
+ },
+ {
+  "click": "[aria-label='Tick order #58']",
+  "after": 120
+ },
+ {
+  "click": "[aria-label='Tick order #59']",
+  "after": 120
+ },
+ {
+  "click": "[aria-label='Tick order #60']",
+  "after": 120
+ },
+ {
+  "click": "[aria-label='Tick order #61']",
+  "after": 120
+ },
+ {
+  "click": "[aria-label='Tick order #62']",
+  "after": 120
+ },
+ {
+  "click": "[aria-label='Tick order #63']",
+  "after": 120
+ },
+ {
+  "click": "[aria-label='Tick order #64']",
+  "after": 120
+ },
+ {
+  "click": "[aria-label='Tick order #65']",
+  "after": 120
+ },
+ {
+  "click": "[aria-label='Tick order #66']",
+  "after": 120
+ },
+ {
+  "click": "[aria-label='Tick order #67']",
+  "after": 120
+ },
+ {
+  "click": "[aria-label='Tick order #68']",
+  "after": 120
+ },
+ {
+  "click": "[aria-label='Tick order #69']",
+  "after": 120
+ },
+ {
+  "click": "[aria-label='Tick order #70']",
+  "after": 120
+ },
+ {
+  "click": "[aria-label='Tick order #71']",
+  "after": 120
+ },
+ {
+  "click": "[aria-label='Tick order #72']",
+  "after": 120
+ },
+ {
+  "click": "[aria-label='Tick order #73']",
+  "after": 120
+ },
+ {
+  "click": "[aria-label='Tick order #74']",
+  "after": 120
+ },
+ {
+  "click": "[aria-label='Tick order #75']",
+  "after": 120
+ },
+ {
+  "click": "role=button[name=/Bulk Edit/]",
+  "after": 3000
+ },
+ {
+  "dblclick": "tbody tr:has([aria-label='Tick order #54']) td:has-text('26NCL')",
+  "after": 1500
+ },
+ {
+  "click": "[role=dialog] button[aria-label='Remove line']",
+  "after": 300
+ },
+ {
+  "click": "[role=dialog] button:text-is('OK')",
+  "after": 500
+ },
+ {
+  "dblclick": "tbody tr:has([aria-label='Tick order #55']) td:has-text('26NCL')",
+  "after": 1500
+ },
+ {
+  "click": "[role=dialog] button[aria-label='Remove line']",
+  "after": 300
+ },
+ {
+  "click": "[role=dialog] button:text-is('OK')",
+  "after": 500
+ },
+ {
+  "dblclick": "tbody tr:has([aria-label='Tick order #56']) td:has-text('26NCL')",
+  "after": 1500
+ },
+ {
+  "click": "[role=dialog] button[aria-label='Remove line']",
+  "after": 300
+ },
+ {
+  "click": "[role=dialog] button:text-is('OK')",
+  "after": 500
+ },
+ {
+  "dblclick": "tbody tr:has([aria-label='Tick order #57']) td:has-text('26NCL')",
+  "after": 1500
+ },
+ {
+  "click": "[role=dialog] button[aria-label='Remove line']",
+  "after": 300
+ },
+ {
+  "click": "[role=dialog] button:text-is('OK')",
+  "after": 500
+ },
+ {
+  "dblclick": "tbody tr:has([aria-label='Tick order #58']) td:has-text('26NCL')",
+  "after": 1500
+ },
+ {
+  "click": "[role=dialog] button[aria-label='Remove line']",
+  "after": 300
+ },
+ {
+  "click": "[role=dialog] button:text-is('OK')",
+  "after": 500
+ },
+ {
+  "dblclick": "tbody tr:has([aria-label='Tick order #59']) td:has-text('26NCL')",
+  "after": 1500
+ },
+ {
+  "click": "[role=dialog] button[aria-label='Remove line']",
+  "after": 300
+ },
+ {
+  "click": "[role=dialog] button:text-is('OK')",
+  "after": 500
+ },
+ {
+  "dblclick": "tbody tr:has([aria-label='Tick order #60']) td:has-text('26NCL')",
+  "after": 1500
+ },
+ {
+  "click": "[role=dialog] button[aria-label='Remove line']",
+  "after": 300
+ },
+ {
+  "click": "[role=dialog] button:text-is('OK')",
+  "after": 500
+ },
+ {
+  "dblclick": "tbody tr:has([aria-label='Tick order #61']) td:has-text('26NCL')",
+  "after": 1500
+ },
+ {
+  "click": "[role=dialog] button[aria-label='Remove line']",
+  "after": 300
+ },
+ {
+  "click": "[role=dialog] button:text-is('OK')",
+  "after": 500
+ },
+ {
+  "dblclick": "tbody tr:has([aria-label='Tick order #62']) td:has-text('26NCL')",
+  "after": 1500
+ },
+ {
+  "click": "[role=dialog] button[aria-label='Remove line']",
+  "after": 300
+ },
+ {
+  "click": "[role=dialog] button:text-is('OK')",
+  "after": 500
+ },
+ {
+  "dblclick": "tbody tr:has([aria-label='Tick order #63']) td:has-text('26NCL')",
+  "after": 1500
+ },
+ {
+  "click": "[role=dialog] button[aria-label='Remove line']",
+  "after": 300
+ },
+ {
+  "click": "[role=dialog] button:text-is('OK')",
+  "after": 500
+ },
+ {
+  "dblclick": "tbody tr:has([aria-label='Tick order #64']) td:has-text('26NCL')",
+  "after": 1500
+ },
+ {
+  "click": "[role=dialog] button[aria-label='Remove line']",
+  "after": 300
+ },
+ {
+  "click": "[role=dialog] button:text-is('OK')",
+  "after": 500
+ },
+ {
+  "dblclick": "tbody tr:has([aria-label='Tick order #65']) td:has-text('26NCL')",
+  "after": 1500
+ },
+ {
+  "click": "[role=dialog] button[aria-label='Remove line']",
+  "after": 300
+ },
+ {
+  "click": "[role=dialog] button:text-is('OK')",
+  "after": 500
+ },
+ {
+  "dblclick": "tbody tr:has([aria-label='Tick order #66']) td:has-text('26NCL')",
+  "after": 1500
+ },
+ {
+  "click": "[role=dialog] button[aria-label='Remove line']",
+  "after": 300
+ },
+ {
+  "click": "[role=dialog] button:text-is('OK')",
+  "after": 500
+ },
+ {
+  "dblclick": "tbody tr:has([aria-label='Tick order #67']) td:has-text('26NCL')",
+  "after": 1500
+ },
+ {
+  "click": "[role=dialog] button[aria-label='Remove line']",
+  "after": 300
+ },
+ {
+  "click": "[role=dialog] button:text-is('OK')",
+  "after": 500
+ },
+ {
+  "dblclick": "tbody tr:has([aria-label='Tick order #68']) td:has-text('26NCL')",
+  "after": 1500
+ },
+ {
+  "click": "[role=dialog] button[aria-label='Remove line']",
+  "after": 300
+ },
+ {
+  "click": "[role=dialog] button:text-is('OK')",
+  "after": 500
+ },
+ {
+  "dblclick": "tbody tr:has([aria-label='Tick order #69']) td:has-text('26NCL')",
+  "after": 1500
+ },
+ {
+  "click": "[role=dialog] button[aria-label='Remove line']",
+  "after": 300
+ },
+ {
+  "click": "[role=dialog] button:text-is('OK')",
+  "after": 500
+ },
+ {
+  "dblclick": "tbody tr:has([aria-label='Tick order #70']) td:has-text('26NCL')",
+  "after": 1500
+ },
+ {
+  "click": "[role=dialog] button[aria-label='Remove line']",
+  "after": 300
+ },
+ {
+  "click": "[role=dialog] button:text-is('OK')",
+  "after": 500
+ },
+ {
+  "dblclick": "tbody tr:has([aria-label='Tick order #71']) td:has-text('26NCL')",
+  "after": 1500
+ },
+ {
+  "click": "[role=dialog] button[aria-label='Remove line']",
+  "after": 300
+ },
+ {
+  "click": "[role=dialog] button:text-is('OK')",
+  "after": 500
+ },
+ {
+  "dblclick": "tbody tr:has([aria-label='Tick order #72']) td:has-text('26NCL')",
+  "after": 1500
+ },
+ {
+  "click": "[role=dialog] button[aria-label='Remove line']",
+  "after": 300
+ },
+ {
+  "click": "[role=dialog] button:text-is('OK')",
+  "after": 500
+ },
+ {
+  "dblclick": "tbody tr:has([aria-label='Tick order #73']) td:has-text('26NCL')",
+  "after": 1500
+ },
+ {
+  "click": "[role=dialog] button[aria-label='Remove line']",
+  "after": 300
+ },
+ {
+  "click": "[role=dialog] button:text-is('OK')",
+  "after": 500
+ },
+ {
+  "dblclick": "tbody tr:has([aria-label='Tick order #74']) td:has-text('26NCL')",
+  "after": 1500
+ },
+ {
+  "click": "[role=dialog] button[aria-label='Remove line']",
+  "after": 300
+ },
+ {
+  "click": "[role=dialog] button:text-is('OK')",
+  "after": 500
+ },
+ {
+  "dblclick": "tbody tr:has([aria-label='Tick order #75']) td:has-text('26NCL')",
+  "after": 1500
+ },
+ {
+  "click": "[role=dialog] button[aria-label='Remove line']",
+  "after": 300
+ },
+ {
+  "click": "[role=dialog] button:text-is('OK')",
+  "after": 500
+ },
+ {
+  "wait": 1500
+ },
+ {
+  "dblclick": "tbody tr:has([aria-label='Tick order #70']) td:has-text('26NCL')",
+  "after": 2500
+ },
+ {
+  "click": "[role=dialog] button[aria-label='Remove line']",
+  "after": 500
+ },
+ {
+  "click": "[role=dialog] button:text-is('OK')",
+  "after": 800
+ },
+ {
+  "dblclick": "tbody tr:has([aria-label='Tick order #65']) td:has-text('26NCL')",
+  "after": 2500
+ },
+ {
+  "click": "[role=dialog] button[aria-label='Remove line']",
+  "after": 500
+ },
+ {
+  "click": "[role=dialog] button:text-is('OK')",
+  "after": 800
+ },
+ {
+  "dblclick": "tbody tr:has([aria-label='Tick order #60']) td:has-text('26NCL')",
+  "after": 2500
+ },
+ {
+  "click": "[role=dialog] button[aria-label='Remove line']",
+  "after": 500
+ },
+ {
+  "click": "[role=dialog] button:text-is('OK')",
+  "after": 800
+ },
+ {
+  "js": "[...document.querySelectorAll('tbody tr')].filter(tr=>/26NCL/.test(tr.textContent)).map(tr=>tr.querySelector('[aria-label^=\"Tick order\"]')?.getAttribute('aria-label')).slice(0,5).join(',')",
+  "as": "remaining"
+ },
+ {
+  "click": "role=button[name=/^Save/]",
+  "after": 35000
+ },
+ {
+  "shot": "04-saved"
+ }
+]

@@ -85,6 +85,7 @@ return [
     'access_control' => 'Access Control',
     'store_material' => 'Store & Material',
     'chat' => 'Chat',
+    'mail' => 'Mail',
     'command_center' => 'Command Center',
     'buyer_gateway' => 'Buyer Gateway',
     'ai_import' => 'AI File & PO Import',
@@ -117,11 +118,12 @@ return [
     // Brickland's sidebar sections and shell labels (AnnotechERP UI parity).
     'pre_budget' => 'Pre-Budget',
     'pre_budget_master' => 'Master Data',
+    'post_budget' => 'Post-Budget',
     'sections' => [
         'OVERVIEW' => 'Overview',
         'SYSTEM_ADMINISTRATION' => 'System Administration',
         'HUMAN_RESOURCE' => 'Human Resource',
-        'PRE_BUDGET' => 'Pre Budget',
+        'PRE_BUDGET' => 'Budget',
         'SALES_MERCHANDISING' => 'Sales & Merchandising',
         'PLANNING' => 'Planning',
         'PRODUCTION' => 'Production',

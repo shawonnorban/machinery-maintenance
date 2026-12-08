@@ -1,0 +1,38 @@
+[
+ {
+  "goto": "/post-budget/budget?budget=PSB-CNA-1226-0008"
+ },
+ {
+  "wait": 10000
+ },
+ {
+  "shot": "05-post-revising"
+ },
+ {
+  "goto": "/post-budget/issue?contract=12121212"
+ },
+ {
+  "wait": 10000
+ },
+ {
+  "click": "button:has(div:text-is('Knitting'))",
+  "after": 1500
+ },
+ {
+  "shot": "06-issue-held"
+ },
+ {
+  "js": "[...document.querySelectorAll('tbody input[type=checkbox]')].map(c => c.disabled).join(',')",
+  "as": "disabled"
+ },
+ {
+  "goto": "/post-budget/budget-list"
+ },
+ {
+  "wait": 6000
+ },
+ {
+  "texts": "rows",
+  "of": "table tbody tr"
+ }
+]

@@ -42,10 +42,14 @@ function Select({ options, placeholder, className, size = "md", onOpenChange, "a
   const shown = placeholder ?? options.find((option) => option.value === "")?.label ?? "Select…";
   const searchable = options.length > SEARCH_THRESHOLD;
 
-  const visibleOptions = useMemo(() => {
+  // The options the search leaves. Every option stays rendered and the rest are only hidden (and
+  // disabled, so the keys skip them): Base UI's Select keeps its items by position, and leaving the
+  // others out made a click on a searched-for option pick nothing — onValueChange(null) (found live,
+  // Access Control's role pick, 2026-12-07: search "store", click Storekeeper, no role chosen).
+  const matches = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    if (!searchable || needle === "") return options;
-    return options.filter((option) => option.label.toLowerCase().includes(needle));
+    if (!searchable || needle === "") return null;
+    return new Set(options.filter((option) => option.label.toLowerCase().includes(needle)).map((option) => option.value));
   }, [options, query, searchable]);
 
   return (
@@ -114,6 +118,16 @@ function Select({ options, placeholder, className, size = "md", onOpenChange, "a
                     if (event.key.length === 1 || event.key === "Backspace" || event.key === "Delete") {
                       event.stopPropagation();
                     }
+                    // Enter after typing picks the first option the search leaves (2026-12-08) — through the list's own
+                    // click, so a controlled or an uncontrolled select alike takes it.
+                    if (event.key === "Enter" && query.trim() !== "") {
+                      const first = event.currentTarget.closest("[role=listbox]")?.querySelector('[role=option]:not([aria-hidden="true"]):not([data-disabled])');
+                      if (first) {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        first.click();
+                      }
+                    }
                   }}
                   placeholder="Search…"
                   className="h-6 w-full bg-transparent text-sm text-foreground outline-none placeholder:text-foreground-subtle"
@@ -121,17 +135,20 @@ function Select({ options, placeholder, className, size = "md", onOpenChange, "a
               </div>
             ) : null}
             <div className="overflow-y-auto p-1">
-              {visibleOptions.length === 0 ? (
-                <p className="px-3 py-2 text-sm text-foreground-subtle">No matches</p>
-              ) : (
-                visibleOptions.map((option) => (
+              {matches?.size === 0 ? <p className="px-3 py-2 text-sm text-foreground-subtle">No matches</p> : null}
+              {options.map((option) => {
+                const out = matches !== null && !matches.has(option.value);
+                return (
                   <BaseSelect.Item
                     key={option.value}
                     value={option.value}
+                    disabled={out || option.disabled}
+                    aria-hidden={out || undefined}
                     className={cn(
                       "flex cursor-pointer items-center justify-between gap-2 rounded-sm text-foreground",
                       sm ? "px-2 py-1 text-[12px]" : "px-3 py-2 text-sm",
                       "outline-none data-[highlighted]:bg-surface-muted",
+                      out && "hidden",
                     )}
                   >
                     <BaseSelect.ItemText>{option.label}</BaseSelect.ItemText>
@@ -139,8 +156,8 @@ function Select({ options, placeholder, className, size = "md", onOpenChange, "a
                       <Check className="size-4 text-brand" />
                     </BaseSelect.ItemIndicator>
                   </BaseSelect.Item>
-                ))
-              )}
+                );
+              })}
             </div>
           </BaseSelect.Popup>
         </BaseSelect.Positioner>

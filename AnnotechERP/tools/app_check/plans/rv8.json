@@ -1,0 +1,16 @@
+[
+ {
+  "goto": "/post-budget/budget?budget=PSB-CNA-1226-0008"
+ },
+ {
+  "wait": 12000
+ },
+ {
+  "js": "[...document.querySelectorAll('a')].filter(a=>a.href.includes('revise')).map(a=>a.href+' | '+a.innerText.trim()+' | '+a.offsetParent?.tagName+' | '+JSON.stringify(a.getBoundingClientRect())).join(' ;; ')",
+  "as": "links"
+ },
+ {
+  "js": "(document.body.innerText.includes('is approved. Revise'))",
+  "as": "banner"
+ }
+]

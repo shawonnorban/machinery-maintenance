@@ -220,8 +220,12 @@ final class BudgetOverview
         return $ids === [] ? [] : FileAttachment::query()->whereIn('id', $ids)->where('mime_type', 'like', 'image/%')->get()->keyBy('id')->all();
     }
 
-    /** The artwork fitted into its cell, centred. @param  array<string, array{0: string, 1: int, 2: int}|false>  $cache */
-    private static function picture(\PhpOffice\PhpSpreadsheet\Worksheet\Worksheet $ws, FileAttachment $file, int $col, int $row, array &$cache): void
+    /**
+     * The artwork fitted into its cell, centred; `$rows` > 1 fits it to a cell merged down that many rows (Accessories Budget's style cells).
+     *
+     * @param  array<string, array{0: string, 1: int, 2: int}|false>  $cache
+     */
+    public static function picture(\PhpOffice\PhpSpreadsheet\Worksheet\Worksheet $ws, FileAttachment $file, int $col, int $row, array &$cache, int $rows = 1): void
     {
         $img = $cache[$file->id] ??= (function () use ($file) {
             $source = Storage::disk($file->disk ?: 'local')->path($file->path);
@@ -241,7 +245,12 @@ final class BudgetOverview
         [$path, $iw, $ih] = $img;
         $letter = Coordinate::stringFromColumnIndex($col);
         $boxW = (int) round(($ws->getColumnDimension($letter)->getWidth() ?: 12) * 7 + 5) - 8;
-        $boxH = (int) round(($ws->getRowDimension($row)->getRowHeight() ?: 48) * 96 / 72) - 8;
+        $points = 0.0;
+        for ($i = 0; $i < max($rows, 1); $i++) {
+            $h = $ws->getRowDimension($row + $i)->getRowHeight();
+            $points += $h > 0 ? $h : ($rows > 1 ? 15 : 48);
+        }
+        $boxH = (int) round($points * 96 / 72) - 8;
         $scale = min($boxW / max($iw, 1), $boxH / max($ih, 1), 1);
         $w = (int) max(1, floor($iw * $scale));
         $h = (int) max(1, floor($ih * $scale));

@@ -1,0 +1,37 @@
+[
+ {
+  "goto": "/access-control/role-menu?tab=assign"
+ },
+ {
+  "wait": 5000
+ },
+ {
+  "click": "button[aria-label='Role']",
+  "after": 1200
+ },
+ {
+  "type": "store"
+ },
+ {
+  "wait": 800
+ },
+ {
+  "texts": "opts",
+  "of": "[role=option]"
+ },
+ {
+  "click": "[role=option]:has-text('Storekeeper')",
+  "after": 20000
+ },
+ {
+  "js": "location.search",
+  "as": "url"
+ },
+ {
+  "texts": "trigger",
+  "of": "button[aria-label='Role']"
+ },
+ {
+  "shot": "02-after"
+ }
+]

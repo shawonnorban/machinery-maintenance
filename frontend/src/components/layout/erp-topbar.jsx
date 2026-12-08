@@ -11,6 +11,7 @@ import { moduleTone } from "@/lib/module-tones";
 import { useT } from "@/lib/i18n";
 import { activePath } from "@/components/layout/erp-sidebar";
 import { pushOff } from "@/components/chat/chat-push";
+import { wipeMailOffline } from "@/lib/mail-offline";
 
 /** Brickland's topbar module chip: the current module's tile, its name, and "MODULE" under it. */
 function ModuleChip({ modules }) {
@@ -147,6 +148,7 @@ function UserMenu({ name, email }) {
   function signOut() {
     startTransition(async () => {
       await pushOff(); // this browser stops taking the chat notifications of whoever signs out
+      await wipeMailOffline(); // and keeps none of their mail (Mail step 5)
       await fetch("/api/auth/logout", { method: "POST" });
       router.push("/login");
       router.refresh();

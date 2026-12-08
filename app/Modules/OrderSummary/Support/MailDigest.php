@@ -109,10 +109,18 @@ final class MailDigest
     public static function mailer(MailService $m): \Illuminate\Contracts\Mail\Mailer
     {
         $name = 'os_digest_'.$m->id;
+        // Through a company mailbox (Mail step 6): its own server and login, the copy in its Sent.
+        if ($m->send_via === 'MAILBOX' && $m->mail_account_id) {
+            config(["mail.mailers.{$name}" => ['transport' => 'webmail', 'account' => $m->mail_account_id]]);
+            app('mail.manager')->purge($name);
+
+            return Mail::mailer($name);
+        }
         config(["mail.mailers.{$name}" => [
             'transport' => 'smtp', 'host' => $m->smtp_host, 'port' => (int) $m->port, 'encryption' => $m->encryption ?: null,
             'username' => $m->smtp_username, 'password' => env($m->password_env), 'timeout' => 30,
         ]]);
+        app('mail.manager')->purge($name);
 
         return Mail::mailer($name);
     }

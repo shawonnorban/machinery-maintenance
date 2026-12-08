@@ -1,0 +1,25 @@
+[
+ {
+  "goto": "/post-budget/budget?pre=PB-CNA-1226-0009"
+ },
+ {
+  "wait": 35000
+ },
+ {
+  "js": "[...document.querySelectorAll('tbody tr')].map(tr=>{const i=tr.querySelector('input[aria-label^=\"Job No\"]'); return (i? 'JOB['+i.value+']' : tr.cells[1]?.innerText) + ' ' + (tr.cells[2]?.innerText||'')}).join(' | ')",
+  "as": "rows"
+ },
+ {
+  "shot": "18-post-form"
+ },
+ {
+  "goto": "/post-budget/awaiting"
+ },
+ {
+  "wait": 8000
+ },
+ {
+  "texts": "aw",
+  "of": "table tbody tr"
+ }
+]

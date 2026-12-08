@@ -162,6 +162,7 @@ for (const step of plan) {
       }, step.paste);
       await page.waitForTimeout(step.after ?? 400);
     }
+    if (step.offline !== undefined) await page.context().setOffline(Boolean(step.offline)); // {offline:true} cuts the network, {offline:false} brings it back
     if (step.wait) await page.waitForTimeout(step.wait);
   } catch (e) {
     // ERRLINES=n prints Playwright's call log too (why an element was not actionable).

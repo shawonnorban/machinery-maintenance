@@ -173,6 +173,14 @@ return [
             'title' => 'Pre-Budget: budget work pending',
             'body' => ':costing costing, :stock stock yarn use, :accessories accessories budget to do — :budgets',
         ],
+        'PSB_POST_NEEDED' => [
+            'title' => 'Pre-Budget :pre approved: make its Post-Budget',
+            'body' => ':buyer · contract :contract · :styles style(s).',
+        ],
+        'PSB_REVISE_NEEDED' => [
+            'title' => 'Post-Budget :budget: revise it — Pre-Budget :pre approved',
+            'body' => ':buyer · contract :contract. Issue against it is held until it is revised.',
+        ],
         'ES_STATEMENTS_CHANGED' => [
             'title' => 'Export Statement: :by :action :n invoice(s)',
             'body' => ':invoices · net :value · :cells cell(s)',

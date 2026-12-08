@@ -1,0 +1,28 @@
+[
+ {
+  "goto": "/pre-budget/all-requisition"
+ },
+ {
+  "wait": 9000
+ },
+ {
+  "click": "role=button[name='Column View']",
+  "after": 1200
+ },
+ {
+  "click": "label:has-text('Job No') >> nth=0",
+  "after": 300
+ },
+ {
+  "click": "role=button[name='Apply']",
+  "after": 4000
+ },
+ {
+  "js": "(()=>{const tr=document.querySelector(\"[aria-label='Tick order #60']\")?.closest('tr'); return tr ? tr.innerText.replace(/\\s+/g,' ').slice(0,200) : 'no row'})()",
+  "as": "row60"
+ },
+ {
+  "js": "document.querySelectorAll('tbody tr').length",
+  "as": "rows"
+ }
+]

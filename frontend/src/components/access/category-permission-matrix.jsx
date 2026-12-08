@@ -125,7 +125,7 @@ function CategoryPermissionMatrix({ roles, data, savePermissions, locale }) {
         <div className="w-full max-w-sm">
           <Select
             value={data?.role.id ? String(data.role.id) : ""}
-            onValueChange={(value) => router.push(`/access-control/category-permission?role=${value}`)}
+            onValueChange={(value) => value && router.push(`/access-control/category-permission?tab=matrix&role=${value}`)}
             placeholder={t("choose_role")}
             options={roles.map((role) => ({ value: String(role.id), label: `${role.name} (${role.code})` }))}
           />

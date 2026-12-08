@@ -10,6 +10,7 @@ use App\Modules\PreBudget\Models\PbBom;
 use App\Modules\PreBudget\Models\PbBomLine;
 use App\Modules\PreBudget\Models\PbBomStyle;
 use App\Modules\PreBudget\Models\PbBudget;
+use App\Modules\PreBudget\Support\AccessoryBook;
 use App\Modules\PreBudget\Support\BomCatalog;
 use App\Modules\PreBudget\Support\BomColumns;
 use App\Modules\PreBudget\Support\BomSheet;
@@ -21,6 +22,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Pre-Budget → Accessories Budget Pending and BOM List (AnnotechERP 33/34,
@@ -98,6 +101,25 @@ class BomApiController extends ApiController
     public function budget(string $no): JsonResponse
     {
         return ApiResponse::ok($this->sheet($this->readable($no, ['prebudget.view', 'prebudget.update']), null));
+    }
+
+    /**
+     * The Accessories Budget as an Excel book (user, 2026-12-07): every BOM of the budget, or `?bom=PB-…-A1` that one alone,
+     * laid out as Print BOM — the columns this user sees, the saved values worked out.
+     */
+    public function export(Request $request, string $no): StreamedResponse
+    {
+        $this->allow('prebudget.export');
+        $b = $this->readable($no, ['prebudget.view', 'prebudget.update']);
+        $only = $request->validate(['bom' => ['nullable', 'string', 'max:60']])['bom'] ?? null;
+        $cols = new BomColumns($b->company_id, $this->caller()->user);
+        $boms = array_values(array_filter((new BomSheet($cols))->summary($b)['boms'], fn ($m) => $only === null || $m['bom_no'] === $only));
+        if ($only !== null && $boms === []) {
+            abort(404);
+        }
+        $book = AccessoryBook::book($b, $boms, $cols);
+
+        return response()->streamDownload(fn () => (new Xlsx($book))->save('php://output'), 'Accessories-Budget-'.($only ?? $b->label()).'.xlsx', ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
     }
 
     /** A BOM's worksheet, by its number (PB-CNA-1126-0001-A1). */

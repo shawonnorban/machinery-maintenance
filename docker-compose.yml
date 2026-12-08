@@ -138,13 +138,19 @@ services:
   # alone never had. `horizon:terminate` on container stop lets Horizon
   # shut its workers down cleanly instead of the process being killed
   # mid-job.
+  # The queue and the scheduler run as www-data, the same user as PHP-FPM's
+  # workers (2026-12-06, Mail module): run as root they made the folders and
+  # files their jobs wrote (mail bodies, attachments) root-owned and 0700, and
+  # the web side could then neither read them nor add beside them.
   queue:
     <<: *backend
+    user: "www-data"
     command: ["php", "artisan", "horizon"]
     stop_signal: SIGTERM
 
   scheduler:
     <<: *backend
+    user: "www-data"
     command: ["php", "artisan", "schedule:work"]
 
   reverb:
@@ -186,6 +192,22 @@ services:
   # binaries require glibc and `frontend`'s own image (docker/node/
   # Dockerfile) is Alpine/musl; the official image ships Chromium/Firefox/
   # WebKit already installed, so nothing needs `playwright install` here.
+  # Mail (AnnotechERP 40) — a throw-away IMAP/POP3/SMTP server for the Mail
+  # module's tests and local trials: GreenMail keeps everything in memory, takes
+  # any user name and password (auth.disabled creates the box on first login),
+  # and forgets it all on restart. Not started by a plain `up`:
+  #   docker compose --profile mail up -d mailtest
+  # From the other containers: host `mailtest`, IMAP 3143 / IMAPS 3993,
+  # POP3 3110 / POP3S 3995, SMTP 3025 / SMTPS 3465 (self-signed certificate).
+  mailtest:
+    image: greenmail/standalone:2.1.2
+    profiles: ["mail"]
+    environment:
+      GREENMAIL_OPTS: "-Dgreenmail.setup.test.all -Dgreenmail.hostname=0.0.0.0 -Dgreenmail.auth.disabled"
+      JAVA_OPTS: "-Xmx160m"
+    networks: [machinery]
+    restart: unless-stopped
+
   playwright:
     image: mcr.microsoft.com/playwright:v1.55.0-noble
     profiles: ["test"]

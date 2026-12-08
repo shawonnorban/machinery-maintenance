@@ -82,7 +82,7 @@ class MappingRegistry
 
     /**
      * The readable key a subject is addressed by in a screen's URL (a buyer's or
-     * a store's code), as `id => key`; users and menus have none.
+     * a store's code, a user's login, a menu's code), as `id => key`.
      *
      * @return array<string, string>
      */
@@ -91,6 +91,10 @@ class MappingRegistry
         return match ($this->kind($kind)['subject']) {
             'buyer' => Buyer::query()->where('active', true)->pluck('code', 'id')->map(fn ($c) => (string) $c)->all(),
             'store' => Store::query()->pluck('code', 'id')->map(fn ($c) => (string) $c)->all(),
+            // No id in a URL (user, 2026-12-08): a user by their login (else e-mail), a menu by its code.
+            'user' => User::query()->whereIn('id', CompanyUser::query()->where('company_id', $this->context->companyId())->pluck('user_id'))
+                ->get(['id', 'username', 'email'])->mapWithKeys(fn (User $u): array => [$u->id => (string) ($u->username ?: $u->email)])->all(),
+            'menu' => Menu::query()->where('is_leaf', true)->whereNotNull('code')->pluck('code', 'id')->map(fn ($c) => (string) $c)->all(),
             default => [],
         };
     }

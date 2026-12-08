@@ -480,6 +480,14 @@ class RoleSeeder extends Seeder
             }
         }
 
+        // Post-Budget (AnnotechERP 41): the factory admin does everything; the
+        // factory manager reads every budget.
+        foreach (['FACTORY_ADMIN' => ['postbudget.view', 'postbudget.view_all', 'postbudget.create', 'postbudget.update', 'postbudget.delete', 'postbudget.close', 'postbudget.accessories', 'postbudget.issue', 'postbudget.issue_cancel', 'postbudget.export', 'postbudget.columns.manage'], 'FACTORY_MANAGER' => ['postbudget.view', 'postbudget.view_all', 'postbudget.export'], 'STORE_MANAGER' => ['postbudget.issue', 'postbudget.issue_cancel'], 'STOREKEEPER' => ['postbudget.issue']] as $code => $extra) {
+            if (isset($matrix[$code]) && is_array($matrix[$code]['permissions'])) {
+                $matrix[$code]['permissions'] = array_values(array_unique([...$matrix[$code]['permissions'], ...$extra]));
+            }
+        }
+
         // Assembly Floor → Sewing (AnnotechERP 20/01): the factory admin, the
         // factory manager and the line chief scan bundles on and off the lines.
         foreach (['FACTORY_ADMIN' => ['assembly.sewing.view', 'assembly.sewing.manage'], 'FACTORY_MANAGER' => ['assembly.sewing.view', 'assembly.sewing.manage'], 'LINE_CHIEF' => ['assembly.sewing.view', 'assembly.sewing.manage']] as $code => $extra) {
@@ -738,6 +746,19 @@ class RoleSeeder extends Seeder
             $matrix[$code]['permissions'] = array_values(array_unique([...$matrix[$code]['permissions'], ...$extra]));
         }
         $matrix['EMPLOYEE'] = ['name' => 'Employee', 'name_bn' => 'কর্মী', 'scope' => 'FACTORY', 'rank' => 900, 'permissions' => ['approval.ticket.create']];
+
+        // Mail (AnnotechERP 40): anyone who works at a desk may open Mail — what one sees there is
+        // only the mailboxes given to one (step 1), so the permission alone shows nothing. The admin
+        // sets the mailboxes up and watches their sync. Not for the supplier, a driver's app login,
+        // Quality Tally's floor QCs, the plain Employee (no module at all) or the platform's own
+        // roles (no company data). (Nothing shows until the platform switches the module on.)
+        foreach ($matrix as $code => $role) {
+            if (is_array($role['permissions']) && ! in_array($code, ['SUPPLIER', 'DRIVER', 'EMPLOYEE'], true)
+                && ! str_starts_with($code, 'QT_') && ! str_starts_with($code, 'PLATFORM_')) {
+                $extra = in_array($code, RoleBlueprint::ADMIN_ROLES, true) ? ['mail.use', 'mail.accounts.manage', 'mail.monitor'] : ['mail.use'];
+                $matrix[$code]['permissions'] = array_values(array_unique([...$role['permissions'], ...$extra]));
+            }
+        }
 
         // Management sees every module and signs what reaches it.
         $oversee = array_filter($all, fn (string $c): bool => in_array(RoleBlueprint::verb($c), ['view', 'view_any', 'view_all', 'report', 'approve', 'reject', 'supervise', 'see_all', 'export'], true));

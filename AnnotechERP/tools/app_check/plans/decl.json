@@ -1,0 +1,32 @@
+[
+ {
+  "goto": "/pre-budget/budget-finalized?budget=PB-CNA-1226-0009"
+ },
+ {
+  "wait": 12000
+ },
+ {
+  "click": "role=tab[name='Stock Yarn Declaration']",
+  "after": 2000
+ },
+ {
+  "js": "document.body.innerText.includes('No stock yarn is used')",
+  "as": "tab_msg"
+ },
+ {
+  "shot": "19-decl-tab"
+ },
+ {
+  "goto": "/print/pre-budget/declaration?budget=PB-CNA-1226-0009"
+ },
+ {
+  "wait": 12000
+ },
+ {
+  "js": "document.body.innerText.includes('No stock yarn is used')",
+  "as": "print_msg"
+ },
+ {
+  "shot": "20-decl-print"
+ }
+]

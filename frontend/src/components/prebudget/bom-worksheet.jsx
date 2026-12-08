@@ -10,7 +10,7 @@ import { useToastManager } from "@/components/ui/toast";
 import { useT } from "@/lib/i18n";
 import { FormulaSet, evaluate, parse, num, round, text, blank } from "@/lib/formula";
 import { toneOf, TONE, TEXT_TONE, GROUP_TONE } from "@/components/ordersummary/common";
-import { BomHead, Pill, STATUS_TONE, SCREEN } from "./accessories";
+import { BomHead, Pill, STATUS_TONE, SCREEN, excelHref } from "./accessories";
 import { UnitGuide } from "./unit-guide";
 
 /*
@@ -275,7 +275,7 @@ function BomWorksheet({ data, act, embedded = false }) {
   return (
     <div className="flex flex-col gap-3 text-[12px]">
       {embedded ? null : (
-      <BomHead data={data} t={t} back={`${SCREEN}?budget=${encodeURIComponent(data.budget_no)}`} print={bom ? { kind: "bom", extra: { bom: bom.bom_no } } : null}>
+      <BomHead data={data} t={t} back={`${SCREEN}?budget=${encodeURIComponent(data.budget_no)}`} print={bom ? { kind: "bom", extra: { bom: bom.bom_no } } : null} excel={bom ? { href: excelHref(data.budget_no, bom.bom_no), unsaved: dirty } : null}>
           <div className="text-[11px] text-foreground-muted">
             {bom ? <span className="mr-2 font-mono font-semibold text-foreground">{bom.bom_no}</span> : null}
             {bom ? <Pill tone={STATUS_TONE[bom.status]}>{t(`bom.status.${bom.status}`)}</Pill> : null} {t("bom.styles_head", { done: data.summary.budgeted, n: data.summary.count })}

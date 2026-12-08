@@ -543,6 +543,7 @@ return [
         ],
     ],
     'decl' => [
+        'none' => 'No stock yarn is used in this budget — every yarn and fabric line was answered “No stock” (all to purchase).',
         'print' => 'Print',
         'title' => 'Stock Yarn Budget Declaration',
         'category' => 'Category',
@@ -709,6 +710,9 @@ return [
         'pick_unit' => 'Unit',
         'locked' => 'This budget is waiting for approval or approved: its BOMs cannot change.',
         'open_budget' => 'Open budget',
+        'excel' => 'Excel',
+        'excel_title' => 'Download as an Excel book, laid out as Print BOM',
+        'excel_save_first' => 'Save first: the Excel book has the saved BOM',
         'all_budgeted' => 'Every style of this budget is in a BOM.',
         'leave' => 'Leave without saving?',
         'loading' => 'Loading…',
@@ -874,5 +878,13 @@ return [
             'net_fob' => 'Net FOB ($)', 'cm_pct' => 'CM %', 'utilities' => 'All Utilities', 'utilities_pct' => 'All Utilities %', 'cm_utilities' => 'CM + Other Utilities', 'cm_utilities_pct' => 'CM Cost + Other Utilities Total %',
             'yarn_count' => 'Yarn Count', 'composition' => 'Composition', 'yarn_type' => 'Yarn Type', 'gsm' => 'GSM', 'fabric_type' => 'Fabric Type', 'need' => 'Need to Purchase', 'diff' => 'Excess / Shortage', 'diff_pct' => 'Excess %', 'avg_price' => 'Avg Price ($/kg)', 'stock_value' => 'Stock Use ($)', 'main_value' => 'Main (Need) ($)', 'pi_value' => 'PI Value ($)', 'short_value' => 'Short Purchase ($)', 'pi_total' => 'PI Total ($)', 'type' => 'Type', 'unit' => 'Unit', 'qty' => 'Qty', 'action' => 'Action', 'price' => 'Price ($/unit)', 'value' => 'Value ($)', 'updated_at' => 'Recorded / Updated', 'by' => 'By', 'items' => 'Items', 'suppliers' => 'Suppliers', 'style_value' => 'Style Value ($)', 'cost_pc' => 'Cost / pc ($)', 'acc_pct' => 'Acc Cost %', 'sent_at' => 'Sent', 'sent_by' => 'Sent by', 'at_step' => 'Waiting at', 'returns' => 'Times sent back', 'days' => 'Days', 'done_at' => 'Finished', 'month' => 'Month', 'at' => 'When', 'subject' => 'Module', 'kind' => 'Action', 'ref' => 'Number', 'summary' => 'Summary', 'user' => 'User', 'approver' => 'Signer', 'approved' => 'Approved', 'returned' => 'Sent back', 'rejected' => 'Rejected', 'avg_hours' => 'Avg hours', 'sent' => 'Sent', 'pending' => 'Waiting', 'records' => 'Records',
         ],
+    ],
+    'ad' => [
+        'buyer' => 'Buyer', 'contract' => 'Contract No', 'styles' => 'Styles', 'order_qty' => 'Order Qty', 'fob_value' => 'FOB Value', 'discount' => 'Discount / TPA',
+        'net_fob' => 'Net FOB', 'avg_fob' => 'Avg FOB / pc', 'dollar_rate' => 'Dollar Rate', 'breakdown' => 'Cost breakdown', 'of_net_fob' => '% of Net FOB',
+        'yarn' => 'Yarn', 'woven' => 'Woven Fabric', 'knitting' => 'Knitting', 'dyeing' => 'Dyeing Finishing', 'yarn_dyeing' => 'Yarn Dyeing', 'aop' => 'AOP',
+        'accessories' => 'Accessories', 'embellishment' => 'Embellishment', 'badge' => 'Badge', 'total_cost' => 'Total Cost', 'cm' => 'CM',
+        'utilities' => 'Utilities, rent, bank, commercial & others', 'cm_utilities' => 'CM + Other Utilities', 'by_style' => 'By style', 'style' => 'Style', 'item' => 'Item',
+        'job_no' => 'Job No', 'cost_pct' => 'Cost % of FOB', 'open' => 'Open budget', 'print_budget' => 'Budget Print', 'print_cost' => 'Cost Print', 'print_accessories' => 'Accessories Print',
     ],
 ];

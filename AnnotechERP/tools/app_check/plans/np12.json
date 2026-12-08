@@ -1,0 +1,39 @@
+[
+ {
+  "goto": "/pre-budget/accessories-budget-pending?budget=PB-CNA-1226-0009&bom=new"
+ },
+ {
+  "wait": 14000
+ },
+ {
+  "click": "label:has-text('2265515') >> nth=0",
+  "after": 500
+ },
+ {
+  "click": "label:has-text('2265518') >> nth=0",
+  "after": 500
+ },
+ {
+  "click": "label:has-text('2269056') >> nth=0",
+  "after": 500
+ },
+ {
+  "click": "label:has-text('2271123') >> nth=0",
+  "after": 500
+ },
+ {
+  "click": "label:has-text('2271138') >> nth=0",
+  "after": 500
+ },
+ {
+  "click": "button:has-text('Add row') >> nth=0",
+  "after": 1500
+ },
+ {
+  "js": "[...document.querySelectorAll('tbody input[aria-label], tbody button[aria-label], tbody select[aria-label]')].map(e=>e.tagName+':'+e.getAttribute('aria-label')).slice(0,40).join(' | ')",
+  "as": "fields"
+ },
+ {
+  "shot": "13-bom-row"
+ }
+]

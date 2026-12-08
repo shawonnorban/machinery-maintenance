@@ -161,6 +161,14 @@
             "title": "Pre-Budget: বাজেটের কাজ বাকি",
             "body": ":costing টি কস্টিং, :stock টি স্টক ইয়ার্ন, :accessories টি এক্সেসরিজ বাজেট বাকি — :budgets"
         },
+        "PSB_POST_NEEDED": {
+            "title": "প্রি-বাজেট :pre অনুমোদিত: এর পোস্ট-বাজেট বানান",
+            "body": ":buyer · কন্ট্রাক্ট :contract · :styles টা স্টাইল।"
+        },
+        "PSB_REVISE_NEEDED": {
+            "title": "পোস্ট-বাজেট :budget রিভাইজ করুন — প্রি-বাজেট :pre অনুমোদিত",
+            "body": ":buyer · কন্ট্রাক্ট :contract। রিভাইজ না করা পর্যন্ত এর ইস্যু বন্ধ থাকবে।"
+        },
         "ES_STATEMENTS_CHANGED": {
             "title": "Export Statement: :by :n টি ইনভয়েস :action",
             "body": ":invoices · নিট :value · :cells ঘর"

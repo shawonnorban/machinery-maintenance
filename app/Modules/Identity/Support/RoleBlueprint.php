@@ -27,6 +27,7 @@ final class RoleBlueprint
     public const ADMIN_ONLY = [
         '*.master.manage', '*.settings.manage', '*.columns.manage',
         'ordersummary.team.manage', 'ordersummary.mail.manage', 'ordersummary.document.delete',
+        'mail.accounts.manage',
         'settings.*', 'masterdata.manage', 'custom_field.*', 'webhook.*', 'billing.*',
         'admin.user.manage', 'admin.role.manage', 'admin.api_client.manage',
         'approval.type.manage', 'buyergateway.admin.manage', 'hrpayroll.letter.template',
@@ -34,7 +35,7 @@ final class RoleBlueprint
     ];
 
     /** Verbs a department's Head holds over its Executive. */
-    public const HEAD_VERBS = ['approve', 'reject', 'delete', 'view_all', 'finalize', 'supervise', 'override', 'reopen', 'reverse', 'see_all', 'post', 'close', 'rebudget'];
+    public const HEAD_VERBS = ['approve', 'reject', 'delete', 'view_all', 'issue_cancel', 'finalize', 'supervise', 'override', 'reopen', 'reverse', 'see_all', 'post', 'close', 'rebudget'];
 
     /** A menu under one of these modules, or in a folder ending so, is a setup screen. */
     public const ADMIN_MODULES = ['ACCESS', 'SETTINGS', 'COMPANY'];
@@ -42,6 +43,14 @@ final class RoleBlueprint
     public const ADMIN_FOLDERS = ['MASTER_DATA', 'SETUP', 'SETTINGS', 'CONFIGURATION', 'ADMINISTRATION'];
 
     /** What every Head is also given: the Approval Center's inbox and the reports. */
+    /**
+     * Permissions a department pattern gives its Head only, though their verb
+     * is not a HEAD_VERB (user, 2026-12-08: the accessories of a post-budget
+     * are edited by the Merchandising Head for now — later maybe by the
+     * merchandiser too; then drop it from here).
+     */
+    private const HEAD_ONLY = ['postbudget.accessories'];
+
     private const HEAD_EXTRA = ['approval.request.approve', 'approval.request.reject', 'report.report.view', 'report.report.export'];
 
     /**
@@ -58,6 +67,10 @@ final class RoleBlueprint
             // Pre-Budget and Dev Sample (user, 2026-11-29): Merchandiser create / edit / print / export; the Head also delete and
             // approve (HEAD_VERBS); no setup (master data, column setup) for either.
             'prebudget.approve', 'prebudget.print', 'prebudget.export',
+            // Post-Budget (user, 2026-12-06): the merchandiser makes it; the Head also sees every buyer's and deletes.
+            'postbudget.view', 'postbudget.view_all', 'postbudget.create', 'postbudget.update', 'postbudget.delete', 'postbudget.export',
+            // Close / reopen a post-budget (step 7, 2026-12-07): the Head only (HEAD_VERBS); its accessories edited: the Head only (HEAD_ONLY).
+            'postbudget.close', 'postbudget.accessories',
             'prototype.*.view', 'prototype.requisition.manage', 'prototype.feedback.manage', 'prototype.approval.manage',
             'material.requisition.*', 'material.followup.view', 'material.master.view', 'aiimport.intake.*', 'commandcenter.command.view',
             'salesshipment.order.view', 'salesshipment.shipment.view', 'exportstatement.view', 'fabricplanning.plan.view', 'planning.plan.view',
@@ -67,6 +80,8 @@ final class RoleBlueprint
         $commercial = [
             'tradeexport.*', 'exportstatement.*', 'salesshipment.order.view', 'salesshipment.exportdoc.*', 'salesshipment.shipment.*', 'salesshipment.bill.*', 'salesshipment.delivery.view', 'salesshipment.report.view',
             'ordersummary.view', 'ordersummary.view_all', 'ordersummary.report', 'merchandise.order.view', 'merchandise.report.view', 'merchandise.master.view', 'prebudget.view', 'prebudget.view_all',
+            // Post-Budget (user, 2026-12-06): Commercial / Store issue against the budget; the Head also cancels a wrong issue.
+            'postbudget.view', 'postbudget.view_all', 'postbudget.issue', 'postbudget.issue_cancel', 'postbudget.export', 'postbudget.close',
         ];
         $procurement = [
             'material.*', 'merchandise.booking.view', 'merchandise.accessories.view', 'merchandise.master.view', 'prebudget.view', 'prebudget.view_all', 'knitting.yarn.*', 'knitting.master.view',
@@ -197,7 +212,7 @@ final class RoleBlueprint
             }
             foreach ($patterns as $pattern) {
                 if ($code === $pattern || (str_contains($pattern, '*') && fnmatch($pattern, $code))) {
-                    if ($tier === 'HEAD' || ! in_array(self::verb($code), self::HEAD_VERBS, true)) {
+                    if ($tier === 'HEAD' || (! in_array(self::verb($code), self::HEAD_VERBS, true) && ! in_array($code, self::HEAD_ONLY, true))) {
                         $out[] = $code;
                     }
                     break;

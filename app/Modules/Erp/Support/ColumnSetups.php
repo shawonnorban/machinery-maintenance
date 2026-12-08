@@ -10,6 +10,9 @@ use App\Modules\DevSample\Support\DsCatalog;
 use App\Modules\ExportStatement\Models\EsColumn;
 use App\Modules\ExportStatement\Models\EsGroup;
 use App\Modules\ExportStatement\Support\EsCatalog;
+use App\Modules\PostBudget\Models\PsbColumn;
+use App\Modules\PostBudget\Models\PsbGroup;
+use App\Modules\PostBudget\Support\StatementCatalog;
 use App\Modules\OrderSummary\Models\OsColumn;
 use App\Modules\OrderSummary\Models\OsGroup;
 use App\Modules\OrderSummary\Support\ColumnCatalog;
@@ -40,6 +43,7 @@ final class ColumnSetups
             'Acc Budget' => [BomCatalog::snapshotPath(), PbGroup::class, PbColumn::class, BomCatalog::SHEET, PbUnitRule::class],
             'Dev Sample' => [DsCatalog::snapshotPath(), DsGroup::class, DsColumn::class, null, null],
             'Export Statement' => [EsCatalog::snapshotPath(), EsGroup::class, EsColumn::class, null, null],
+            'Post-Budget Statement' => [StatementCatalog::snapshotPath(), PsbGroup::class, PsbColumn::class, null, null],
         ];
     }
 

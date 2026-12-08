@@ -1,0 +1,15 @@
+[
+ {
+  "goto": "/pre-budget/accessories-budget-pending?budget=PB-CNA-1226-0009&bom=new"
+ },
+ {
+  "wait": 14000
+ },
+ {
+  "shot": "12-bom-new"
+ },
+ {
+  "js": "[...document.querySelectorAll('button, label')].map(b=>b.innerText.trim()).filter(t=>/^22|Save|Final|Add row/.test(t)).slice(0,20).join(' | ')",
+  "as": "btns"
+ }
+]

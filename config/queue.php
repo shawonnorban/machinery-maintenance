@@ -75,6 +75,17 @@ return [
             'after_commit' => false,
         ],
 
+        // Mail sync (AnnotechERP 40): a run may take up to 15 minutes, so the
+        // job must not be handed out again after the 90 s above.
+        'redis-mail' => [
+            'driver' => 'redis',
+            'connection' => env('REDIS_QUEUE_CONNECTION', 'default'),
+            'queue' => 'mail',
+            'retry_after' => 960,
+            'block_for' => null,
+            'after_commit' => true,
+        ],
+
         'deferred' => [
             'driver' => 'deferred',
         ],

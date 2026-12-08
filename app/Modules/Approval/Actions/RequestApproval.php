@@ -135,6 +135,8 @@ class RequestApproval
                 'requested_at' => CarbonImmutable::now(),
                 // Frozen. A later cost change never alters what was approved.
                 'context_json' => $context,
+                // The document's own number (user, 2026-12-08): the approval opens by it — /approvals/PB-CNA-1226-0008 — not by an id.
+                'ref_no' => isset($summary['number']) ? mb_substr((string) $summary['number'], 0, 80) : null,
             ]);
 
             $entity->forceFill([

@@ -1,0 +1,6 @@
+[
+ {"goto": "/pre-budget/all-requisition"},
+ {"wait": 8000},
+ {"click": "role=button[name='Column View']", "after": 1500},
+ {"shot": "01-colview"}
+]

@@ -104,6 +104,20 @@ class BudgetApprovalTest extends TestCase
         $list = collect($this->as()->getJson('/api/v1/pre-budget/budgets/finalized')->assertOk()->json('data'))->firstWhere('budget_no', $no);
         $this->assertSame('APPROVED', $list['status']);
 
+        // The approval opens by the budget's number (2026-12-08, no id in a URL), with the budget's own figures,
+        // each step's signer and comment, the history by name, and the budget's link keeping its ?budget=.
+        $ap = $this->as()->getJson('/api/v1/approval-requests/'.urlencode($no))->assertOk()->json('data');
+        $this->assertSame($no, $ap['ref_no']);
+        $this->assertSame("/pre-budget/budget-finalized?budget={$no}", $ap['entity']['url']);
+        $this->assertSame(['APPROVED', 'APPROVED', 'APPROVED'], array_column($ap['steps'], 'state'));
+        $this->assertSame([$this->signers['Merchandising Head']->name, 'OK Merchandising Head'], [$ap['steps'][0]['by'], $ap['steps'][0]['comment']]);
+        $this->assertContains($this->signers['CFO']->name, $ap['steps'][1]['approvers']);
+        $this->assertContains($this->signers['MD']->name, array_column($ap['actions'], 'by'));
+        $this->assertNotEmpty($ap['details']['facts']);
+        $this->assertGreaterThan(0, collect($ap['details']['figures']['rows'])->firstWhere('bold', true)['usd']);
+        $this->assertCount(1, $ap['details']['table']['rows']);
+        $this->assertSame("/pre-budget/budget-finalized?budget={$no}", $ap['details']['links'][0]['url']);
+
         // Revise: -R1 a draft with the same requisitions, costing, stock and BOM; the approved one kept as REVISED.
         $r1 = $this->as()->postJson("/api/v1/pre-budget/budgets/{$no}/revise")->assertCreated()->json('data.budget_no');
         $this->assertSame("{$no}-R1", $r1);

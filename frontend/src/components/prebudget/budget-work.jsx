@@ -589,6 +589,12 @@ function Declaration({ data, embedded = false }) {
             <tr>{[0, 1, 2].flatMap((i) => [<th key={`q${i}`} className={cell}>{t("decl.qty")}</th>, <th key={`v${i}`} className={cell}>{t("decl.value")}</th>])}</tr>
           </thead>
           <tbody>
+            {/* No lot at all: every line answered "No stock" (all bought) — said, not an empty grid (user, 2026-12-08). */}
+            {data.lots.length === 0 ? (
+              <tr>
+                <td colSpan={7} className={cn(cell, "px-4 py-3 text-center text-foreground-muted")}>{t("decl.none")}</td>
+              </tr>
+            ) : null}
             {["YARN", "WOVEN"].map((s) => {
               const c = cat(s);
               if (!c.IMPORT.length && !c.LOCAL.length) return null;

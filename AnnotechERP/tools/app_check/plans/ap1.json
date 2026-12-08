@@ -1,0 +1,46 @@
+[
+ {
+  "goto": "/export-statement/list?notice=01m99sht9hvcz2xbvj15e2xvax"
+ },
+ {
+  "wait": 10000
+ },
+ {
+  "js": "location.pathname+location.search",
+  "as": "url_after"
+ },
+ {
+  "js": "document.body.innerText.includes('Showing only what this notification')",
+  "as": "strip"
+ },
+ {
+  "shot": "21-notice"
+ },
+ {
+  "goto": "/approvals/PB-CNA-1226-0009"
+ },
+ {
+  "wait": 12000
+ },
+ {
+  "js": "location.pathname",
+  "as": "approval_url"
+ },
+ {
+  "shot": "22-approval"
+ },
+ {
+  "goto": "/approvals"
+ },
+ {
+  "wait": 8000
+ },
+ {
+  "click": "role=tab[name='Approved']",
+  "after": 4000
+ },
+ {
+  "js": "[...document.querySelectorAll('tbody tr')].length",
+  "as": "rows"
+ }
+]

@@ -1,0 +1,7 @@
+[
+ {"goto": "/pre-budget/all-requisition"},
+ {"wait": 8000},
+ {"shot": "01-all"},
+ {"js": "[...document.querySelectorAll('button')].map(b=>b.innerText.trim()).filter(Boolean).slice(0,60).join(' | ')", "as": "buttons"},
+ {"js": "[...document.querySelectorAll('thead th')].map(b=>b.innerText.trim()).slice(0,40).join(' | ')", "as": "heads"}
+]

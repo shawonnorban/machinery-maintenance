@@ -100,6 +100,8 @@ use App\Modules\Finishing\Resources\MachineProcessResource as FinMachineProcessR
 use App\Modules\Finishing\Resources\MachineResource as FinMachineResource;
 use App\Modules\Finishing\Resources\MachineTargetResource as FinMachineTargetResource;
 use App\Modules\Finishing\Resources\ProcessTypeResource as FinProcessTypeResource;
+use App\Modules\Mail\Resources\MailAccountResource;
+use App\Modules\Mail\Resources\MailHostResource;
 use App\Modules\Transport\Resources\TmsDestinationResource;
 use App\Modules\Transport\Resources\TmsFineResource;
 use App\Modules\Transport\Resources\TmsFuelResource;
@@ -351,6 +353,9 @@ class ResourceRegistry
         TmsServicePlanResource::class,
         TmsFineResource::class,
         TmsWorkshopResource::class,
+        // Mail → Setup (AnnotechERP 40, step 1).
+        MailHostResource::class,
+        MailAccountResource::class,
         // Buyer Gateway → Access & Onboarding (AnnotechERP 25/01).
         PortalUserResource::class,
         PortalPermissionSetResource::class,

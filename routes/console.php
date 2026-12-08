@@ -27,6 +27,8 @@ use App\Modules\Vendor\Console\AlertExpiringCoverage;
 use App\Modules\Webhook\Console\PruneWebhookPayloads;
 use App\Modules\Webhook\Console\RetryWebhookDeliveries;
 use Illuminate\Support\Facades\Schedule;
+use App\Modules\Mail\Console\DispatchMailSync;
+use App\Modules\Mail\Console\PruneMailAttachments;
 
 /*
  * Scheduled tasks (ADR-011).
@@ -272,3 +274,19 @@ Schedule::command(NotifyPendingWorkCommand::class)
 Schedule::command(SyncDepartmentGroups::class)
     ->hourly()
     ->withoutOverlapping();
+
+/*
+ * Mail (AnnotechERP 40, step 2): every minute the mailboxes whose sync is due
+ * go on the mail queue (each mailbox's own pace: often while open, every ten
+ * minutes otherwise, backing off while it fails); nightly, attachments kept
+ * past their 90 days leave our disk.
+ */
+Schedule::command(DispatchMailSync::class)
+    ->everyMinute()
+    ->withoutOverlapping(5);
+
+Schedule::command(PruneMailAttachments::class)
+    ->dailyAt('03:10')
+    ->timezone('Asia/Dhaka')
+    ->withoutOverlapping()
+    ->runInBackground();

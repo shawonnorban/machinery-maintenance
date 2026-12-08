@@ -1,0 +1,33 @@
+[
+ {
+  "goto": "/post-budget/budget-list"
+ },
+ {
+  "wait": 5000
+ },
+ {
+  "texts": "before",
+  "of": "table tbody tr"
+ },
+ {
+  "shot": "02-list"
+ },
+ {
+  "click": "tr:has-text('DELETE-TEST/01') button[aria-label^='Delete']",
+  "after": 1200
+ },
+ {
+  "shot": "03-confirm"
+ },
+ {
+  "click": "button:text-is('Delete')",
+  "after": 15000
+ },
+ {
+  "texts": "after",
+  "of": "table tbody tr"
+ },
+ {
+  "shot": "04-after"
+ }
+]

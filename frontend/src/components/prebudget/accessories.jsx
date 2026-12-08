@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, FolderOpen, ImageIcon, Plus, Printer, Search, Trash2 } from "lucide-react";
+import { ArrowLeft, FileSpreadsheet, FolderOpen, ImageIcon, Plus, Printer, Search, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -109,8 +109,15 @@ function PendingList({ data }) {
   );
 }
 
-/** Pre-Budget No, Reference, Buyer, Contract No — the top of a budget's accessories pages. */
-function BomHead({ data, t, children, back, print = null }) {
+/** The Accessories Budget's Excel download (user, 2026-12-07): every BOM of the budget, or `bom` alone. */
+const excelHref = (budgetNo, bom = null) => `/api/pre-budget/accessories-export?budget=${encodeURIComponent(budgetNo)}${bom ? `&bom=${encodeURIComponent(bom)}` : ""}`;
+
+/**
+ * Pre-Budget No, Reference, Buyer, Contract No — the top of a budget's accessories pages.
+ * `excel` {href, unsaved}: the Excel button (prebudget.export); while the BOM has unsaved changes it waits, as the book has the saved BOM.
+ */
+function BomHead({ data, t, children, back, print = null, excel = null }) {
+  const perms = usePbPerms();
   return (
     <section className="flex flex-wrap items-start gap-x-8 gap-y-3 rounded-lg border border-border bg-surface p-4 text-[13px]">
       {[["budget_no", data.budget_no, "font-mono"], ["buyer", data.buyer], ["contract_no", data.contract_no || "—"], ["status", t(`budget.status.${data.status}`)]].map(([k, v, extra]) => (
@@ -122,6 +129,13 @@ function BomHead({ data, t, children, back, print = null }) {
       <div className="min-w-0 flex-1">{children}</div>
       <div className="flex gap-2">
         {print ? <PrintLinks budgetNo={data.budget_no} kinds={[print.kind]} extra={print.extra ?? {}} /> : null}
+        {excel && perms.export ? (
+          excel.unsaved ? (
+            <Button type="button" size="sm" variant="outline" disabled title={t("bom.excel_save_first")}><FileSpreadsheet /> {t("bom.excel")}</Button>
+          ) : (
+            <a href={excel.href} className={buttonVariants({ size: "sm", variant: "outline" })} title={t("bom.excel_title")}><FileSpreadsheet /> {t("bom.excel")}</a>
+          )
+        ) : null}
         <Link href={`/pre-budget/create-budget?budget=${encodeURIComponent(data.budget_no)}`} className={buttonVariants({ size: "sm", variant: "outline" })}>{t("bom.open_budget")}</Link>
         <Link href={back} className={buttonVariants({ size: "sm", variant: "outline" })}><ArrowLeft /> {t("bom.back")}</Link>
       </div>
@@ -153,7 +167,7 @@ function BudgetBoms({ data, act }) {
 
   return (
     <div className="flex flex-col gap-3 text-[13px]">
-      <BomHead data={data} t={t} back={SCREEN} print={s.boms.length ? { kind: "accessories" } : null}>
+      <BomHead data={data} t={t} back={SCREEN} print={s.boms.length ? { kind: "accessories" } : null} excel={s.boms.length ? { href: excelHref(data.budget_no) } : null}>
         <div className="text-[11px] text-foreground-muted">{t("bom.styles_done", { done: s.budgeted, n: s.count })}</div>
         <div className="mt-1 flex flex-wrap gap-1.5">
           {s.styles.map((x) => (
@@ -289,4 +303,4 @@ function BomList({ rows }) {
   );
 }
 
-export { PendingList, BudgetBoms, BomList, BomHead, Pill, STATUS_TONE, SCREEN };
+export { PendingList, BudgetBoms, BomList, BomHead, Pill, STATUS_TONE, SCREEN, excelHref };

@@ -1,0 +1,76 @@
+[
+ {
+  "goto": "/pre-budget/all-requisition"
+ },
+ {
+  "wait": 9000
+ },
+ {
+  "click": "role=button[name='Column View']",
+  "after": 1200
+ },
+ {
+  "click": "label:has-text('Job No') >> nth=0",
+  "after": 300
+ },
+ {
+  "click": "role=button[name='Apply']",
+  "after": 4000
+ },
+ {
+  "click": "[aria-label='Tick order #60']",
+  "after": 150
+ },
+ {
+  "click": "[aria-label='Tick order #65']",
+  "after": 150
+ },
+ {
+  "click": "[aria-label='Tick order #70']",
+  "after": 150
+ },
+ {
+  "click": "role=button[name=/Bulk Edit/]",
+  "after": 3000
+ },
+ {
+  "dblclick": "tbody tr:has([aria-label='Tick order #70']) td:has-text('26NCL')",
+  "after": 2500
+ },
+ {
+  "click": "[role=dialog] button[aria-label='Remove line']",
+  "after": 500
+ },
+ {
+  "click": "[role=dialog] button:text-is('OK')",
+  "after": 1000
+ },
+ {
+  "dblclick": "tbody tr:has([aria-label='Tick order #65']) td:has-text('26NCL')",
+  "after": 2500
+ },
+ {
+  "click": "[role=dialog] button[aria-label='Remove line']",
+  "after": 500
+ },
+ {
+  "click": "[role=dialog] button:text-is('OK')",
+  "after": 1000
+ },
+ {
+  "dblclick": "tbody tr:has([aria-label='Tick order #60']) td:has-text('26NCL')",
+  "after": 2500
+ },
+ {
+  "click": "[role=dialog] button[aria-label='Remove line']",
+  "after": 500
+ },
+ {
+  "click": "[role=dialog] button:text-is('OK')",
+  "after": 1000
+ },
+ {
+  "click": "role=button[name=/^Save/]",
+  "after": 35000
+ }
+]

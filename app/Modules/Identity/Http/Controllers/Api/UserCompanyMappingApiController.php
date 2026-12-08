@@ -63,7 +63,8 @@ class UserCompanyMappingApiController extends ApiController
         $this->allow('admin.user.manage');
 
         return ApiResponse::ok([
-            'users' => $this->members()->map(fn (string $label, string $id): array => ['value' => $id, 'label' => $label])->values()->all(),
+            // `key`: the user's login (else e-mail) — the matrix's address names the user by it, not by an id (2026-12-08).
+            'users' => ($logins = $this->logins()) !== null ? $this->members()->map(fn (string $label, string $id): array => ['value' => $id, 'label' => $label, 'key' => $logins[$id] ?? $id])->values()->all() : [],
             'companies' => $this->visibleCompanies()->filter(fn (string $name, string $id): bool => $this->administers($id))
                 ->map(fn (string $name, string $id): array => ['value' => $id, 'label' => $name])->values()->all(),
         ]);
@@ -140,6 +141,13 @@ class UserCompanyMappingApiController extends ApiController
     }
 
     /** @return Collection<string, string> user id => label */
+    /** @return array<string, string> user id => login (else e-mail) */
+    private function logins(): array
+    {
+        return User::query()->whereIn('id', CompanyUser::query()->where('company_id', $this->context->companyId())->pluck('user_id'))
+            ->get(['id', 'username', 'email'])->mapWithKeys(fn (User $u): array => [$u->id => (string) ($u->username ?: $u->email)])->all();
+    }
+
     private function members(): Collection
     {
         $ids = CompanyUser::query()->where('company_id', $this->context->companyId())->pluck('user_id');
