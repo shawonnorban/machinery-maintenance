@@ -135,6 +135,17 @@ return [
     'flag_unavailable' => 'This screen has nothing to grant for this column',
     'partial' => 'Partly granted',
     'grants_saved' => 'Menu grants saved.',
+    // Role Menu Assignment's filter bar (2026-12-09).
+    'rmf' => [
+        'all_modules' => 'All modules',
+        'screen' => 'Screen',
+        'find' => 'Find a screen…',
+        'clear' => 'Clear',
+        'shown' => ':shown of :total screens',
+        'module_open' => ':n of :total screens open',
+        'none' => 'No screen matches this module and search.',
+        'leave' => 'This role has unsaved changes. Switch role and lose them?',
+    ],
 
     'menu_fields' => [
         'name' => 'Menu Name',

@@ -125,6 +125,16 @@
         "flag_unavailable": "This screen has nothing to grant for this column",
         "partial": "Partly granted",
         "grants_saved": "Menu grants saved.",
+        "rmf": {
+            "all_modules": "All modules",
+            "screen": "Screen",
+            "find": "Find a screen…",
+            "clear": "Clear",
+            "shown": ":shown of :total screens",
+            "module_open": ":n of :total screens open",
+            "none": "No screen matches this module and search.",
+            "leave": "This role has unsaved changes. Switch role and lose them?"
+        },
         "menu_fields": {
             "name": "Menu Name",
             "name_bn": "Menu Name (Bangla)",

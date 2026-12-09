@@ -2,11 +2,12 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { RotateCcw, Save } from "lucide-react";
+import { RotateCcw, Save, Search, X } from "lucide-react";
 import { Card, CardBody, CardDescription, CardFooter, CardHeader, CardTitle, CardTitleGroup } from "@/components/ui/card";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { useToastManager } from "@/components/ui/toast";
 import { useT } from "@/lib/i18n";
@@ -26,6 +27,12 @@ function initialTicks(menus) {
  * Role Menu Assignment (AnnotechERP 02/01): pick a role, tick V/C/E/D/A/P/X
  * per screen. A flag the role holds only part of shows as partly granted;
  * ticking it grants the rest, clearing it removes it. Saved as one matrix.
+ *
+ * The filter bar (user, 2026-12-09: screens were hard to find): Role and
+ * Module dropdowns (each module with how many of its screens the role may
+ * open) and a screen search. The module and search only narrow what is shown
+ * — a tick in a hidden row stays and is saved with the rest; the module is
+ * kept in the address (?module=) without a reload, so it stays on a role change.
  */
 function RoleMenuMatrix({ roles, grants, modules, saveGrants, locale }) {
   const t = useT("access");
@@ -35,6 +42,8 @@ function RoleMenuMatrix({ roles, grants, modules, saveGrants, locale }) {
   const [pending, startTransition] = useTransition();
   const [ticks, setTicks] = useState(() => (grants ? initialTicks(grants.menus) : {}));
   const [touched, setTouched] = useState(false);
+  const [moduleFilter, setModuleFilter] = useState(() => searchParams.get("module") ?? "");
+  const [query, setQuery] = useState("");
 
   const role = grants?.role;
   const readOnly = !role || role.is_system || role.is_admin;
@@ -50,10 +59,37 @@ function RoleMenuMatrix({ roles, grants, modules, saveGrants, locale }) {
     return [...groups.entries()];
   }, [grants]);
 
+  // How many screens of a module the role may open (V ticked), for the dropdown and each module's head.
+  const opened = (menus) => (role?.is_admin ? menus.length : menus.filter((m) => (ticks[m.code] ?? []).includes("V") || (!(ticks[m.code] ?? []).length && m.flags.V === "some")).length);
+  const needle = query.trim().toLowerCase();
+  const shown = useMemo(
+    () =>
+      byModule
+        .filter(([code]) => !moduleFilter || code === moduleFilter)
+        .map(([code, menus]) => [code, needle ? menus.filter((m) => `${m.name} ${m.name_bn ?? ""} ${m.code}`.toLowerCase().includes(needle)) : menus, menus])
+        .filter(([, menus]) => menus.length),
+    [byModule, moduleFilter, needle],
+  );
+  const total = byModule.reduce((n, [, menus]) => n + menus.length, 0);
+  const shownCount = shown.reduce((n, [, menus]) => n + menus.length, 0);
+
   function chooseRole(roleId) {
+    if (!roleId || roleId === String(role?.id ?? "")) return;
+    if (touched && !window.confirm(t("rmf.leave"))) return;
     const params = new URLSearchParams(searchParams);
     params.set("role", roleId);
+    if (moduleFilter) params.set("module", moduleFilter);
+    else params.delete("module");
     router.push(`/access-control/role-menu?${params.toString()}`);
+  }
+
+  // The module stays in the address for a reload or a shared link, without a round trip.
+  function chooseModule(code) {
+    setModuleFilter(code ?? "");
+    const url = new URL(window.location.href);
+    if (code) url.searchParams.set("module", code);
+    else url.searchParams.delete("module");
+    window.history.replaceState(window.history.state, "", url);
   }
 
   function toggle(menu, flag, on) {
@@ -89,7 +125,11 @@ function RoleMenuMatrix({ roles, grants, modules, saveGrants, locale }) {
           <CardTitle>{t("tabs.role-menu")}</CardTitle>
           <CardDescription>{t("descriptions.role-menu")}</CardDescription>
         </CardTitleGroup>
-        <div className="w-72">
+      </CardHeader>
+
+      <div className="mx-4 mb-3 grid gap-3 rounded-md border border-border bg-surface-muted/60 p-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-end">
+        <label className="flex min-w-0 flex-col gap-1">
+          <span className="text-xs font-semibold text-foreground-muted">{t("role")}</span>
           <Select
             value={role ? String(role.id) : ""}
             onValueChange={chooseRole}
@@ -97,8 +137,36 @@ function RoleMenuMatrix({ roles, grants, modules, saveGrants, locale }) {
             options={roles.map((r) => ({ value: String(r.id), label: `${r.name} (${r.code})${r.is_system ? ` — ${t("system_role")}` : ""}` }))}
             aria-label={t("role")}
           />
+        </label>
+        <label className="flex min-w-0 flex-col gap-1">
+          <span className="text-xs font-semibold text-foreground-muted">{t("module_column")}</span>
+          <Select
+            value={moduleFilter}
+            onValueChange={chooseModule}
+            disabled={!grants}
+            options={[
+              { value: "", label: `${t("rmf.all_modules")} (${total})` },
+              ...byModule.map(([code, menus]) => ({ value: code, label: `${moduleNames[code] ?? code} (${opened(menus)}/${menus.length})` })),
+            ]}
+            aria-label={t("module_column")}
+          />
+        </label>
+        <label className="flex min-w-0 flex-col gap-1">
+          <span className="text-xs font-semibold text-foreground-muted">{t("rmf.screen")}</span>
+          <div className="relative">
+            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-foreground-muted" />
+            <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("rmf.find")} className="pl-8" disabled={!grants} aria-label={t("rmf.screen")} />
+          </div>
+        </label>
+        <div className="flex items-center gap-2 lg:pb-1.5">
+          {moduleFilter || query ? (
+            <Button variant="outline" size="sm" onClick={() => { chooseModule(""); setQuery(""); }}>
+              <X /> {t("rmf.clear")}
+            </Button>
+          ) : null}
+          {grants ? <span className="text-xs whitespace-nowrap text-foreground-muted">{t("rmf.shown", { shown: shownCount, total })}</span> : null}
         </div>
-      </CardHeader>
+      </div>
 
       {role?.is_system ? <Alert variant="info" className="mx-4 mb-2">{t("system_role_note")}</Alert> : null}
       {role?.is_admin ? <Alert variant="warning" className="mx-4 mb-2">{t("admin_role_note")}</Alert> : null}
@@ -118,10 +186,16 @@ function RoleMenuMatrix({ roles, grants, modules, saveGrants, locale }) {
               </tr>
             </thead>
             <tbody>
-              {byModule.map(([moduleCode, menus]) => (
+              {shown.length === 0 ? (
+                <tr>
+                  <td colSpan={FLAGS.length + 1} className="px-3 py-8 text-center text-foreground-muted">{t("rmf.none")}</td>
+                </tr>
+              ) : null}
+              {shown.map(([moduleCode, menus, all]) => (
                 <ModuleRows
                   key={moduleCode}
                   title={moduleNames[moduleCode] ?? moduleCode}
+                  count={t("rmf.module_open", { n: opened(all), total: all.length })}
                   menus={menus}
                   ticks={ticks}
                   readOnly={readOnly}
@@ -150,12 +224,13 @@ function RoleMenuMatrix({ roles, grants, modules, saveGrants, locale }) {
   );
 }
 
-function ModuleRows({ title, menus, ticks, readOnly, isAdmin, name, onToggle, t }) {
+function ModuleRows({ title, count, menus, ticks, readOnly, isAdmin, name, onToggle, t }) {
   return (
     <>
       <tr className="bg-surface-muted">
         <td colSpan={FLAGS.length + 1} className="px-3 py-2 text-xs font-semibold tracking-wider text-foreground-muted uppercase">
           {title}
+          <span className="ml-2 font-normal tracking-normal normal-case">· {count}</span>
         </td>
       </tr>
       {menus.map((menu) => (

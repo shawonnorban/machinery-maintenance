@@ -1,0 +1,15 @@
+[
+ {"goto": "/access-control/role-menu?tab=assign"},
+ {"wait": 25000},
+ {"pick": "Role", "sel": "[data-slot='select-trigger'][aria-label='Role']", "option": "Accounts Executive"},
+ {"wait": 15000},
+ {"shot": "role"},
+ {"pick": "Module", "sel": "[data-slot='select-trigger'][aria-label='Module']", "option": "Company Management"},
+ {"wait": 1500},
+ {"js": "location.search", "as": "url"},
+ {"shot": "module"},
+ {"fill": "Screen", "sel": "input[aria-label=Screen]", "text": "machine"},
+ {"wait": 1000},
+ {"shot": "search"},
+ {"js": "document.querySelectorAll('tbody tr').length", "as": "rows"}
+]
