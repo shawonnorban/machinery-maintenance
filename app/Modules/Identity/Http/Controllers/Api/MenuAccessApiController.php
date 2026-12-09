@@ -98,7 +98,11 @@ class MenuAccessApiController extends ApiController
             }
         }
 
-        return ApiResponse::ok(array_values(array_diff(array_unique($closed), $open)));
+        // A module the platform has not given the company is answered by locked() ("not enabled");
+        // listing its setup screens here too would report an admin as shut out of them.
+        $locked = \App\Modules\Platform\Support\LicensedModules::lockedUrls($caller->companyId);
+
+        return ApiResponse::ok(array_values(array_diff(array_unique($closed), $open, $locked)));
     }
 
     /**

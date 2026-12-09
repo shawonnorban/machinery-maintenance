@@ -85,10 +85,14 @@ final class RoleBlueprint
         ];
         $procurement = [
             'material.*', 'merchandise.booking.view', 'merchandise.accessories.view', 'merchandise.master.view', 'prebudget.view', 'prebudget.view_all', 'knitting.yarn.*', 'knitting.master.view',
+            'ordersummary.report', 'prebudget.print', 'prebudget.export', 'postbudget.view', 'postbudget.view_all', 'postbudget.export',
             'storematerial.view', 'store.master.view', 'store.requisition.create', 'gatepass.view', 'gatepass.create', 'vendor.vendor.view_any', 'ordersummary.view', 'ordersummary.view_all',
         ];
         $accounts = [
             'accounting.*', 'tradeexport.view', 'tradeexport.export.view', 'tradeexport.import.view', 'tradeexport.report.view', 'exportstatement.view', 'exportstatement.export',
+            // Merchandising modules, read only (user, 2026-12-09); the Head may also sign a Pre-Budget (approve = HEAD_VERB).
+            'ordersummary.view', 'ordersummary.view_all', 'ordersummary.report', 'prebudget.view', 'prebudget.view_all', 'prebudget.print', 'prebudget.export', 'prebudget.approve',
+            'postbudget.view', 'postbudget.view_all', 'postbudget.export',
             'salesshipment.bill.view', 'salesshipment.report.view', 'hrpayroll.salary.view', 'hrpayroll.report.view', 'cost.entry.view', 'cost.entry.create', 'workstudy.profit.view', 'workstudy.costing.view',
         ];
         $hr = ['hrpayroll.*', 'gatepass.view', 'gatepass.create', 'gatepass.approve', 'workstudy.ot.view'];
@@ -120,6 +124,33 @@ final class RoleBlueprint
         $sample = [
             'prototype.*', 'devsample.view', 'devsample.view_all', 'devsample.create', 'devsample.update', 'devsample.report',
             'merchandise.style.view', 'merchandise.sample.*', 'merchandise.inquiry.view', 'merchandise.master.view', 'dyehouse.labdip.view', 'colourlab.view',
+        ];
+
+        // Employee / Team Leader / Issuer / MD / Director (user, 2026-12-09). Tier STAFF = every listed permission, no approval inbox.
+        // Staff outside a merchandising team need view_all to see anything, so the Employees hold it (read only, never delete).
+        $os = ['ordersummary.view', 'ordersummary.view_all', 'ordersummary.report'];
+        $pre = ['prebudget.view', 'prebudget.view_all', 'prebudget.print', 'prebudget.export'];
+        $post = ['postbudget.view', 'postbudget.view_all', 'postbudget.export'];
+        $es = ['exportstatement.view', 'exportstatement.export'];
+        $overview = [...$os, ...$pre, ...$post, ...$es, 'devsample.view', 'devsample.view_all', 'devsample.report', 'devsample.print', 'devsample.export'];
+        $extra = [
+            'MERCHANDISING_TEAM_LEADER' => ['Merchandising Team Leader', 'মার্চেন্ডাইজিং টিম লিডার', 'Merchandising', 'STAFF', [
+                'devsample.view', 'devsample.create', 'devsample.update', 'devsample.delete', 'devsample.report', 'devsample.print', 'devsample.export',
+                'ordersummary.view', 'ordersummary.create', 'ordersummary.update', 'ordersummary.delete', 'ordersummary.rebudget', 'ordersummary.report',
+                'prebudget.view', 'prebudget.create', 'prebudget.update', 'prebudget.delete', 'prebudget.print', 'prebudget.export',
+                'postbudget.view', 'postbudget.create', 'postbudget.update', 'postbudget.delete', 'postbudget.export', 'exportstatement.view',
+            ]],
+            'ACCOUNTS_EMPLOYEE' => ['Accounts Employee', 'হিসাব কর্মী', 'Accounts & Finance', 'STAFF', [...$os, ...$pre, ...$post, ...$es]],
+            'PROCUREMENT_EMPLOYEE' => ['Procurement Employee', 'প্রকিউরমেন্ট কর্মী', 'Procurement', 'STAFF', [...$os, ...$pre, ...$post]],
+            'COMMERCIAL_EMPLOYEE' => ['Commercial Employee', 'কমার্শিয়াল কর্মী', 'Commercial', 'STAFF', [
+                ...$os, 'prebudget.view', 'prebudget.view_all', 'postbudget.view', 'postbudget.view_all', 'postbudget.issue', 'postbudget.export',
+                'exportstatement.view', 'exportstatement.create', 'exportstatement.update', 'exportstatement.import', 'exportstatement.export',
+            ]],
+            // The Accounts user who issues the accessories against a post-budget (user, 2026-12-09).
+            'ACCOUNTS_ISSUER' => ['Accounts Issuer', 'হিসাব ইস্যুয়ার', 'Accounts & Finance', 'STAFF', ['postbudget.view', 'postbudget.view_all', 'postbudget.issue', 'postbudget.export']],
+            // Signs a Pre-Budget when set in its approval chain; reads everything, writes nothing.
+            'COMPANY_MD' => ['Company MD', 'কোম্পানি এমডি', 'Management', 'HEAD', [...$overview, 'prebudget.approve']],
+            'COMPANY_DIRECTOR' => ['Company Director', 'কোম্পানি ডিরেক্টর', 'Management', 'HEAD', [...$overview, 'prebudget.approve']],
         ];
 
         // Quality Tally's own roles (user, 2026-11-25): each section's manager and QC see their own section's menu, nothing else.
@@ -163,7 +194,7 @@ final class RoleBlueprint
             'IE_HEAD' => ['IE Head', 'আইই প্রধান', 'Industrial Engineering', 'HEAD', $ie],
             'SAMPLE_EXECUTIVE' => ['Sample & Design Executive', 'স্যাম্পল ও ডিজাইন এক্সিকিউটিভ', 'Sample & Design', 'EXECUTIVE', $sample],
             'SAMPLE_HEAD' => ['Sample & Design Head', 'স্যাম্পল ও ডিজাইন প্রধান', 'Sample & Design', 'HEAD', $sample],
-        ] + $tally;
+        ] + $extra + $tally;
     }
 
     /** Whether a permission is the admins' alone. */
@@ -212,7 +243,7 @@ final class RoleBlueprint
             }
             foreach ($patterns as $pattern) {
                 if ($code === $pattern || (str_contains($pattern, '*') && fnmatch($pattern, $code))) {
-                    if ($tier === 'HEAD' || (! in_array(self::verb($code), self::HEAD_VERBS, true) && ! in_array($code, self::HEAD_ONLY, true))) {
+                    if ($tier !== 'EXECUTIVE' || (! in_array(self::verb($code), self::HEAD_VERBS, true) && ! in_array($code, self::HEAD_ONLY, true))) {
                         $out[] = $code;
                     }
                     break;

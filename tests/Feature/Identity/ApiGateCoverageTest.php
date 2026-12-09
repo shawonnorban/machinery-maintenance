@@ -130,6 +130,16 @@ class ApiGateCoverageTest extends TestCase
         // (AuthenticatePhone), and each tap is checked against its QC's permission.
         'api/v1/quality-tally/mobile/',
         'api/v1/quality-tally/phone/',
+        // The phone's own push token (Notification): stored against, and dropped for, the signed-in
+        // person alone (a machine client is refused); nothing of the company's is read or changed.
+        'api/v1/push-devices',
+        // The driver's app (Transport, AnnotechERP 39): `mobile/sign-in` is the PIN sign-in itself, rate
+        // limited per driver (nobody holds a token yet) and `mobile/sign-out` revokes the caller's own token.
+        'api/v1/transport/mobile/sign-',
+        // Any signed-in person of a company with Transport on may ask for a vehicle (user, 2026-12-02);
+        // anyUser() refuses a machine client and a company without the module. Who gets a vehicle, and every
+        // other action under it, stays gated.
+        'api/v1/transport/requests',
     ];
 
     public function test_every_api_endpoint_reaches_a_permission_check(): void
