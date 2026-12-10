@@ -1,0 +1,5 @@
+[
+  {"goto": "/transport/drivers"},
+  {"wait": 10000},
+  {"shot": "97-drivers"}
+]

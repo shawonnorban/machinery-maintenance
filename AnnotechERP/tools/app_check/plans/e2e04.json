@@ -1,0 +1,16 @@
+[
+ {"goto": "/quality-tally/cutting-input"},
+ {"wait": 10000},
+ {"click": "main button:has-text('Manual entry')", "after": 2500},
+ {"fill": "Bundle No", "text": "E2E-01"},
+ {"choose": "Job", "option": "26DAL00104"},
+ {"choose": "Garment type", "option": "T-Shirt"},
+ {"fill": "Size", "text": "M"},
+ {"fill": "Bundle Qty", "text": "2"},
+ {"fill": "Cutting No", "text": "CUT-E2E"},
+ {"shot": "e2e04-filled"},
+ {"click": "[role=dialog] button:has-text('Give to QC')", "after": 15000},
+ {"goto": "/quality-tally/cutting-input"},
+ {"wait": 8000},
+ {"shot": "e2e04-given"}
+]

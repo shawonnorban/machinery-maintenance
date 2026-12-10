@@ -1,0 +1,65 @@
+[
+ {
+  "goto": "/post-budget/issue?contract=12121212"
+ },
+ {
+  "wait": 6000
+ },
+ {
+  "shot": "01-open-empty"
+ },
+ {
+  "click": "button:has(div:text-is('Yarn'))",
+  "after": 1500
+ },
+ {
+  "shot": "02-yarn"
+ },
+ {
+  "texts": "yarnrows",
+  "of": "table tbody tr"
+ },
+ {
+  "click": "button:has(div:text-is('Accessories'))",
+  "after": 1500
+ },
+ {
+  "shot": "03-acc"
+ },
+ {
+  "click": "button:has(div:text-is('Accessories'))",
+  "after": 1000
+ },
+ {
+  "shot": "04-none"
+ },
+ {
+  "click": "button:has(div:text-is('Yarn'))",
+  "after": 1500
+ },
+ {
+  "click": "input[type=checkbox][aria-label^='All jobs']",
+  "after": 500
+ },
+ {
+  "fill": "usd",
+  "sel": "input[aria-label^='This issue All jobs']",
+  "text": "10"
+ },
+ {
+  "fill": "Remarks",
+  "sel": "label:has-text('Remarks') input",
+  "text": "Browser test (Claude) - Yarn by contract"
+ },
+ {
+  "click": "button:text-is('Issue')",
+  "after": 20000
+ },
+ {
+  "shot": "05-issued"
+ },
+ {
+  "texts": "recent",
+  "of": "section:has(h3:has-text('Issues of this contract')) tbody tr"
+ }
+]

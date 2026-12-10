@@ -1,0 +1,7 @@
+[
+ {"goto": "/quality-tally/jobs"},
+ {"wait": 12000},
+ {"shot": "e2e01-jobs"},
+ {"click": "main button:has-text('New Job'), main button:has-text('Add Job'), main button:has-text('New')", "after": 2500},
+ {"shot": "e2e01-form"}
+]

@@ -1,0 +1,11 @@
+[
+  {"goto": "/transport/drivers"},
+  {"wait": 9000},
+  {"shot": "94-drivers-app-col"},
+  {"click": "role=button[name='App PIN']", "after": 2000},
+  {"pick": "Driver", "sel": "role=dialog >> [data-slot=select-trigger] >> nth=0", "option": "Abul"},
+  {"fill": "PIN", "sel": "role=dialog >> input[placeholder='6 digits']", "text": "730159"},
+  {"shot": "95-app-pin-dialog"},
+  {"click": "role=dialog >> role=button[name='Save']", "after": 30000},
+  {"shot": "96-drivers-after"}
+]

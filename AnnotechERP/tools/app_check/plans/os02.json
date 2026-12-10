@@ -1,0 +1,94 @@
+[
+ {
+  "goto": "/order-summary/new"
+ },
+ {
+  "wait": 12000
+ },
+ {
+  "click": "td[data-cell='0:1']",
+  "after": 800
+ },
+ {
+  "press": "Escape",
+  "after": 300
+ },
+ {
+  "press": "Tab",
+  "after": 250
+ },
+ {
+  "press": "Tab",
+  "after": 250
+ },
+ {
+  "press": "Tab",
+  "after": 250
+ },
+ {
+  "press": "Tab",
+  "after": 250
+ },
+ {
+  "press": "Tab",
+  "after": 250
+ },
+ {
+  "press": "Tab",
+  "after": 250
+ },
+ {
+  "press": "Tab",
+  "after": 250
+ },
+ {
+  "press": "Tab",
+  "after": 250
+ },
+ {
+  "press": "Tab",
+  "after": 250
+ },
+ {
+  "press": "Tab",
+  "after": 250
+ },
+ {
+  "press": "Tab",
+  "after": 250
+ },
+ {
+  "press": "Tab",
+  "after": 250
+ },
+ {
+  "press": "Tab",
+  "after": 250
+ },
+ {
+  "press": "Tab",
+  "after": 250
+ },
+ {
+  "press": "Tab",
+  "after": 250
+ },
+ {
+  "press": "Tab",
+  "after": 250
+ },
+ {
+  "press": "Tab",
+  "after": 250
+ },
+ {
+  "press": "Tab",
+  "after": 250
+ },
+ {
+  "wait": 800
+ },
+ {
+  "shot": "m1-create-tab"
+ }
+]

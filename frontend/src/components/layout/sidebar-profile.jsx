@@ -6,6 +6,8 @@ import { Popover } from "@base-ui/react/popover";
 import Link from "next/link";
 import { LogOut, User as UserIcon, MoreHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { pushOff } from "@/components/chat/chat-push";
+import { wipeMailOffline } from "@/lib/mail-offline";
 
 /**
  * The account identity block pinned to the bottom of the sidebar — where
@@ -19,6 +21,8 @@ function SidebarProfile({ name, email, collapsed = false }) {
 
   function signOut() {
     startTransition(async () => {
+      await pushOff(); // this browser stops taking the chat notifications of whoever signs out
+      await wipeMailOffline(); // and keeps none of their mail (Mail step 5)
       await fetch("/api/auth/logout", { method: "POST" });
       router.push("/login");
       router.refresh();

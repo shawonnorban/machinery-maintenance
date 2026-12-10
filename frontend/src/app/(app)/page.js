@@ -1,73 +1,38 @@
 import { apiFetch } from "@/lib/api-server";
 import { ApiError } from "@/lib/api-error";
 import { getT } from "@/lib/i18n-server";
-import { PageHeader } from "@/components/layout/page-header";
+import { getLocale } from "next-intl/server";
+import { ErpPageHeader } from "@/components/layout/erp-page-header";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LayoutDashboard } from "lucide-react";
-import { DaysPicker } from "@/components/dashboard/days-picker";
-import { ManagementPanel } from "@/components/dashboard/management-panel";
-import { MaintenancePanel } from "@/components/dashboard/maintenance-panel";
-import { StorePanel } from "@/components/dashboard/store-panel";
+import { HomeDashboard } from "@/components/home/dashboard";
 
-const PERIODS = [7, 30, 90];
-
-/** A panel this account can't see 403s — that means "not for this role," not a real error, so it's hidden rather than surfaced. */
-async function fetchPanel(path) {
+/** A part this account may not see 403s (or its module is off) — left out, not an error. */
+async function part(path) {
   try {
     return await apiFetch(path);
   } catch (error) {
-    if (error instanceof ApiError && error.status === 403) return null;
+    if (error instanceof ApiError && [403, 404].includes(error.status)) return null;
     throw error;
   }
 }
 
 /**
- * The three dashboards (SRS 30) — mirrors `DashboardController`/`dashboard.
- * index.blade.php`. Which panels a person sees is decided by what they can
- * act on, not a setting: a storekeeper lands on stock, not a fleet
- * availability figure they can't influence.
+ * The home page, shown right after signing in (user, 2026-11-28): Order
+ * Summary and Pre-Budget at a glance. Machinery's dashboard moved to
+ * /machinery-dashboard. Each part shows only to those its module's own
+ * dashboard answers; more can be added here later.
  */
-export default async function DashboardPage({ searchParams }) {
-  const params = await searchParams;
-  const days = PERIODS.includes(Number(params.days)) ? Number(params.days) : 30;
-
-  const [management, maintenance, store, trend, t] = await Promise.all([
-    fetchPanel(`/dashboard/management?days=${days}`),
-    fetchPanel(`/dashboard/maintenance?days=${days}`),
-    fetchPanel(`/dashboard/store?days=${days}`),
-    // Shared by whichever panel wants it — fetched once here rather than
-    // once per panel, since it's the same series regardless of audience.
-    fetchPanel(`/dashboard/trend?days=${days}`),
-    getT("dashboard"),
-  ]);
-
-  const nothingToShow = !management && !maintenance && !store;
+export default async function HomePage() {
+  const [os, pb, me, t, tn, locale] = await Promise.all([part("/order-summary/dashboard"), part("/pre-budget/dashboard"), apiFetch("/auth/me").catch(() => null), getT("dashboard"), getT("nav"), getLocale()]);
 
   return (
     <>
-      <PageHeader
-        breadcrumb={[{ label: t("dashboard") }]}
-        title={t("dashboard")}
-        description={t("period_note")}
-        actions={<DaysPicker periods={PERIODS} value={days} />}
-      />
-
-      {nothingToShow ? (
-        <EmptyState icon={<LayoutDashboard />} title={t("no_panels")} description={t("no_panels_hint")} />
+      <ErpPageHeader title={t("dashboard")} description={t("home.description")} icon="LayoutDashboard" breadcrumb={[{ label: tn("home"), href: "/" }, { label: t("dashboard") }]} locale={locale} />
+      {os || pb ? (
+        <HomeDashboard os={os} pb={pb} name={me?.user?.name ?? me?.name ?? ""} now={new Date().toISOString()} />
       ) : (
-        <div className="flex flex-col gap-8">
-          {[
-            management ? { key: "management", node: <ManagementPanel data={management} /> } : null,
-            maintenance ? { key: "maintenance", node: <MaintenancePanel data={maintenance} trend={trend} /> } : null,
-            store ? { key: "store", node: <StorePanel data={store} /> } : null,
-          ]
-            .filter(Boolean)
-            .map((panel, index) => (
-              <div key={panel.key} className={index > 0 ? "border-t border-border pt-8" : undefined}>
-                {panel.node}
-              </div>
-            ))}
-        </div>
+        <EmptyState icon={<LayoutDashboard />} title={t("home.nothing")} description={t("home.nothing_hint")} />
       )}
     </>
   );

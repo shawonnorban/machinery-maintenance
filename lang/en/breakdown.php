@@ -160,6 +160,9 @@ return [
 
     // --- reporting form ---
     'asset' => 'Machine',
+    'already_open' => 'This machine already has an open breakdown (:number, :status). Follow that one up; a new report is taken once it is closed.',
+    'job_required' => 'Name the job or style number the machine was running.',
+    'job_or_style' => 'Job / Style No',
     'asset_not_found' => 'The selected machine does not exist.',
     'asset_terminal' => 'A :status machine cannot have a breakdown reported against it.',
     'asset_outside_coverage' => 'That machine is outside the line or department you cover.',

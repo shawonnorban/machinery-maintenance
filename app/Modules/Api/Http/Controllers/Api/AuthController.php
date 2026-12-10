@@ -12,7 +12,11 @@ use App\Modules\Api\Support\SanctumTokenHandle;
 use App\Modules\Audit\Services\AuditRecorder;
 use App\Modules\Identity\Actions\AttemptLogin;
 use App\Modules\Identity\Models\CompanyUser;
+use App\Modules\Identity\Models\PasswordChange;
+use App\Modules\Identity\Models\Role;
 use App\Modules\Identity\Models\User;
+use App\Modules\Identity\Models\UserRole;
+use App\Modules\QualityTally\Support\QtPhones;
 use App\Modules\Tenancy\Models\Company;
 use App\Shared\Http\Api\ApiController;
 use App\Shared\Http\Api\ApiException;
@@ -20,11 +24,13 @@ use App\Shared\Http\Api\ApiResponse;
 use App\Shared\Http\Api\ErrorCode;
 use App\Shared\Scopes\TenantScope;
 use App\Shared\Support\UserAgent;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password as PasswordRule;
 use Illuminate\Validation\ValidationException;
 use Spatie\Permission\Models\Permission;
@@ -52,21 +58,36 @@ class AuthController extends ApiController
     public function login(Request $request, AttemptLogin $login, IssueApiToken $tokens): JsonResponse
     {
         $data = $request->validate([
-            'email' => ['required', 'string', 'email', 'max:255'],
+            // The email, or Brickland's User ID (AnnotechERP 02/01) — the key
+            // stays `email` so every existing client keeps working.
+            'email' => ['required', 'string', 'max:255'],
             'password' => ['required', 'string'],
             // Optional. A person in one company never has to say which.
             'company_id' => ['nullable', 'string', 'size:26'],
+            // The app's way of saying it (AnnotechERP 37): the code given when the company was set up.
+            'company_code' => ['nullable', 'string', 'max:50'],
             'device_name' => ['nullable', 'string', 'max:255'],
             'expires_in_days' => ['nullable', 'integer', 'min:1', 'max:'.ApiToken::MAX_LIFETIME_DAYS],
-        ]);
+        ] + QtPhones::rules('sometimes'));
 
         $user = $login->verify($data['email'], $data['password'], (string) $request->ip());
 
         $companyId = $data['company_id'] ?? $this->defaultCompanyId($user->id);
 
+        if (! empty($data['company_code'])) {
+            $companyId = Company::query()->whereRaw('upper(code) = ?', [Str::upper(trim($data['company_code']))])->value('id');
+
+            if ($companyId === null || ! $user->belongsToCompany($companyId)) {
+                throw ValidationException::withMessages(['company_code' => __('auth.company_code')]);
+            }
+        }
+
         if ($companyId === null) {
             throw ApiException::of(ErrorCode::TENANT_CONTEXT_REQUIRED, __('auth.no_company_membership'));
         }
+
+        // A blocked phone signs nobody in (it was lost, or somebody else's).
+        $phone = isset($data['phone']) ? QtPhones::arrive($companyId, $data['phone'], $user->id, $request->ip()) : null;
 
         ['token' => $token, 'plain' => $plain] = $tokens->forUser(
             $user,
@@ -74,6 +95,10 @@ class AuthController extends ApiController
             $data['device_name'] ?? __('api.default_token_name'),
             days: $data['expires_in_days'] ?? null,
         );
+
+        if ($phone !== null) {
+            $token->forceFill(['qt_phone_id' => $phone->id])->save();
+        }
 
         // Set here rather than inside the credential check: a token in hand is
         // an arrival, and that is what this column is asked about afterwards.
@@ -145,6 +170,8 @@ class AuthController extends ApiController
                 'id' => $company->id,
                 'name' => $company->name,
                 'logo_url' => $company->logoUrl(),
+                // The app shows Transport (ask for a vehicle) only where the platform switched it on.
+                'transport' => \App\Modules\Platform\Support\LicensedModules::isEnabled($company->id, 'TRANSPORT'),
             ],
             'kind' => $caller->isMachine() ? 'CLIENT' : 'USER',
             'name' => $caller->label(),
@@ -153,7 +180,23 @@ class AuthController extends ApiController
                 'name' => $caller->user->name,
                 'email' => $caller->user->email,
                 'locale' => $caller->user->locale,
+                // The next screen must be the password change (AnnotechERP 02/01).
+                'must_change_password' => $caller->user->mustChangePassword(),
+                'read_only' => $caller->user->isReadOnly(),
+                // Only a portal here (a supplier's login, AnnotechERP 08/07): the
+                // frontend keeps it to the Supplier Portal's own screens.
+                'portal_only' => $caller->companyId !== null && Role::onlyPortal(
+                    UserRole::query()->withoutGlobalScopes()->where('company_id', $caller->companyId)->where('user_id', $caller->user->id)->pluck('role_id')->all(),
+                ),
+                // The app's header (AnnotechERP 37): the person's designation — their HR
+                // record's, else their first role's name.
+                'designation' => $caller->companyId === null ? null : $this->designation($caller->user, $caller->companyId),
+                // The app's Account page (2026-11-27): the person's HR record, when their employee code has one — work details only, never pay or ID numbers.
+                'employee' => $caller->companyId === null ? null : $this->employee($caller->user, $caller->companyId),
             ],
+            // The factories this caller's work reaches — the app's factory selector (AnnotechERP 37).
+            'factories' => $caller->companyId === null ? [] : DB::table('factories')->whereIn('id', app(\App\Shared\Tenancy\TenantContext::class)->accessibleFactoryIds())
+                ->orderBy('name')->get(['id', 'name', 'code'])->map(fn ($f) => ['id' => $f->id, 'name' => $f->name, 'code' => $f->code])->all(),
             'client' => $caller->client === null ? null : [
                 'id' => $caller->client->id,
                 'client_id' => $caller->client->client_id,
@@ -384,6 +427,12 @@ class AuthController extends ApiController
 
         $user = $caller->user;
 
+        if ($user->cannot_change_password) {
+            // Brickland's "User can not change password" (AnnotechERP 02/01):
+            // shared or kiosk accounts whose password an administrator holds.
+            throw ApiException::of(ErrorCode::FORBIDDEN, __('account.cannot_change_password'));
+        }
+
         $data = $request->validate([
             'current_password' => ['required', 'string'],
             // SRS 50.1: at least 10 characters and checked against a
@@ -400,7 +449,13 @@ class AuthController extends ApiController
             ]);
         }
 
-        $user->forceFill(['password' => $data['password']])->save();
+        // Changing it answers a forced change or an expiring password.
+        $user->forceFill([
+            'password' => $data['password'],
+            'must_change_password' => false,
+            'status' => $user->status === 'PASSWORD_EXPIRING' ? 'ACTIVE' : $user->status,
+        ])->save();
+        PasswordChange::record($user, 'SELF', $user->id);
 
         $isSanctumCaller = $caller->token instanceof SanctumTokenHandle;
         $currentTokenId = (string) $caller->token->id();
@@ -453,7 +508,7 @@ class AuthController extends ApiController
                 // (Laravel's session driver, not this app's convention), so
                 // it's converted here rather than left for the frontend to
                 // special-case one field.
-                'last_activity' => \Carbon\CarbonImmutable::createFromTimestamp($row->last_activity)->toIso8601String(),
+                'last_activity' => CarbonImmutable::createFromTimestamp($row->last_activity)->toIso8601String(),
             ])
             ->values()
             ->all();
@@ -541,5 +596,46 @@ class AuthController extends ApiController
             ->orderByDesc('is_default')
             ->orderBy('created_at')
             ->value('company_id');
+    }
+
+    /**
+     * The person's HR record by their employee code (the app's Account page):
+     * code, card, department, section, line, factory, joining date, mobile,
+     * blood group. Null when they have none.
+     *
+     * @return array<string, string|null>|null
+     */
+    private function employee(User $user, string $companyId): ?array
+    {
+        if (! $user->employee_code) {
+            return null;
+        }
+        $e = DB::table('hr_employees as e')
+            ->leftJoin('departments as d', 'd.id', '=', 'e.department_id')->leftJoin('sections as s', 's.id', '=', 'e.section_id')
+            ->leftJoin('production_lines as l', 'l.id', '=', 'e.line_id')->leftJoin('factories as f', 'f.id', '=', 'e.factory_id')
+            ->leftJoin('designations as g', 'g.id', '=', 'e.designation_id')
+            ->where('e.company_id', $companyId)->where('e.employee_code', $user->employee_code)
+            ->first(['e.employee_code', 'e.card_no', 'e.joining_date', 'e.mobile', 'e.blood_group', 'd.name as department', 's.name as section', 'l.name as line', 'f.name as factory', 'g.name as designation']);
+
+        return $e === null ? null : [
+            'code' => $e->employee_code, 'card_no' => $e->card_no, 'designation' => $e->designation, 'department' => $e->department, 'section' => $e->section,
+            'line' => $e->line, 'factory' => $e->factory, 'joining_date' => $e->joining_date ? substr((string) $e->joining_date, 0, 10) : null,
+            'mobile' => $e->mobile, 'blood_group' => $e->blood_group,
+        ];
+    }
+
+    /** "Merchandiser": the HR record's designation (by employee code), else the first role's label. */
+    private function designation(User $user, string $companyId): ?string
+    {
+        if ($user->employee_code) {
+            $name = DB::table('hr_employees')->join('designations', 'designations.id', '=', 'hr_employees.designation_id')
+                ->where('hr_employees.company_id', $companyId)->where('hr_employees.employee_code', $user->employee_code)->value('designations.name');
+            if ($name) {
+                return $name;
+            }
+        }
+        $role = UserRole::query()->withoutGlobalScopes()->where('company_id', $companyId)->where('user_id', $user->id)->orderBy('created_at')->value('role_id');
+
+        return $role === null ? null : (Role::query()->whereKey($role)->value('description') ?: Str::headline(strtolower((string) Role::query()->whereKey($role)->value('name'))));
     }
 }

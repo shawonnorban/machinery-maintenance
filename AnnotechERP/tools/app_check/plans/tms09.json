@@ -1,0 +1,11 @@
+[
+  {"goto": "/transport/vehicle-schedule"},
+  {"wait": 8000},
+  {"click": "role=button[name='Day after']", "after": 1500},
+  {"click": "role=button[name='Day after']", "after": 1500},
+  {"click": "role=button[name='Day after']", "after": 6000},
+  {"fill": "Vehicle", "sel": "input[placeholder='Registration No']", "text": "21-92"},
+  {"wait": 800},
+  {"see": "TP-2612-0001", "as": "block"},
+  {"shot": "80-schedule-05"}
+]

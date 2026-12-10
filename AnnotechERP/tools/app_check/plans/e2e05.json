@@ -1,0 +1,9 @@
+[
+ {"goto": "/quality-tally/cutting-target"},
+ {"wait": 12000},
+ {"click": "main tr:has-text('26DAL00104') button:has-text('Give target')", "after": 3000},
+ {"choose": "Line", "option": "Cutting 1",},
+ {"shot": "e2e05-chosen"},
+ {"click": "[role=dialog] button:has-text('Save')", "after": 15000},
+ {"shot": "e2e05-after"}
+]

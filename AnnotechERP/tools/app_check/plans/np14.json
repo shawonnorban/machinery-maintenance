@@ -1,0 +1,41 @@
+[
+ {
+  "goto": "/pre-budget/accessories-budget-pending?budget=PB-CNA-1226-0009&bom=new"
+ },
+ {
+  "wait": 14000
+ },
+ {
+  "click": "label:has-text('2265515') >> nth=0",
+  "after": 500
+ },
+ {
+  "click": "button[aria-label='Accessories Item 2265515 1']",
+  "after": 900
+ },
+ {
+  "type": "Additional Barcode"
+ },
+ {
+  "wait": 700
+ },
+ {
+  "click": "[role=option]:has-text('Additional Barcode Tag') >> nth=0",
+  "after": 1500
+ },
+ {
+  "js": "[...document.querySelectorAll('tbody button[aria-label$=\" 2265515 1\"]')].map(b=>b.getAttribute('aria-label')+'='+b.innerText.trim()).join(' | ')",
+  "as": "after_item"
+ },
+ {
+  "click": "button[aria-label='Nominated 2265515 1']",
+  "after": 1200
+ },
+ {
+  "js": "[...document.querySelectorAll('[role=option]')].map(o=>JSON.stringify(o.textContent)).join(' | ')",
+  "as": "nom_opts"
+ },
+ {
+  "shot": "16-nominated"
+ }
+]

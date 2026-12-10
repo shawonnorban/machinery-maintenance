@@ -1,0 +1,34 @@
+[
+ {
+  "goto": "/access-control/user-store-mapping?tab=matrix"
+ },
+ {
+  "wait": 8000
+ },
+ {
+  "click": "[data-slot=select-trigger]:visible >> nth=0",
+  "after": 1200
+ },
+ {
+  "type": "Md. Mahbub"
+ },
+ {
+  "wait": 800
+ },
+ {
+  "js": "[...document.querySelectorAll('[role=listbox][data-open] [role=option]')].filter(o=>o.offsetParent).map(o=>o.textContent.trim()).join(' | ')",
+  "as": "visible_opts"
+ },
+ {
+  "click": "[role=listbox][data-open] [role=option]:visible >> nth=0",
+  "after": 30000
+ },
+ {
+  "js": "location.search",
+  "as": "url"
+ },
+ {
+  "js": "document.querySelector('[data-slot=select-trigger]')?.innerText",
+  "as": "shown"
+ }
+]

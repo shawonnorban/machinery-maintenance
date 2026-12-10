@@ -1,0 +1,63 @@
+[
+ {
+  "goto": "/post-budget/budget?budget=PSB-CNA-1226-0008"
+ },
+ {
+  "wait": 8000
+ },
+ {
+  "texts": "rows",
+  "of": "table tbody tr"
+ },
+ {
+  "shot": "01-psb8"
+ },
+ {
+  "goto": "/post-budget/budget"
+ },
+ {
+  "wait": 6000
+ },
+ {
+  "click": "label:has-text('Not from a Pre-Budget') input",
+  "after": 500
+ },
+ {
+  "click": "role=button[name='Add job']",
+  "after": 600
+ },
+ {
+  "click": "role=button[name='Add job']",
+  "after": 600
+ },
+ {
+  "fill": "job1",
+  "sel": "input[aria-label^='Job No'] >> nth=0",
+  "text": "26NCL09001"
+ },
+ {
+  "fill": "style1",
+  "sel": "input[aria-label='Style'] >> nth=0",
+  "text": "STYLE-A"
+ },
+ {
+  "fill": "job2",
+  "sel": "input[aria-label^='Job No'] >> nth=1",
+  "text": "26ncl09001"
+ },
+ {
+  "fill": "style2",
+  "sel": "input[aria-label='Style'] >> nth=1",
+  "text": "STYLE-B"
+ },
+ {
+  "wait": 800
+ },
+ {
+  "texts": "newrows",
+  "of": "table tbody tr"
+ },
+ {
+  "shot": "02-merge-hint"
+ }
+]

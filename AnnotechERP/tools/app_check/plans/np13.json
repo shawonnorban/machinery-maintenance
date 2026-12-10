@@ -1,0 +1,257 @@
+[
+ {
+  "goto": "/pre-budget/accessories-budget-pending?budget=PB-CNA-1226-0009&bom=new"
+ },
+ {
+  "wait": 14000
+ },
+ {
+  "click": "label:has-text('2265515') >> nth=0",
+  "after": 500
+ },
+ {
+  "click": "label:has-text('2265518') >> nth=0",
+  "after": 500
+ },
+ {
+  "click": "label:has-text('2269056') >> nth=0",
+  "after": 500
+ },
+ {
+  "click": "label:has-text('2271123') >> nth=0",
+  "after": 500
+ },
+ {
+  "click": "label:has-text('2271138') >> nth=0",
+  "after": 500
+ },
+ {
+  "click": "button[aria-label='Accessories Item 2265515 1']",
+  "after": 900
+ },
+ {
+  "type": "Additional Barcode"
+ },
+ {
+  "wait": 700
+ },
+ {
+  "click": "[role=option]:visible:has-text('Additional Barcode Tag') >> nth=0",
+  "after": 1000
+ },
+ {
+  "click": "button[aria-label='Supplier 2265515 1']",
+  "after": 900
+ },
+ {
+  "type": "Akij Poly"
+ },
+ {
+  "wait": 700
+ },
+ {
+  "click": "[role=option]:visible:has-text('Akij Poly Packaging') >> nth=0",
+  "after": 1000
+ },
+ {
+  "fill": "rate",
+  "sel": "input[aria-label='Rate 2265515 1']",
+  "text": "0.03"
+ },
+ {
+  "fill": "bcons",
+  "sel": "input[aria-label='B.Cons 2265515 1']",
+  "text": "1"
+ },
+ {
+  "fill": "extra",
+  "sel": "input[aria-label='Extra % 2265515 1']",
+  "text": "2"
+ },
+ {
+  "click": "button[aria-label='Accessories Item 2265518 1']",
+  "after": 900
+ },
+ {
+  "type": "Additional Barcode"
+ },
+ {
+  "wait": 700
+ },
+ {
+  "click": "[role=option]:visible:has-text('Additional Barcode Tag') >> nth=0",
+  "after": 1000
+ },
+ {
+  "click": "button[aria-label='Supplier 2265518 1']",
+  "after": 900
+ },
+ {
+  "type": "Akij Poly"
+ },
+ {
+  "wait": 700
+ },
+ {
+  "click": "[role=option]:visible:has-text('Akij Poly Packaging') >> nth=0",
+  "after": 1000
+ },
+ {
+  "fill": "rate",
+  "sel": "input[aria-label='Rate 2265518 1']",
+  "text": "0.03"
+ },
+ {
+  "fill": "bcons",
+  "sel": "input[aria-label='B.Cons 2265518 1']",
+  "text": "1"
+ },
+ {
+  "fill": "extra",
+  "sel": "input[aria-label='Extra % 2265518 1']",
+  "text": "2"
+ },
+ {
+  "click": "button[aria-label='Accessories Item 2269056 1']",
+  "after": 900
+ },
+ {
+  "type": "Additional Barcode"
+ },
+ {
+  "wait": 700
+ },
+ {
+  "click": "[role=option]:visible:has-text('Additional Barcode Tag') >> nth=0",
+  "after": 1000
+ },
+ {
+  "click": "button[aria-label='Supplier 2269056 1']",
+  "after": 900
+ },
+ {
+  "type": "Akij Poly"
+ },
+ {
+  "wait": 700
+ },
+ {
+  "click": "[role=option]:visible:has-text('Akij Poly Packaging') >> nth=0",
+  "after": 1000
+ },
+ {
+  "fill": "rate",
+  "sel": "input[aria-label='Rate 2269056 1']",
+  "text": "0.03"
+ },
+ {
+  "fill": "bcons",
+  "sel": "input[aria-label='B.Cons 2269056 1']",
+  "text": "1"
+ },
+ {
+  "fill": "extra",
+  "sel": "input[aria-label='Extra % 2269056 1']",
+  "text": "2"
+ },
+ {
+  "click": "button[aria-label='Accessories Item 2271123 1']",
+  "after": 900
+ },
+ {
+  "type": "Additional Barcode"
+ },
+ {
+  "wait": 700
+ },
+ {
+  "click": "[role=option]:visible:has-text('Additional Barcode Tag') >> nth=0",
+  "after": 1000
+ },
+ {
+  "click": "button[aria-label='Supplier 2271123 1']",
+  "after": 900
+ },
+ {
+  "type": "Akij Poly"
+ },
+ {
+  "wait": 700
+ },
+ {
+  "click": "[role=option]:visible:has-text('Akij Poly Packaging') >> nth=0",
+  "after": 1000
+ },
+ {
+  "fill": "rate",
+  "sel": "input[aria-label='Rate 2271123 1']",
+  "text": "0.03"
+ },
+ {
+  "fill": "bcons",
+  "sel": "input[aria-label='B.Cons 2271123 1']",
+  "text": "1"
+ },
+ {
+  "fill": "extra",
+  "sel": "input[aria-label='Extra % 2271123 1']",
+  "text": "2"
+ },
+ {
+  "click": "button[aria-label='Accessories Item 2271138 1']",
+  "after": 900
+ },
+ {
+  "type": "Additional Barcode"
+ },
+ {
+  "wait": 700
+ },
+ {
+  "click": "[role=option]:visible:has-text('Additional Barcode Tag') >> nth=0",
+  "after": 1000
+ },
+ {
+  "click": "button[aria-label='Supplier 2271138 1']",
+  "after": 900
+ },
+ {
+  "type": "Akij Poly"
+ },
+ {
+  "wait": 700
+ },
+ {
+  "click": "[role=option]:visible:has-text('Akij Poly Packaging') >> nth=0",
+  "after": 1000
+ },
+ {
+  "fill": "rate",
+  "sel": "input[aria-label='Rate 2271138 1']",
+  "text": "0.03"
+ },
+ {
+  "fill": "bcons",
+  "sel": "input[aria-label='B.Cons 2271138 1']",
+  "text": "1"
+ },
+ {
+  "fill": "extra",
+  "sel": "input[aria-label='Extra % 2271138 1']",
+  "text": "2"
+ },
+ {
+  "js": "[...document.querySelectorAll('tbody button[aria-label^=\"Supplier \"]')].map(b=>b.innerText.trim()).join(' | ')",
+  "as": "suppliers"
+ },
+ {
+  "shot": "14-bom-filled"
+ },
+ {
+  "click": "button:text-is('Save Final Costing')",
+  "after": 30000
+ },
+ {
+  "shot": "15-bom-saved"
+ }
+]

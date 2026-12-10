@@ -1,0 +1,110 @@
+[
+ {
+  "goto": "/pre-budget/all-requisition"
+ },
+ {
+  "wait": 9000
+ },
+ {
+  "click": "[aria-label='Tick order #15']",
+  "after": 120
+ },
+ {
+  "click": "[aria-label='Tick order #16']",
+  "after": 120
+ },
+ {
+  "click": "[aria-label='Tick order #17']",
+  "after": 120
+ },
+ {
+  "click": "[aria-label='Tick order #18']",
+  "after": 120
+ },
+ {
+  "click": "[aria-label='Tick order #19']",
+  "after": 120
+ },
+ {
+  "click": "[aria-label='Tick order #20']",
+  "after": 120
+ },
+ {
+  "click": "[aria-label='Tick order #21']",
+  "after": 120
+ },
+ {
+  "click": "[aria-label='Tick order #22']",
+  "after": 120
+ },
+ {
+  "click": "[aria-label='Tick order #23']",
+  "after": 120
+ },
+ {
+  "click": "[aria-label='Tick order #24']",
+  "after": 120
+ },
+ {
+  "click": "[aria-label='Tick order #25']",
+  "after": 120
+ },
+ {
+  "click": "[aria-label='Tick order #26']",
+  "after": 120
+ },
+ {
+  "click": "[aria-label='Tick order #27']",
+  "after": 120
+ },
+ {
+  "click": "[aria-label='Tick order #28']",
+  "after": 120
+ },
+ {
+  "click": "[aria-label='Tick order #29']",
+  "after": 120
+ },
+ {
+  "click": "[aria-label='Tick order #30']",
+  "after": 120
+ },
+ {
+  "click": "[aria-label='Tick order #31']",
+  "after": 120
+ },
+ {
+  "click": "[aria-label='Tick order #32']",
+  "after": 120
+ },
+ {
+  "click": "[aria-label='Tick order #33']",
+  "after": 120
+ },
+ {
+  "click": "[aria-label='Tick order #34']",
+  "after": 120
+ },
+ {
+  "click": "[aria-label='Tick order #35']",
+  "after": 120
+ },
+ {
+  "click": "[aria-label='Tick order #36']",
+  "after": 120
+ },
+ {
+  "click": "role=button[name=/Copy Row/]",
+  "after": 2000
+ },
+ {
+  "shot": "01-copy-confirm"
+ },
+ {
+  "dialog": "accept"
+ },
+ {
+  "js": "[...document.querySelectorAll('[role=dialog] button, [role=alertdialog] button')].map(b=>b.innerText.trim()).join('|')",
+  "as": "dlg"
+ }
+]

@@ -1,0 +1,22 @@
+[
+ {
+  "goto": "/pre-budget/create-budget?budget=PB-CNA-1226-0009"
+ },
+ {
+  "wait": 12000
+ },
+ {
+  "shot": "16-before-finalize"
+ },
+ {
+  "click": "button:text-is('Finalize Budget') >> nth=0",
+  "after": 1500
+ },
+ {
+  "click": "button:text-is('Finalize Budget') >> nth=-1",
+  "after": 30000
+ },
+ {
+  "shot": "17-finalized"
+ }
+]

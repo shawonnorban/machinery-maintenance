@@ -1,0 +1,17 @@
+[
+  {"goto": "/transport/maintenance-bills"},
+  {"wait": 4000},
+  {"see": "Registration Nos (50)", "as": "by_reg"},
+  {"shot": "50-by-reg"},
+  {"click": "role=tab[name='By Vehicle']", "after": 6000},
+  {"see": "Vehicles (29)", "as": "by_vehicle"},
+  {"shot": "51-by-vehicle"},
+  {"click": "role=tab[name='By Workshop']", "after": 6000},
+  {"see": "Workshops (", "as": "by_workshop"},
+  {"shot": "52-by-workshop"},
+  {"click": "role=button[name='View'] >> nth=0", "after": 8000},
+  {"see": "Workshop: ", "as": "drill_chip"},
+  {"shot": "53-drill"},
+  {"click": "role=button[name='View'] >> nth=0", "after": 5000},
+  {"shot": "54-bill"}
+]

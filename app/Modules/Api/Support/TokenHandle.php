@@ -42,6 +42,12 @@ interface TokenHandle
      */
     public function impersonatedBy(): ?string;
 
+    /** The QC session of a PIN sign-in (AnnotechERP 37), null for every other token. */
+    public function pinSessionId(): ?string;
+
+    /** The driver of a Transport app sign-in (AnnotechERP 39), null for every other token. */
+    public function transportDriverId(): ?string;
+
     public function expiresAt(): ?Carbon;
 
     public function isUsable(): bool;

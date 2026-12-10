@@ -1,0 +1,1 @@
+[{"goto": "/post-budget/budget-list"}, {"wait": 4000}, {"texts": "rows", "of": "table tbody tr"}, {"shot": "01-list"}]

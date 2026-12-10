@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { X } from "lucide-react";
+import { ArrowLeft, Save, X } from "lucide-react";
+import { FormActions, FormSection } from "@/components/ui/form-section";
 import { FormField } from "@/components/ui/form-field";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -66,6 +67,7 @@ function ReportBreakdownForm({ options, initialAssetId = "" }) {
   const [severity, setSeverity] = useState("MAJOR");
   const [productionLineId, setProductionLineId] = useState("");
   const [productionOrderReference, setProductionOrderReference] = useState("");
+  const openOn = options.open_breakdowns ?? {};
   const [failureCodeId, setFailureCodeId] = useState("");
   const [failureCodeOther, setFailureCodeOther] = useState("");
   const [downtimeReasonCodeId, setDowntimeReasonCodeId] = useState("");
@@ -131,6 +133,15 @@ function ReportBreakdownForm({ options, initialAssetId = "" }) {
       setError(t("pick_machine_and_describe"));
       return;
     }
+    // The job or style the machine was running is always named; a machine with a breakdown still open takes no second report (user, 2026-11-28).
+    if (!productionOrderReference.trim()) {
+      setError(t("job_required"));
+      return;
+    }
+    if (openOn[assetId]) {
+      setError(t("already_open", { number: openOn[assetId], status: "" }).replace(", )", ")"));
+      return;
+    }
 
     setSubmitting(true);
     setError(null);
@@ -149,7 +160,7 @@ function ReportBreakdownForm({ options, initialAssetId = "" }) {
           priority: priority || null,
           severity,
           production_line_id: productionLineId || null,
-          production_order_reference: productionOrderReference || null,
+          production_order_reference: productionOrderReference.trim(),
           // "Other" is never a real catalog id — it stands in for the
           // free-text field below, so the id is left null either way.
           failure_code_id: failureCodeId && failureCodeId !== OTHER ? failureCodeId : null,
@@ -180,11 +191,12 @@ function ReportBreakdownForm({ options, initialAssetId = "" }) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+      <FormSection>
       {error ? <Alert variant="danger">{error}</Alert> : null}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <div className="flex flex-col gap-5">
+      <div className="grid gap-x-8 gap-y-3 lg:grid-cols-2">
+        <div className="flex flex-col gap-3">
           <FormField label={t("asset")} required>
             {(fieldProps) => (
               <Select
@@ -192,10 +204,11 @@ function ReportBreakdownForm({ options, initialAssetId = "" }) {
                 value={assetId}
                 onValueChange={setAssetId}
                 placeholder={t("select_machine")}
-                options={options.assets.map((asset) => ({ value: asset.id, label: `${asset.asset_code} — ${asset.name}` }))}
+                options={options.assets.map((asset) => ({ value: asset.id, label: `${asset.asset_code} — ${asset.name}${openOn[asset.id] ? ` · ${openOn[asset.id]}` : ""}` }))}
               />
             )}
           </FormField>
+          {assetId && openOn[assetId] ? <Alert variant="danger">{t("already_open", { number: openOn[assetId], status: "" }).replace(", )", ")")}</Alert> : null}
 
           <FormField label={t("problem_description")} required helperText={t("problem_description_hint")}>
             {(fieldProps) => (
@@ -229,7 +242,7 @@ function ReportBreakdownForm({ options, initialAssetId = "" }) {
             )}
           </FormField>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="flex flex-col gap-3">
             <FormField label={t("failure_at")} helperText={t("failure_at_hint")}>
               {(fieldProps) => <DateTimeField {...fieldProps} value={failureAt} onChange={setFailureAt} />}
             </FormField>
@@ -239,8 +252,8 @@ function ReportBreakdownForm({ options, initialAssetId = "" }) {
           </div>
         </div>
 
-        <div className="flex flex-col gap-5">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-3">
             <FormField label={t("priority")}>
               {(fieldProps) => <Select {...fieldProps} value={priority} onValueChange={setPriority} options={PRIORITY_OPTIONS} />}
             </FormField>
@@ -261,9 +274,19 @@ function ReportBreakdownForm({ options, initialAssetId = "" }) {
             )}
           </FormField>
 
-          <FormField label={t("production_order_reference")}>
+          <FormField label={t("job_or_style")} required>
             {(fieldProps) => (
-              <Input {...fieldProps} value={productionOrderReference} onChange={(e) => setProductionOrderReference(e.target.value)} maxLength={255} />
+              <>
+                <Input {...fieldProps} list="breakdown-jobs" value={productionOrderReference} onChange={(e) => setProductionOrderReference(e.target.value)} maxLength={255} required />
+                {/* The jobs on the floor to pick from; another can be typed. */}
+                <datalist id="breakdown-jobs">
+                  {(options.jobs ?? []).map((j) => (
+                    <option key={j.job_no} value={j.job_no}>
+                      {j.label}
+                    </option>
+                  ))}
+                </datalist>
+              </>
             )}
           </FormField>
 
@@ -318,15 +341,16 @@ function ReportBreakdownForm({ options, initialAssetId = "" }) {
           </FormField>
         </div>
       </div>
+      </FormSection>
 
-      <div className="flex justify-end gap-2">
+      <FormActions>
         <Button type="button" variant="outline" onClick={() => router.back()}>
-          {tc("cancel")}
+          <ArrowLeft /> {tc("cancel")}
         </Button>
-        <Button type="submit" variant="danger" loading={submitting} disabled={photoProcessing}>
-          {t("report_breakdown")}
+        <Button type="submit" variant="danger" loading={submitting} disabled={photoProcessing || Boolean(assetId && openOn[assetId])}>
+          <Save /> {t("report_breakdown")}
         </Button>
-      </div>
+      </FormActions>
     </form>
   );
 }

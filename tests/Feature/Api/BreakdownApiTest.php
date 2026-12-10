@@ -379,6 +379,7 @@ class BreakdownApiTest extends TestCase
         $this->withHeader('Authorization', 'Bearer '.$token)
             ->postJson('/api/v1/breakdowns', [
                 'asset_id' => $this->asset->id,
+                'production_order_reference' => 'J-100',
                 'problem_description' => 'Machine stops mid-seam',
             ])
             ->assertForbidden();
@@ -392,6 +393,7 @@ class BreakdownApiTest extends TestCase
         $this->withHeader('Authorization', 'Bearer '.$token)
             ->postJson('/api/v1/breakdowns', [
                 'asset_id' => $this->asset->id,
+                'production_order_reference' => 'J-100',
                 'problem_description' => 'Machine stops mid-seam',
             ])
             ->assertCreated();

@@ -1,0 +1,44 @@
+[
+ {
+  "goto": "/post-budget/budget"
+ },
+ {
+  "wait": 6000
+ },
+ {
+  "click": "label:has-text('Not from a Pre-Budget') input",
+  "after": 500
+ },
+ {
+  "click": "role=button[name='Add job']",
+  "after": 600
+ },
+ {
+  "click": "role=button[name='Add job']",
+  "after": 600
+ },
+ {
+  "js": "[...document.querySelectorAll('tbody input')].slice(0,3).map(i => (i.getAttribute('aria-label')||'') + '|' + (i.placeholder||'') + '|' + i.className.includes('border-danger')).join(' ;; ')",
+  "as": "inputs"
+ },
+ {
+  "fill": "job1",
+  "sel": "tbody tr >> nth=0 >> input >> nth=0",
+  "text": "26NCL09001"
+ },
+ {
+  "fill": "job2",
+  "sel": "tbody tr >> nth=1 >> input >> nth=0",
+  "text": "26ncl09001"
+ },
+ {
+  "wait": 1000
+ },
+ {
+  "js": "document.querySelector('tbody').innerText.replace(/\\s+/g,' ').slice(0,300)",
+  "as": "body"
+ },
+ {
+  "shot": "03-hint"
+ }
+]

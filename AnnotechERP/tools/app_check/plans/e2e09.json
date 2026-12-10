@@ -1,0 +1,11 @@
+[
+ {"goto": "/quality-tally/quality-target"},
+ {"wait": 12000},
+ {"texts": "row", "of": "main tr:has-text('26DAL00104')"},
+ {"click": "main tr:has-text('26DAL00104') button:has-text('Give target')", "after": 3000},
+ {"choose": "Line", "sel": "[role=dialog] select", "option": "Quality Line 1"},
+ {"click": "[role=dialog] button:has-text('Save')", "after": 15000},
+ {"goto": "/quality-tally/quality-target"},
+ {"wait": 8000},
+ {"shot": "e2e09-saved"}
+]

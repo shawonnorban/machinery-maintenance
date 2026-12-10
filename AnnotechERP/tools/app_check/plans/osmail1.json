@@ -1,0 +1,10 @@
+[
+ {"goto": "/order-summary/mail"},
+ {"wait": 15000},
+ {"js": "document.querySelector('iframe') ? document.querySelector('iframe').srcdoc.length : -1", "as": "previewLen"},
+ {"shot": "mail_schedule"},
+ {"js": "(()=>{const h=document.querySelector('iframe').srcdoc; const m=h.match(/href=\"([^\"]+)\"/); return m?m[1]:null})()", "as": "firstLink"},
+ {"goto": "/order-summary/list?f%5Bserial_no%5D%5B%5D=3&f%5Bserial_no%5D%5B%5D=5"},
+ {"wait": 15000},
+ {"shot": "list_by_serial"}
+]

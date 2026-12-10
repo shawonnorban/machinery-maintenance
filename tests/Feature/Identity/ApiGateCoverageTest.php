@@ -105,6 +105,41 @@ class ApiGateCoverageTest extends TestCase
         // somebody else's is a 404 from the scope rather than a 403.
         'api/v1/subscription',
         'api/v1/support/',
+        // Chat (Norban's chat module): a company's people talking — reached by
+        // being in the chat (a 404 otherwise), not by a permission, as one's
+        // own notifications are.
+        'api/v1/chat/',
+        // The caller's own sidebar (AnnotechERP 02/01): the menu tree
+        // already filtered to their own View permissions — the menu-shaped
+        // twin of auth/permissions. Editing menus and grants stays gated.
+        'api/v1/access/navigation',
+        'api/v1/access/restricted-screens',
+        // Which modules the platform has not given the caller's own company
+        // (LicensedModules) — its own switches, used to show "not enabled".
+        'api/v1/access/locked-modules',
+        // A factory TV (Production Tracking): no login at all — the unguessable
+        // link token issued from the TV screen setup is the key, and the
+        // screen only reads that link's own board.
+        'api/v1/public/production-tracking/tv/',
+        // Mail (AnnotechERP 40): a file too big for the mail server, sent as a link —
+        // its recipient has no login; the signed, 30-day URL is the key, to that one file.
+        'api/v1/public/mail/shared/',
+        // The QC's phone (AnnotechERP 37): `mobile/` is the PIN sign-in and that
+        // PIN session's own person, PIN and end (pinSession() refuses any other
+        // token); `phone/` is the approved phone itself, by its id and secret
+        // (AuthenticatePhone), and each tap is checked against its QC's permission.
+        'api/v1/quality-tally/mobile/',
+        'api/v1/quality-tally/phone/',
+        // The phone's own push token (Notification): stored against, and dropped for, the signed-in
+        // person alone (a machine client is refused); nothing of the company's is read or changed.
+        'api/v1/push-devices',
+        // The driver's app (Transport, AnnotechERP 39): `mobile/sign-in` is the PIN sign-in itself, rate
+        // limited per driver (nobody holds a token yet) and `mobile/sign-out` revokes the caller's own token.
+        'api/v1/transport/mobile/sign-',
+        // Any signed-in person of a company with Transport on may ask for a vehicle (user, 2026-12-02);
+        // anyUser() refuses a machine client and a company without the module. Who gets a vehicle, and every
+        // other action under it, stays gated.
+        'api/v1/transport/requests',
     ];
 
     public function test_every_api_endpoint_reaches_a_permission_check(): void

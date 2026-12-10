@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Shared\Files\Http\Controllers\Api;
 
 use App\Shared\Files\Models\FileAttachment;
+use App\Shared\Files\Support\Thumbnails;
 use App\Shared\Http\Api\ApiController;
 use App\Shared\Http\Api\ApiException;
 use App\Shared\Http\Api\ApiResponse;
@@ -12,6 +13,8 @@ use App\Shared\Http\Api\ErrorCode;
 use App\Shared\Scopes\TenantScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
@@ -64,6 +67,30 @@ class FileApiController extends ApiController
         return redirect()->away(
             URL::temporarySignedRoute('api.v1.files.signed', now()->addMinutes(5), ['file' => $file->id]),
         );
+    }
+
+    /**
+     * A picture's bytes straight back on the bearer's own request (2026-12-04):
+     * the phone's order artwork never showed on the server, where `download()`'s
+     * redirect to a signed address could point somewhere a phone cannot reach
+     * (APP_URL, http behind https). `?size=thumb` gives the list's small copy
+     * (Thumbnails), else the file itself, inline.
+     */
+    public function view(Request $request, FileAttachment $file): Response|StreamedResponse
+    {
+        $this->authorizeView($file);
+        $this->assertDownloadable($file);
+        if ($request->query('size') === 'thumb' && ($small = Thumbnails::small($file)) !== null) {
+            return response($small[1], 200, ['Content-Type' => $small[0], 'Cache-Control' => 'private, max-age=86400', 'X-Content-Type-Options' => 'nosniff']);
+        }
+        abort_unless(Storage::disk($file->disk)->exists($file->path), 404);
+
+        return Storage::disk($file->disk)->response($file->path, $file->original_name, [
+            'Content-Type' => $file->mime_type,
+            'Content-Disposition' => sprintf('inline; filename="%s"', $file->original_name),
+            'Cache-Control' => 'private, max-age=86400',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     /**
@@ -149,6 +176,28 @@ class FileApiController extends ApiController
         $this->allow(match ($file->attachable_type) {
             'asset' => 'asset.asset.view',
             'breakdown' => 'breakdown.breakdown.view',
+            'fabric_roll', 'fabric_inspection' => 'itemmaster.roll.view_any',
+            'company_document' => 'settings.company.manage',
+            'fin_machine_key_image' => 'finishing.master.view',
+            'ws_spec_ob_file' => 'workstudy.spec.view',
+            'merch_style_item_image', 'merch_style_attachment' => 'merchandise.style.view',
+            'merch_print_artwork' => 'merchandise.sample.view',
+            'proto_document' => 'prototype.sample360.view',
+            'ss_handover' => 'salesshipment.shipment.view',
+            'ss_export_doc', 'ss_certificate', 'ss_attachment' => 'salesshipment.exportdoc.view',
+            'tx_export_bill', 'tx_export_lc_prc' => 'tradeexport.export.view',
+            'tx_bill_of_entry' => 'tradeexport.import.view',
+            'sm_grn' => 'storematerial.view',
+            'hr_employee_photo' => 'hrpayroll.employee.view',
+            'hr_rejoin_doc' => 'hrpayroll.movement.view',
+            'bg_shared_document' => 'buyergateway.visibility.view',
+            'bg_portal_logo' => 'buyergateway.admin.view',
+            'ai_intake_file' => 'aiimport.intake.view',
+            'ds_sample_image' => 'devsample.view',
+            'os_artwork' => 'ordersummary.view',
+            'os_document' => 'ordersummary.view',
+            'pb_artwork' => 'prebudget.view',
+            'tms_odometer_photo' => 'transport.view',
             default => 'work_order.work_order.view',
         });
     }
@@ -177,6 +226,28 @@ class FileApiController extends ApiController
         $this->allow(match ($file->attachable_type) {
             'asset' => 'asset.document.manage',
             'breakdown' => 'breakdown.breakdown.repair',
+            'fabric_roll', 'fabric_inspection' => 'itemmaster.roll.inspect',
+            'company_document' => 'settings.company.manage',
+            'fin_machine_key_image' => 'finishing.master.manage',
+            'ws_spec_ob_file' => 'workstudy.spec.manage',
+            'merch_style_item_image', 'merch_style_attachment' => 'merchandise.style.manage',
+            'merch_print_artwork' => 'merchandise.sample.manage',
+            'proto_document' => 'prototype.sample360.manage',
+            'ss_handover' => 'salesshipment.shipment.manage',
+            'ss_export_doc', 'ss_certificate', 'ss_attachment' => 'salesshipment.exportdoc.manage',
+            'tx_export_bill', 'tx_export_lc_prc' => 'tradeexport.export.manage',
+            'tx_bill_of_entry' => 'tradeexport.import.manage',
+            'sm_grn' => 'storematerial.receive',
+            'hr_employee_photo' => 'hrpayroll.employee.manage',
+            'hr_rejoin_doc' => 'hrpayroll.movement.manage',
+            'bg_shared_document' => 'buyergateway.visibility.manage',
+            'bg_portal_logo' => 'buyergateway.admin.manage',
+            'ai_intake_file' => 'aiimport.intake.manage',
+            'ds_sample_image' => 'devsample.update',
+            'os_artwork' => 'ordersummary.update',
+            'os_document' => 'ordersummary.document.delete', // an order's Document file: an admin's to remove
+            'pb_artwork' => 'prebudget.update',
+            'tms_odometer_photo' => 'transport.manage',
             default => 'work_order.work_order.update',
         });
     }

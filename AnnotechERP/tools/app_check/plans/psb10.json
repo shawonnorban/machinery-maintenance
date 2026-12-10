@@ -1,0 +1,14 @@
+[
+  {"goto": "/post-budget/statement"},
+  {"wait": 5000},
+  {"texts": "head", "of": "thead tr >> nth=1 >> th"},
+  {"texts": "rows", "of": "tbody tr"},
+  {"shot": "01-statement"},
+  {"js": "fetch('/api/post-budget/statement-export').then(r => r.status + ' ' + r.headers.get('content-type') + ' ' + r.headers.get('content-disposition'))", "as": "excel"},
+  {"goto": "/print/post-budget?noprint=1"},
+  {"wait": 5000},
+  {"shot": "02-print"},
+  {"goto": "/post-budget/columns"},
+  {"wait": 4000},
+  {"shot": "03-columns"}
+]

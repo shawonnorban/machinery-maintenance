@@ -1,0 +1,75 @@
+[
+ {
+  "goto": "/post-budget/budget?budget=PSB-CNA-1226-0001"
+ },
+ {
+  "wait": 3000
+ },
+ {
+  "see": "3 of",
+  "as": "ticked_count"
+ },
+ {
+  "shot": "01-opened"
+ },
+ {
+  "fill": "job search",
+  "sel": "input[placeholder='Find job, style…']",
+  "text": "00859"
+ },
+ {
+  "wait": 600
+ },
+ {
+  "texts": "search_rows",
+  "of": "section:has-text('Jobs of this contract') tbody tr"
+ },
+ {
+  "click": "section:has-text('Jobs of this contract') tbody tr >> nth=0 >> input[type=checkbox]",
+  "after": 600
+ },
+ {
+  "js": "[...document.querySelectorAll('section tbody tr')].filter(r=>r.innerText.includes('24NCL00859')).map(r=>({on:r.querySelector('input').checked, disabled:r.querySelector('input').disabled, note:r.innerText.includes('Same Job No')}))",
+  "as": "twin_rows"
+ },
+ {
+  "shot": "02-twin"
+ },
+ {
+  "fill": "job search",
+  "sel": "input[placeholder='Find job, style…']",
+  "text": ""
+ },
+ {
+  "click": "section:has-text('Budget by head') tbody tr >> nth=3 >> input >> nth=2",
+  "after": 300
+ },
+ {
+  "paste": "2500\t\t150\t800\t\t\t1100"
+ },
+ {
+  "click": "section:has-text('Budget by head') tbody tr >> nth=0 >> input >> nth=2",
+  "after": 300
+ },
+ {
+  "paste": "22000\t"
+ },
+ {
+  "click": "role=button[name='Save']",
+  "after": 15000
+ },
+ {
+  "shot": "03-saved"
+ },
+ {
+  "click": "role=button[name='History']",
+  "after": 5000
+ },
+ {
+  "texts": "history",
+  "of": "[role=dialog] tbody tr"
+ },
+ {
+  "shot": "04-history"
+ }
+]

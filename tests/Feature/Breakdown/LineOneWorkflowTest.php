@@ -196,11 +196,13 @@ class LineOneWorkflowTest extends TestCase
         // --- Step 1: Line Chief reports the breakdown on Line 1 ---------
         $this->as($this->technicianUser)->postJson('/api/v1/breakdowns', [
             'asset_id' => $this->machine->id,
+            'production_order_reference' => 'J-100',
             'problem_description' => 'Needle bar seized mid-seam',
         ])->assertForbidden();
 
         $report = $this->as($this->lineChiefUser)->postJson('/api/v1/breakdowns', [
             'asset_id' => $this->machine->id,
+            'production_order_reference' => 'J-100',
             'problem_description' => 'Needle bar seized mid-seam',
         ])->assertCreated();
 

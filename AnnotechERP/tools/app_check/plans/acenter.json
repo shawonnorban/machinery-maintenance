@@ -1,0 +1,9 @@
+[
+ {"goto": "/access-control/fabric-defect-mapping?tab=new"},
+ {"wait": 5000},
+ {"click": "[data-slot=select-trigger] >> nth=0", "after": 1200},
+ {"type": "KGB"},
+ {"wait": 600},
+ {"press": "Enter", "after": 1500},
+ {"js": "[...document.querySelectorAll('[data-slot=select-trigger]')].map(e=>e.textContent.trim()).join(' | ')", "as": "shown"}
+]

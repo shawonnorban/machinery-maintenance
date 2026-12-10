@@ -7,6 +7,7 @@ namespace App\Modules\Approval\Http\Controllers\Api;
 use App\Modules\Approval\Actions\DecideApproval;
 use App\Modules\Approval\Contracts\Approvable;
 use App\Modules\Approval\Models\ApprovalRequest;
+use App\Modules\Approval\Models\ApprovalRule;
 use App\Modules\Approval\Support\ApprovalEntities;
 use App\Modules\Identity\Models\User;
 use App\Modules\WorkOrder\Models\WorkOrder;
@@ -17,6 +18,7 @@ use App\Shared\Http\Api\ErrorCode;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use App\Modules\Notification\Support\NoticeRows;
 
 /**
  * Approvals, over the wire (API 27; mirrors the web `ApprovalController`,
@@ -33,9 +35,12 @@ class ApprovalRequestApiController extends ApiController
         $status = $request->query('status', 'PENDING');
         $viewer = $this->caller()->user;
 
+        // A notification's own document (?notice=): its approval requests, whatever their status.
+        $notice = NoticeRows::of($request);
         $query = ApprovalRequest::query()
             ->with('workflow')
-            ->when($status !== 'ALL', fn ($q) => $q->where('status', $status))
+            ->when($notice, fn ($q, $ids) => $q->whereIn('entity_id', $ids))
+            ->when($status !== 'ALL' && ! $notice, fn ($q) => $q->where('status', $status))
             ->orderByDesc('requested_at');
 
         $paginator = $query->paginate($this->perPage($request))->withQueryString();
@@ -138,6 +143,8 @@ class ApprovalRequestApiController extends ApiController
 
         return [
             'id' => $approval->id,
+            // The address the approval opens by (2026-12-08): the document's number, else (an old request) its id.
+            'ref_no' => $approval->ref_no,
             'workflow' => $approval->workflow === null ? null : ['id' => $approval->workflow->id, 'name' => $approval->workflow->name],
             'entity_type' => $approval->entity_type,
             'entity_id' => $approval->entity_id,
@@ -193,21 +200,28 @@ class ApprovalRequestApiController extends ApiController
             'id' => $entity->id,
             'number' => $summary['number'],
             'title' => $summary['title'],
-            // Relative: the frontend prefixes its own origin.
-            'url' => parse_url($summary['url'], PHP_URL_PATH) ?: $summary['url'],
+            // Relative: the frontend prefixes its own origin — its query kept (?budget=PB-…, the document's number).
+            'url' => ($path = parse_url($summary['url'], PHP_URL_PATH)) ? $path.(($q = parse_url($summary['url'], PHP_URL_QUERY)) ? "?{$q}" : '') : $summary['url'],
         ];
     }
 
     /**
-     * @param  Collection<int, \App\Modules\Approval\Models\ApprovalRule>|null  $rules
+     * @param  Collection<int, ApprovalRule>|null  $rules
      * @return array<string, mixed>
      */
     private function detail(ApprovalRequest $approval, ?User $viewer = null, ?Collection $rules = null): array
     {
+        $actions = $approval->relationLoaded('actions') ? $approval->actions->sortBy(fn ($a) => [$a->acted_at, $a->id])->values() : collect();
+        $names = User::query()->whereIn('id', array_values(array_unique(array_filter([...$actions->pluck('approver_id')->all(), $approval->requested_by]))))->pluck('name', 'id');
+        $request = app(\App\Modules\Approval\Actions\RequestApproval::class);
+        $entity = $approval->entity_type === 'WORK_ORDER' ? null : ApprovalEntities::find($approval->entity_type, $approval->entity_id);
+
         return $this->summary($approval, $viewer) + [
-            'actions' => $approval->relationLoaded('actions') ? $approval->actions->map(fn ($a): array => [
+            'requested_by_name' => $names[$approval->requested_by] ?? null,
+            'actions' => $approval->relationLoaded('actions') ? $actions->map(fn ($a): array => [
                 'id' => $a->id,
                 'approver_id' => $a->approver_id,
+                'by' => $names[$a->approver_id] ?? null,
                 'step' => $a->step,
                 'action' => $a->action,
                 'comment' => $a->comment,
@@ -216,10 +230,23 @@ class ApprovalRequestApiController extends ApiController
             // The chain this particular request actually has to go through —
             // rules that didn't apply to the frozen context are already
             // excluded, same as `currentRule()` uses to decide who's next.
-            'steps' => $rules?->values()->map(fn ($rule, int $index): array => [
-                'step' => $index + 1,
-                'name' => $rule->name ?? $rule->role?->description,
-            ])->all(),
+            // Each step (2026-12-08): who may sign it, where it stands, and who signed it, when, with what comment.
+            'steps' => $rules?->values()->map(function ($rule, int $index) use ($approval, $actions, $names, $request): array {
+                $step = $index + 1;
+                $done = $actions->last(fn ($a) => (int) $a->step === $step && in_array($a->action, ['APPROVED', 'REJECTED', 'RETURNED'], true));
+
+                return [
+                    'step' => $step,
+                    'name' => $rule->name ?? $rule->role?->description,
+                    'approvers' => $request->approversFor($rule, $approval->company_id)->pluck('name')->values()->all(),
+                    'state' => $done ? $done->action : ($approval->status === 'PENDING' && (int) $approval->current_step === $step ? 'CURRENT' : ($approval->status === 'PENDING' ? 'WAITING' : 'SKIPPED')),
+                    'by' => $done ? ($names[$done->approver_id] ?? null) : null,
+                    'at' => $done?->acted_at?->toIso8601String(),
+                    'comment' => $done?->comment,
+                ];
+            })->all(),
+            // What the document says about itself for the approver (a Pre-Budget: its figures, styles and prints).
+            'details' => $entity && method_exists($entity, 'approvalDetails') ? $entity->approvalDetails() : null,
         ];
     }
 }

@@ -1,0 +1,80 @@
+[
+ {
+  "goto": "/post-budget/awaiting"
+ },
+ {
+  "wait": 8000
+ },
+ {
+  "texts": "rows",
+  "of": "table tbody tr"
+ },
+ {
+  "shot": "01-awaiting"
+ },
+ {
+  "click": "a:has-text('Make Post-Budget') >> nth=0",
+  "after": 15000
+ },
+ {
+  "js": "location.search",
+  "as": "url"
+ },
+ {
+  "texts": "jobs",
+  "of": "table tbody tr"
+ },
+ {
+  "shot": "02-made-picked"
+ },
+ {
+  "goto": "/post-budget/budget?budget=PSB-EURO-1226-0007"
+ },
+ {
+  "wait": 8000
+ },
+ {
+  "click": "button:has-text('Close')",
+  "after": 1200
+ },
+ {
+  "shot": "03-close-dialog"
+ },
+ {
+  "fill": "reason",
+  "sel": "[role=dialog] textarea",
+  "text": "Browser test (Claude) - closed and reopened"
+ },
+ {
+  "click": "[role=dialog] button:has-text('Close')",
+  "after": 15000
+ },
+ {
+  "js": "document.querySelector('h2')?.parentElement?.innerText.slice(0,200)",
+  "as": "after_close"
+ },
+ {
+  "shot": "04-closed"
+ },
+ {
+  "click": "button:has-text('Reopen')",
+  "after": 1200
+ },
+ {
+  "click": "[role=dialog] button:has-text('Reopen')",
+  "after": 15000
+ },
+ {
+  "js": "document.querySelector('h2')?.parentElement?.innerText.slice(0,200)",
+  "as": "after_reopen"
+ },
+ {
+  "goto": "/post-budget/dashboard"
+ },
+ {
+  "wait": 8000
+ },
+ {
+  "shot": "05-dashboard"
+ }
+]

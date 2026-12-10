@@ -1,9 +1,10 @@
-import { Geist_Mono } from "next/font/google";
+import { Geist_Mono, Noto_Color_Emoji } from "next/font/google";
 import localFont from "next/font/local";
 import Script from "next/script";
 import { NextIntlClientProvider } from "next-intl";
 import { ThemeProvider } from "@/components/theme/theme-provider";
 import { ToastProvider } from "@/components/ui/toast";
+import { BusyOverlay } from "@/components/layout/busy-overlay";
 import "./globals.css";
 
 // The UI's default face is Segoe UI, self-hosted here rather than left to
@@ -24,6 +25,18 @@ const anekBangla = localFont({
   src: "./fonts/AnekBangla-Regular.ttf",
   variable: "--font-anek-bangla",
   display: "swap",
+});
+
+// Chat's emoji (user 2026-11-23: "as on WhatsApp"): one round, colourful
+// set on every system instead of each OS's own (Windows' are flat outlines).
+// Only the chat uses it (the .chat-emoji stack in globals.css); Google serves
+// it in unicode-range slices, so a page loads just the glyphs it shows.
+const notoEmoji = Noto_Color_Emoji({
+  variable: "--font-noto-emoji",
+  subsets: ["emoji"],
+  weight: "400",
+  display: "swap",
+  preload: false,
 });
 
 const geistMono = Geist_Mono({
@@ -56,13 +69,15 @@ export default function RootLayout({ children }) {
   return (
     <html
       lang="en"
-      className={`${segoeUI.variable} ${anekBangla.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${segoeUI.variable} ${anekBangla.variable} ${geistMono.variable} ${notoEmoji.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col">
         <NextIntlClientProvider>
           <ThemeProvider>
             <ToastProvider>{children}</ToastProvider>
+            {/* "Please Wait......" while a page loads or a save runs (user, 2026-12-04). */}
+            <BusyOverlay />
           </ThemeProvider>
         </NextIntlClientProvider>
         {/* next/script's own API reference places a beforeInteractive

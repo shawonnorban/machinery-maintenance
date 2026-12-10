@@ -41,6 +41,26 @@ async function updateTenantDetails(companyId, previousState, formData) {
   return ok();
 }
 
+/** The customer code — what phone users type to sign in (user, 2026-11-29). */
+async function changeTenantCode(companyId, formData) {
+  let company;
+  try {
+    company = await platformApiFetch(`/tenants/${companyId}/code`, {
+      method: "POST",
+      body: JSON.stringify({
+        code: formData.get("code"),
+        confirm_code: formData.get("confirm_code"),
+        reason: formData.get("reason"),
+      }),
+    });
+  } catch (error) {
+    return fail(error);
+  }
+  revalidatePath(`/platform/tenants/${companyId}`);
+  revalidatePath("/platform");
+  return ok({ code: company?.code });
+}
+
 async function suspendTenant(companyId, reason) {
   try {
     await platformApiFetch(`/tenants/${companyId}/suspend`, {
@@ -144,6 +164,19 @@ async function updateEntitlements(companyId, previousState, formData) {
   }
   revalidatePath(`/platform/tenants/${companyId}`);
   return ok();
+}
+
+/** Switches modules on or off for this customer (one switch, or "all on" / "all off"). */
+async function setModule(companyId, codes, enabled) {
+  let modules;
+  try {
+    modules = await platformApiFetch(`/tenants/${companyId}/modules`, { method: "PUT", body: JSON.stringify({ codes, enabled }) });
+  } catch (error) {
+    return fail(error);
+  }
+  revalidatePath(`/platform/tenants/${companyId}`);
+  // The panel shows these at once — the page's own refresh can miss in dev (see tenant-tabs).
+  return ok({ modules });
 }
 
 async function draftInvoice(companyId, previousState, formData) {
@@ -340,12 +373,14 @@ async function enterSupportGrant(grantId, userId) {
 
 export {
   updateTenantDetails,
+  changeTenantCode,
   suspendTenant,
   reactivateTenant,
   closeTenant,
   purgeTenant,
   storeContract,
   updateEntitlements,
+  setModule,
   draftInvoice,
   issueInvoice,
   payInvoice,

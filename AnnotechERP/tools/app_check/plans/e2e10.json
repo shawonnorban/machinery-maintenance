@@ -1,0 +1,8 @@
+[
+ {"goto": "/quality-tally/job-flow"},
+ {"wait": 12000},
+ {"shot": "e2e10-flow"},
+ {"goto": "/quality-tally/cutting-challan"},
+ {"wait": 10000},
+ {"texts": "chrow", "of": "main tr:has-text('CC-2611-0001')"}
+]

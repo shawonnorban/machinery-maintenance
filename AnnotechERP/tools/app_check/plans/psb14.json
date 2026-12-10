@@ -1,0 +1,78 @@
+[
+ {
+  "goto": "/post-budget/budget"
+ },
+ {
+  "wait": 5000
+ },
+ {
+  "click": "label:has-text('Not from a Pre-Budget') input",
+  "after": 500
+ },
+ {
+  "fill": "Contract No",
+  "sel": "input[aria-label='Contract No']",
+  "text": "DELETE-TEST/01"
+ },
+ {
+  "js": "(() => { const s = [...document.querySelectorAll('select')].find(x => [...x.options].some(o => o.text.trim() === 'C&A')); const o = [...s.options].find(o => o.text.trim() === 'C&A'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, o.value); s.dispatchEvent(new Event('change', { bubbles: true })); return o.value; })()",
+  "as": "buyer"
+ },
+ {
+  "click": "role=button[name='Add job']",
+  "after": 800
+ },
+ {
+  "fill": "Job No",
+  "sel": "input[aria-label='Job No']",
+  "text": "DEL-TEST-1"
+ },
+ {
+  "fill": "qty",
+  "sel": "input[aria-label='DEL-TEST-1 qty']",
+  "text": "10"
+ },
+ {
+  "fill": "value",
+  "sel": "input[aria-label='DEL-TEST-1 fob_value']",
+  "text": "100"
+ },
+ {
+  "click": "role=button[name='Save budget']",
+  "after": 20000
+ },
+ {
+  "shot": "01-saved"
+ },
+ {
+  "goto": "/post-budget/budget-list"
+ },
+ {
+  "wait": 5000
+ },
+ {
+  "texts": "before",
+  "of": "table tbody tr"
+ },
+ {
+  "shot": "02-list"
+ },
+ {
+  "click": "tr:has-text('DELETE-TEST/01') button[aria-label^='Delete']",
+  "after": 1200
+ },
+ {
+  "shot": "03-confirm"
+ },
+ {
+  "click": "button:text-is('Delete')",
+  "after": 15000
+ },
+ {
+  "texts": "after",
+  "of": "table tbody tr"
+ },
+ {
+  "shot": "04-after"
+ }
+]

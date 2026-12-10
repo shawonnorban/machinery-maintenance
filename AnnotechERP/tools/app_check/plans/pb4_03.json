@@ -1,0 +1,41 @@
+[
+ {
+  "goto": "/pre-budget/all-requisition"
+ },
+ {
+  "wait": 8000
+ },
+ {
+  "js": "document.querySelector('div.overflow-auto.overscroll-contain').scrollLeft=3000",
+  "as": "s3000"
+ },
+ {
+  "wait": 800
+ },
+ {
+  "js": "(()=>{const ths=[...document.querySelectorAll('thead th')].map(t=>t.textContent.trim()); const hit=[...document.querySelectorAll('td')].filter(td=>td.innerText.includes('NCL')); return {ths: ths.filter(Boolean).slice(-25).join(' | '), hits: hit.length, sample: hit[0]?.outerHTML.slice(0,500)}})()",
+  "as": "p3000"
+ },
+ {
+  "js": "document.querySelector('div.overflow-auto.overscroll-contain').scrollLeft=6000",
+  "as": "s6000"
+ },
+ {
+  "wait": 800
+ },
+ {
+  "js": "(()=>{const ths=[...document.querySelectorAll('thead th')].map(t=>t.textContent.trim()); const hit=[...document.querySelectorAll('td')].filter(td=>td.innerText.includes('NCL')); return {ths: ths.filter(Boolean).slice(-25).join(' | '), hits: hit.length, sample: hit[0]?.outerHTML.slice(0,500)}})()",
+  "as": "p6000"
+ },
+ {
+  "js": "document.querySelector('div.overflow-auto.overscroll-contain').scrollLeft=9000",
+  "as": "s9000"
+ },
+ {
+  "wait": 800
+ },
+ {
+  "js": "(()=>{const ths=[...document.querySelectorAll('thead th')].map(t=>t.textContent.trim()); const hit=[...document.querySelectorAll('td')].filter(td=>td.innerText.includes('NCL')); return {ths: ths.filter(Boolean).slice(-25).join(' | '), hits: hit.length, sample: hit[0]?.outerHTML.slice(0,500)}})()",
+  "as": "p9000"
+ }
+]

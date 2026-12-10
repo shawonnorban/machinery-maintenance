@@ -1,0 +1,104 @@
+[
+ {
+  "goto": "/order-summary/list"
+ },
+ {
+  "wait": 12000
+ },
+ {
+  "click": "td[data-cell='0:3']",
+  "after": 800
+ },
+ {
+  "shot": "k0-start"
+ },
+ {
+  "press": "Tab",
+  "after": 250
+ },
+ {
+  "press": "Tab",
+  "after": 250
+ },
+ {
+  "press": "Tab",
+  "after": 250
+ },
+ {
+  "press": "Tab",
+  "after": 250
+ },
+ {
+  "press": "Tab",
+  "after": 250
+ },
+ {
+  "press": "Tab",
+  "after": 250
+ },
+ {
+  "press": "Tab",
+  "after": 250
+ },
+ {
+  "press": "Tab",
+  "after": 250
+ },
+ {
+  "press": "Tab",
+  "after": 250
+ },
+ {
+  "press": "Tab",
+  "after": 250
+ },
+ {
+  "press": "Tab",
+  "after": 250
+ },
+ {
+  "press": "Tab",
+  "after": 250
+ },
+ {
+  "press": "Tab",
+  "after": 250
+ },
+ {
+  "press": "Tab",
+  "after": 250
+ },
+ {
+  "press": "Tab",
+  "after": 250
+ },
+ {
+  "wait": 800
+ },
+ {
+  "shot": "k1-after-tab"
+ },
+ {
+  "press": "ArrowDown",
+  "after": 250
+ },
+ {
+  "press": "ArrowDown",
+  "after": 250
+ },
+ {
+  "press": "ArrowDown",
+  "after": 250
+ },
+ {
+  "press": "ArrowDown",
+  "after": 250
+ },
+ {
+  "press": "ArrowDown",
+  "after": 250
+ },
+ {
+  "shot": "k2-after-down"
+ }
+]

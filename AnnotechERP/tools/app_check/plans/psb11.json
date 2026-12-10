@@ -1,0 +1,18 @@
+[
+  {"goto": "/post-budget/dashboard"},
+  {"wait": 4000},
+  {"texts": "cards", "of": "main div.grid >> nth=0 >> > div"},
+  {"shot": "01-dashboard"},
+  {"goto": "/post-budget/ledger?contract=042%2F25"},
+  {"wait": 4000},
+  {"click": "section:has-text('Pick an item') button:has-text('Yarn') >> nth=0", "after": 800},
+  {"js": "document.querySelectorAll('input[type=checkbox]').length + ' checkboxes, issue button: ' + !!document.evaluate(\"//button[normalize-space()='Issue']\", document, null, 9, null).singleNodeValue", "as": "readonly_check"},
+  {"shot": "02-ledger"},
+  {"goto": "/post-budget/pending"},
+  {"wait": 4000},
+  {"texts": "pending_foot", "of": "tfoot tr"},
+  {"choose": "select >> nth=0", "sel": "select >> nth=0", "option": "over budget"},
+  {"click": "button:has-text('Apply')", "after": 6000},
+  {"texts": "over_rows", "of": "tbody tr"},
+  {"shot": "03-pending-over"}
+]

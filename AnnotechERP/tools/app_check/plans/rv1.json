@@ -1,0 +1,28 @@
+[
+ {
+  "goto": "/post-budget/budget?pre=PB-CNA-1226-0008"
+ },
+ {
+  "wait": 35000
+ },
+ {
+  "js": "document.querySelectorAll('tbody tr').length",
+  "as": "rowcount"
+ },
+ {
+  "fill": "contract",
+  "sel": "input[aria-label='Contract No']",
+  "text": "12121212"
+ },
+ {
+  "click": "role=button[name='Save budget']",
+  "after": 30000
+ },
+ {
+  "js": "location.search",
+  "as": "url"
+ },
+ {
+  "shot": "01-post-made"
+ }
+]

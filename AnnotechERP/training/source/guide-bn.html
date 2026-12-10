@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<title>ট্রেনিং গাইড — Order Summary ও Pre-Budget</title>
+<style>
+@page { size: A4; margin: 15mm 15mm 13mm; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: 'Nirmala UI', 'Segoe UI', Arial, sans-serif; color: #0f172a; font-size: 11pt; line-height: 1.55; }
+h1 { font-size: 19pt; margin: 0 0 2px; }
+.sub { color: #475569; margin: 0 0 10px; }
+h2 { font-size: 13.5pt; margin: 14px 0 6px; padding: 4px 10px; border-left: 5px solid #2563eb; background: #eff6ff; }
+h2.pb { border-color: #16a34a; background: #f0fdf4; }
+h2.gn { border-color: #ea580c; background: #fff7ed; }
+h3 { font-size: 11.5pt; margin: 10px 0 2px; color: #1e3a8a; }
+h3.pb { color: #166534; }
+.path { display: inline-block; font-size: 9.5pt; color: #475569; background: #f1f5f9; border-radius: 4px; padding: 0 6px; margin-left: 4px; font-weight: 400; }
+ul { margin: 2px 0 0; padding-left: 20px; }
+li { margin: 1px 0; }
+b { font-weight: 600; }
+.tip { border: 1px solid #fde68a; background: #fefce8; border-radius: 6px; padding: 5px 10px; margin: 6px 0 0; font-size: 10.5pt; }
+table { border-collapse: collapse; width: 100%; font-size: 10.5pt; margin-top: 4px; }
+th, td { border: 1px solid #cbd5e1; padding: 4px 8px; text-align: left; vertical-align: top; }
+th { background: #f1f5f9; }
+td.c { text-align: center; }
+.break { break-before: page; }
+.foot { margin-top: 10px; color: #94a3b8; font-size: 9pt; }
+</style>
+</head>
+<body>
+<h1>ট্রেনিং গাইড — Order Summary ও Pre-Budget</h1>
+<p class="sub">Annotech ERP · মার্চেন্ডাইজারদের ট্রেনিংয়ের জন্য · স্ক্রিন আর বোতামের নাম ইংরেজিতে, সিস্টেমে যেমন দেখায়।</p>
+
+<h2>শুরুতে</h2>
+<ul>
+  <li>নিজের ইমেইল আর পাসওয়ার্ড দিয়ে লগইন। লগইনের পর প্রথম পাতায় Order Summary আর Pre-Budget-এর ড্যাশবোর্ড।</li>
+  <li>সাইডবারে <b>SALES &amp; MERCHANDISING → Order Summary</b> আর <b>PRE BUDGET → Pre-Budget</b>।</li>
+  <li><b>শুধু নিজের বায়ার:</b> যে বায়ার আপনাকে দেওয়া আছে, শুধু তার অর্ডার, রিকুইজিশন আর বাজেট দেখবেন ও সেভ করতে পারবেন।</li>
+</ul>
+
+<h2>অংশ ১ — Order Summary</h2>
+
+<h3>১. নতুন অর্ডার <span class="path">Order Summary → Orders → Create New</span></h3>
+<ul>
+  <li><b>Buyer</b>-এ নিজের বায়ার বাছুন। অন্য বায়ার বা ফাঁকা রাখলে সেভ হবে না।</li>
+  <li><b>JOB No</b> ঘরে ক্লিক করলে ডায়ালগ খোলে: ফ্যাক্টরি বাছলে পরের নম্বর নিজে আসে (যেমন <b>26NCL00001</b> = বছর + ফ্যাক্টরি + সিরিয়াল)।</li>
+  <li>কলামের নামের পাশে লাল <b>*</b> = বাধ্যতামূলক। সবগুলো পূরণ না করলে সেভ হবে না, কোন কোন ঘর বাকি তা লেখা আসে।</li>
+  <li>Quantity (PCS), FOB Value-এর মতো সূত্রের ঘর নিজে হিসাব হয়, লিখতে হয় না।</li>
+  <li>একসাথে কয়েকটা সারি দেওয়া যায়, Excel থেকে কপি করে পেস্টও করা যায়। শেষে <b>Save</b>।</li>
+</ul>
+
+<h3>২. অর্ডারের তালিকা <span class="path">Order Summary → Orders → View All</span></h3>
+<ul>
+  <li>কলামের মাথার ফিল্টার আইকনে চাপলে সেই কলামের মান ধরে ফিল্টার। <b>Column View</b> দিয়ে কোন কলাম দেখাবেন বাছুন।</li>
+  <li>বদলাতে: সারিতে টিক → <b>Bulk Edit</b> → ঘরে ক্লিক করে বদল → <b>Save Changes</b>।</li>
+  <li><b>Copy</b>: টিক দেওয়া সারির কপি বানায় (একই স্টাইলের নতুন PO-র জন্য সুবিধা)।</li>
+  <li><b>Excel</b> আর <b>Print</b>: স্ক্রিনে যে সারি আর কলাম দেখছেন, শুধু সেগুলো নেয়।</li>
+</ul>
+
+<h3>৩. অর্ডার হালনাগাদ রাখা</h3>
+<ul>
+  <li>তারিখ, স্ট্যাটাস, শিপমেন্টের অগ্রগতি নিয়মিত হালনাগাদ। প্রতিটা বদল বায়ারের টিমের কাছে নোটিফিকেশন আর মেইলে যায়।</li>
+</ul>
+
+<h3>৪. রিপোর্ট <span class="path">Order Summary → Reports</span></h3>
+<ul>
+  <li><b>LDD Pending Summary</b> আর <b>RFI Pending Summary</b>: কোন অর্ডারের কী কাজ বাকি, সবচেয়ে জরুরিটা আগে।</li>
+  <li><b>Buyer Month Wise</b>: বায়ার আর মাস ধরে পরিমাণ ও মূল্য। <b>Dashboard</b>-এ সব এক নজরে।</li>
+</ul>
+<div class="tip"><b>Rebudget:</b> অর্ডারের বাজেট অনুমোদনে পাঠানো বা অনুমোদিত হওয়ার পর Qty, PAC বা FOB বদলাতে Merchandising Head লাগবে। বদলালে বাজেট বাতিল হয়ে আবার নতুন করে বাজেট করতে হয়।</div>
+
+<h2 class="pb">অংশ ২ — Pre-Budget</h2>
+
+<h3 class="pb">১. রিকুইজিশন <span class="path">Pre-Budget → Requisition → Add Requisition</span></h3>
+<ul>
+  <li>Order Summary-র অর্ডার বাছুন: বায়ার, স্টাইল, জব, পরিমাণ নিজে আসে।</li>
+  <li>Knit (kg) বা Woven (yds); কনসাম্পশন, প্রসেস লস, কাটিং % ইত্যাদি দিন, মোট প্রয়োজন নিজে হিসাব হয়।</li>
+  <li><b>Save Draft</b> (পরে শেষ করবেন) অথবা <b>Complete</b>। শুধু Complete রিকুইজিশন দিয়ে বাজেট হয়। খসড়া পাবেন <b>Draft Requisition</b>-এ।</li>
+</ul>
+
+<h3 class="pb">২. বাজেট বানানো <span class="path">Pre-Budget → Budget → Create Budget</span></h3>
+<ul>
+  <li>এক বায়ারের Complete রিকুইজিশনগুলো বাছুন → বাজেট তৈরি (নম্বর যেমন <b>PB-CNA-1126-0001</b>)।</li>
+  <li>সুতা / ফেব্রিকের লাইনে <b>Add Supplier</b> দিয়ে সাপ্লায়ার আর দাম দিন; সবচেয়ে কম দাম নিজে বসে, চাইলে নিজে দাম লিখুন।</li>
+  <li><b>Need to Purchase</b> নিজে হিসাব হয় (পূর্ণ kg)। <b>PI Qty</b> দরকারে বদলান।</li>
+  <li>১ kg-র কম পার্থক্য হলে Excess/Shortage = 0। বেশি ঘাটতি হলে <b>Purchase / Not Purchase</b> বাছতে হয়।</li>
+  <li><b>Discount/TPA %</b> দিন; ডানে খরচের সারাংশ আর <b>CM Cost + Other Utilities Total %</b>। শেষে <b>Save</b>।</li>
+</ul>
+
+<h3 class="pb">৩. Finalize-এর আগে তিনটে কাজ (পাতার উপরে "Before Finalize" চেকলিস্ট)</h3>
+<ul>
+  <li><b>Knit/Dying Costing</b>: ফেব্রিকেশন ধরে নিটিং, ডাইং, YD, AOP রেট; ডলার রেট; স্টাইল ধরে CM, এমব্রয়ডারি → <b>Complete</b>।</li>
+  <li><b>Stock Yarn Use</b> (Store করে): কোন স্টক লট থেকে কত সুতা, অথবা "স্টক নেই"। সব সুতা কিনতে হলে <b>All lines — No stock</b>।</li>
+  <li><b>Accessories Budget Pending</b>: বাজেট খুলে স্টাইল টিক → BOM → আইটেম, সাপ্লায়ার, রেট, কনসাম্পশন → <b>Final</b>। প্রতিটা স্টাইলের Final BOM লাগবে।</li>
+</ul>
+
+<h3 class="pb">৪. Finalize আর অনুমোদন</h3>
+<ul>
+  <li>তিনটে কাজ শেষ হলে <b>Finalize Budget</b>। অনুমোদন যায় <b>Merchandising Head → CFO → MD</b>।</li>
+  <li>অপেক্ষার সময় বাজেট আর তার রিকুইজিশন লক থাকে; দরকারে <b>Withdraw</b> করে আবার Draft।</li>
+  <li>ফেরত (Return) বা বাতিল (Reject) হলে মন্তব্য দেখে ঠিক করুন, তারপর আবার Finalize।</li>
+</ul>
+
+<h3 class="pb">৫. অনুমোদনের পর</h3>
+<ul>
+  <li><b>Budget Finalized</b>-এ বাজেটের অবস্থা আর অনুমোদনের ইতিহাস। <b>Budget Overview</b>-এ সব বাজেটের তালিকা → <b>View</b> দিয়ে অর্ডারগুলো।</li>
+  <li>অনুমোদিত বাজেট সরাসরি বদলানো যায় না: <b>Revise</b> দিলে নতুন সংস্করণ (-R1) Draft হয়ে আসে, আবার একই ধারা।</li>
+</ul>
+
+<h3 class="pb">৬. রিপোর্ট <span class="path">Pre-Budget → Reports</span></h3>
+<ul>
+  <li><b>Budget Report</b> (ফ্যাক্টরি, বাজেট, স্টাইল, জব, আইটেম ধরে খরচ), <b>Yarn Report</b>, <b>Short / Excess Purchase</b>, <b>Accessories Report</b>, <b>Approval Report</b>, <b>Monthly Summary</b>।</li>
+  <li>ডিফল্টে শুধু <b>Approved</b> বাজেট গোনা হয়; অন্যগুলো দেখতে Status-এ টিক দিন। প্রতিটা রিপোর্টে <b>Excel</b> আর <b>Print</b>।</li>
+</ul>
+
+<section class="break">
+<h2 class="gn">অংশ ৩ — কে কী করতে পারেন</h2>
+<table>
+  <tr><th>কাজ (Order Summary ও Pre-Budget)</th><th style="width:22%">Merchandiser</th><th style="width:24%">Merchandising Head</th></tr>
+  <tr><td>দেখা</td><td class="c">নিজের বায়ার</td><td class="c">সব বায়ার</td></tr>
+  <tr><td>তৈরি · এডিট</td><td class="c">✓</td><td class="c">✓</td></tr>
+  <tr><td>প্রিন্ট · Excel</td><td class="c">✓</td><td class="c">✓</td></tr>
+  <tr><td>মোছা</td><td class="c">—</td><td class="c">✓</td></tr>
+  <tr><td>বাজেট অনুমোদন (প্রথম ধাপ) · Rebudget</td><td class="c">—</td><td class="c">✓</td></tr>
+</table>
+
+<h2>অংশ ৪ — হাতে-কলমে অনুশীলন</h2>
+<ul>
+  <li>নিজের এক বায়ারের জন্য সব * ঘর পূরণ করে নতুন অর্ডার → View All-এ খুঁজে বের করা।</li>
+  <li>অর্ডার হালনাগাদ, দুটো সারি Bulk Edit, Excel নামানো।</li>
+  <li>অর্ডার থেকে রিকুইজিশন → Complete → Create Budget → সাপ্লায়ার আর দাম।</li>
+  <li>Knit/Dying Costing, Stock Yarn Use দেখা, BOM বানিয়ে Final → Finalize Budget।</li>
+  <li>অনুমোদনের অবস্থা দেখা, Budget Overview আর Budget Report খোলা।</li>
+</ul>
+
+<h2>অংশ ৫ — সাধারণ বার্তা ও সমাধান</h2>
+<table>
+  <tr><th style="width:42%">যা দেখায়</th><th>কী করবেন</th></tr>
+  <tr><td>"এই বায়ার আপনার বায়ার নয়" / "আপনার একজন বায়ার বাছুন"</td><td>নিজের বায়ার বাছুন। কোনো বায়ার তালিকায় না থাকলে Team Head-কে জানান।</td></tr>
+  <tr><td>"বাধ্যতামূলক কলামগুলো পূরণ করুন — …"</td><td>বার্তায় লেখা ঘরগুলো (লাল *) পূরণ করে আবার Save।</td></tr>
+  <tr><td>Finalize Budget চাপা যায় না</td><td>পাতার উপরের "Before Finalize" চেকলিস্টে কোনটা বাকি দেখুন।</td></tr>
+  <tr><td>অনুমোদিত বাজেট বদলানো যাচ্ছে না</td><td>Revise দিয়ে নতুন সংস্করণে বদলান।</td></tr>
+  <tr><td>রিপোর্টে কোনো বাজেট দেখাচ্ছে না</td><td>বাজেট এখনো অনুমোদিত না হলে Status-এ Pending বা Draft টিক দিয়ে Apply।</td></tr>
+  <tr><td>Qty / PAC / FOB বদলানো যাচ্ছে না</td><td>বাজেট অনুমোদনে গেছে; Merchandising Head-কে জানান (Rebudget)।</td></tr>
+</table>
+<p class="foot">Annotech ERP · মার্চেন্ডাইজিং ট্রেনিং গাইড</p>
+</section>
+</body>
+</html>

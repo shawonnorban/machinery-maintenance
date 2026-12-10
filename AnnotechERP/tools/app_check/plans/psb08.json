@@ -1,0 +1,11 @@
+[
+  {"goto": "/post-budget/budget-list"},
+  {"wait": 3000},
+  {"texts": "list", "of": "tbody tr"},
+  {"shot": "01-list"},
+  {"goto": "/post-budget/budget?budget=PSB-CNA-1226-0003"},
+  {"wait": 4000},
+  {"texts": "figures", "of": "section:has-text('Budget by head') div.grid > div"},
+  {"texts": "job_matched", "of": "section:has-text('Budget by head') tbody tr td:nth-last-child(2)"},
+  {"shot": "02-budget"}
+]

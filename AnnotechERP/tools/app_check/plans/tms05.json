@@ -1,0 +1,21 @@
+[
+  {"goto": "/transport/drivers"},
+  {"wait": 4000},
+  {"fill": "Searching Data", "text": "Jalal"},
+  {"wait": 800},
+  {"click": "role=button[name='Edit'] >> nth=0", "after": 1500},
+  {"see": "Rental Driver", "as": "type_label"},
+  {"click": "role=dialog >> role=button[name='Usual Vehicles']", "after": 800},
+  {"fill": "Search", "sel": "input[placeholder='Search…']", "text": "CHA-52"},
+  {"shot": "40-pick-open"},
+  {"click": "label:has-text('DM-CHA-52-4571')", "after": 600},
+  {"click": "role=dialog >> text=Edit Driver", "after": 800},
+  {"shot": "41-picked"},
+  {"click": "role=dialog >> role=button[name='Save']", "after": 25000},
+  {"goto": "/transport/vehicles"},
+  {"wait": 4000},
+  {"fill": "Searching Data", "text": "22-1042"},
+  {"wait": 800},
+  {"click": "role=button[name='View'] >> nth=0", "after": 1500},
+  {"shot": "42-vehicle-view"}
+]

@@ -1,0 +1,27 @@
+[
+ {
+  "goto": "/post-budget/budget?budget=PSB-CNA-1226-0008"
+ },
+ {
+  "wait": 10000
+ },
+ {
+  "click": "role=link[name='Revise']",
+  "after": 25000
+ },
+ {
+  "js": "location.pathname+location.search",
+  "as": "url"
+ },
+ {
+  "texts": "rows",
+  "of": "table tbody tr"
+ },
+ {
+  "texts": "foot",
+  "of": "table tfoot tr"
+ },
+ {
+  "shot": "13-revise-screen"
+ }
+]

@@ -1,0 +1,35 @@
+[
+ {
+  "goto": "/pre-budget/all-requisition"
+ },
+ {
+  "wait": 8000
+ },
+ {
+  "click": "role=button[name='Column View']",
+  "after": 1200
+ },
+ {
+  "click": "label:has-text('Job No') >> nth=0",
+  "after": 300
+ },
+ {
+  "click": "role=button[name='Apply']",
+  "after": 4000
+ },
+ {
+  "click": "[aria-label='Tick order #37']",
+  "after": 300
+ },
+ {
+  "click": "role=button[name=/Bulk Edit/]",
+  "after": 2500
+ },
+ {
+  "dblclick": "tbody tr:has([aria-label='Tick order #37']) td:has-text('26NCL00698')",
+  "after": 2500
+ },
+ {
+  "shot": "01-jobdialog"
+ }
+]

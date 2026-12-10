@@ -1,0 +1,1 @@
+[{"goto": "/post-budget/statement"}, {"wait": 8000}, {"js": "[...document.querySelectorAll(\"thead th, [role=columnheader]\")].map(e=>e.textContent.trim()).filter(t=>/CM|TOTAL COST|MATCHED|BALANCE|SHARED/i.test(t)).join(\" | \")", "as": "cols"}, {"js": "document.querySelector(\"tbody tr\")?.textContent.replace(/\\s+/g,\" \").slice(0,900)", "as": "row"}]

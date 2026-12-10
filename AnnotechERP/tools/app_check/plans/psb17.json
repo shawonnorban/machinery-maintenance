@@ -1,0 +1,45 @@
+[
+ {
+  "goto": "/post-budget/budget-list"
+ },
+ {
+  "wait": 5000
+ },
+ {
+  "texts": "head",
+  "of": "table thead th"
+ },
+ {
+  "texts": "rows",
+  "of": "table tbody tr"
+ },
+ {
+  "shot": "01-list"
+ },
+ {
+  "goto": "/post-budget/budget?budget=PSB-CNA-1226-0006"
+ },
+ {
+  "wait": 6000
+ },
+ {
+  "texts": "bhead",
+  "of": "table thead th"
+ },
+ {
+  "texts": "foot",
+  "of": "table tfoot tr"
+ },
+ {
+  "shot": "02-budget"
+ },
+ {
+  "goto": "/post-budget/statement"
+ },
+ {
+  "wait": 8000
+ },
+ {
+  "shot": "03-statement"
+ }
+]

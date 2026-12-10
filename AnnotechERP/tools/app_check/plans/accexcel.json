@@ -1,0 +1,10 @@
+[
+ {"goto": "/pre-budget/accessories-budget-pending?bom=PB-CNA-1126-0006-R1-A1"},
+ {"wait": 25000},
+ {"shot": "worksheet"},
+ {"download": "a:has-text('Excel')", "save": "bom.xlsx", "as": "bomFile", "timeout": 120000},
+ {"goto": "/pre-budget/accessories-budget-pending?budget=PB-CNA-1126-0006-R1"},
+ {"wait": 20000},
+ {"shot": "budget"},
+ {"download": "a:has-text('Excel')", "save": "budget.xlsx", "as": "budgetFile", "timeout": 120000}
+]

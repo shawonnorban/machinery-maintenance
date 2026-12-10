@@ -1,0 +1,60 @@
+[
+ {
+  "goto": "/transport/requests"
+ },
+ {
+  "wait": 5000
+ },
+ {
+  "shot": "91-requests"
+ },
+ {
+  "click": "tr:has-text('Azimpur') >> role=button[name='Give Vehicle']",
+  "after": 2500
+ },
+ {
+  "click": "role=dialog >> label:has-text('Mirpur 12')",
+  "after": 500
+ },
+ {
+  "pick": "Vehicle",
+  "sel": "role=dialog >> [data-slot=select-trigger] >> nth=0",
+  "option": "DM-CHA-53-4286"
+ },
+ {
+  "pick": "Driver",
+  "sel": "role=dialog >> [data-slot=select-trigger] >> nth=1",
+  "option": "Ismail"
+ },
+ {
+  "wait": 3000
+ },
+ {
+  "shot": "92-assign-two"
+ },
+ {
+  "click": "role=dialog >> role=button[name='Give Vehicle']",
+  "after": 15000
+ },
+ {
+  "click": "role=dialog >> role=button[name='Go Ahead']",
+  "after": 15000
+ },
+ {
+  "goto": "/transport/trips"
+ },
+ {
+  "wait": 5000
+ },
+ {
+  "click": "role=button[name='View'] >> nth=0",
+  "after": 5000
+ },
+ {
+  "click": "role=button[name='Copy message']",
+  "after": 1500
+ },
+ {
+  "shot": "93-trip-pickups"
+ }
+]

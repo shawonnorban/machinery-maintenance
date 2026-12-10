@@ -1,0 +1,7 @@
+[
+ {"goto": "/order-summary/mail"},
+ {"wait": 15000},
+ {"js": "window.scrollTo(0, 560)"},
+ {"wait": 1500},
+ {"shot": "mail_schedule2"}
+]

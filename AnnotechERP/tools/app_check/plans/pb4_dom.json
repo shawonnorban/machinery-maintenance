@@ -1,0 +1,5 @@
+[
+ {"goto": "/pre-budget/all-requisition"},
+ {"wait": 8000},
+ {"js": "(()=>{const c=[...document.querySelectorAll('input[type=checkbox]')]; const x=c[3]; let p=x; const chain=[]; for(let i=0;i<6&&p;i++){chain.push(p.tagName+'.'+(p.className||'').toString().slice(0,60)); p=p.parentElement;} return {n:c.length, chain, row:(x.closest('tr')||x.parentElement.parentElement).outerHTML.slice(0,900)}})()", "as": "dom"}
+]

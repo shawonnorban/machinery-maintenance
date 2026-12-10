@@ -1,0 +1,67 @@
+[
+ {
+  "goto": "/post-budget/budget?budget=PSB-CNA-1226-0003"
+ },
+ {
+  "wait": 3000
+ },
+ {
+  "click": "role=button[name='Import accessories']",
+  "after": 3000
+ },
+ {
+  "upload": "input[type=file]",
+  "file": "C:/wamp64/www/machinery-maintenance/JOB_SHEET_21_NOV_2026/NORBAN COMTEX COST SHEET/C&A/NCL-C&A-042-DEC-25.xlsx"
+ },
+ {
+  "click": "role=button[name='Upload']",
+  "after": 25000
+ },
+ {
+  "texts": "sheet_options",
+  "of": "select[aria-label='Sheet'] option"
+ },
+ {
+  "choose": "select[aria-label='Sheet']",
+  "sel": "select[aria-label='Sheet']",
+  "option": "15000 "
+ },
+ {
+  "wait": 20000
+ },
+ {
+  "shot": "02-preview"
+ },
+ {
+  "texts": "preview_totals",
+  "of": "[role=dialog] div[class*='grid-cols'] > div"
+ },
+ {
+  "texts": "preview_jobs",
+  "of": "[role=dialog] div[class*='45vh'] tbody tr"
+ },
+ {
+  "click": "[role=dialog] button.ml-auto",
+  "after": 30000
+ },
+ {
+  "shot": "03-imported"
+ },
+ {
+  "goto": "/post-budget/budget?budget=PSB-CNA-1226-0003"
+ },
+ {
+  "wait": 4000
+ },
+ {
+  "texts": "acc_head",
+  "of": "section:has-text('Cost sheet import') > div > span"
+ },
+ {
+  "texts": "acc_first_rows",
+  "of": "section:has-text('Cost sheet import') tbody tr >> nth=1"
+ },
+ {
+  "shot": "04-after-reimport"
+ }
+]

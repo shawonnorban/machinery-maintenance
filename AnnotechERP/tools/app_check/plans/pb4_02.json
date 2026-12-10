@@ -1,0 +1,94 @@
+[
+ {
+  "goto": "/pre-budget/all-requisition"
+ },
+ {
+  "wait": 8000
+ },
+ {
+  "click": "[aria-label='Tick order #15']",
+  "after": 200
+ },
+ {
+  "click": "[aria-label='Tick order #16']",
+  "after": 200
+ },
+ {
+  "click": "[aria-label='Tick order #17']",
+  "after": 200
+ },
+ {
+  "click": "[aria-label='Tick order #18']",
+  "after": 200
+ },
+ {
+  "click": "[aria-label='Tick order #19']",
+  "after": 200
+ },
+ {
+  "click": "[aria-label='Tick order #20']",
+  "after": 200
+ },
+ {
+  "click": "[aria-label='Tick order #21']",
+  "after": 200
+ },
+ {
+  "click": "[aria-label='Tick order #22']",
+  "after": 200
+ },
+ {
+  "click": "[aria-label='Tick order #23']",
+  "after": 200
+ },
+ {
+  "click": "[aria-label='Tick order #24']",
+  "after": 200
+ },
+ {
+  "click": "[aria-label='Tick order #25']",
+  "after": 200
+ },
+ {
+  "click": "[aria-label='Tick order #26']",
+  "after": 200
+ },
+ {
+  "click": "[aria-label='Tick order #27']",
+  "after": 200
+ },
+ {
+  "click": "[aria-label='Tick order #33']",
+  "after": 200
+ },
+ {
+  "click": "[aria-label='Tick order #34']",
+  "after": 200
+ },
+ {
+  "click": "[aria-label='Tick order #35']",
+  "after": 200
+ },
+ {
+  "click": "[aria-label='Tick order #36']",
+  "after": 200
+ },
+ {
+  "js": "document.querySelectorAll('tbody [role=checkbox][aria-checked=true]').length",
+  "as": "ticked"
+ },
+ {
+  "shot": "02-ticked"
+ },
+ {
+  "click": "role=button[name='Copy Row']",
+  "after": 15000
+ },
+ {
+  "shot": "03-copied"
+ },
+ {
+  "js": "document.body.innerText.match(/[0-9]+ of [0-9]+ records found/)?.[0]",
+  "as": "count"
+ }
+]

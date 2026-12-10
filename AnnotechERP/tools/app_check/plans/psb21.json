@@ -1,0 +1,29 @@
+[
+ {
+  "goto": "/post-budget/compare"
+ },
+ {
+  "wait": 8000
+ },
+ {
+  "texts": "rows",
+  "of": "table tbody tr"
+ },
+ {
+  "texts": "foot",
+  "of": "table tfoot tr"
+ },
+ {
+  "shot": "01-total"
+ },
+ {
+  "js": "(() => { const s = document.querySelector(\"select[aria-label='Head']\"); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, 'ALL'); s.dispatchEvent(new Event('change', { bubbles: true })); return s.value; })()",
+  "as": "head"
+ },
+ {
+  "wait": 15000
+ },
+ {
+  "shot": "02-all-heads"
+ }
+]

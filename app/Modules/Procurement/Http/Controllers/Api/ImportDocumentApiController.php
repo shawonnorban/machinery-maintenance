@@ -16,6 +16,7 @@ use App\Shared\Tenancy\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use App\Modules\Notification\Support\NoticeRows;
 
 /**
  * PI, LC and shipment tracking (Procurement spec §10).
@@ -70,7 +71,8 @@ class ImportDocumentApiController extends ApiController
 
         $query = Shipment::query()
             ->with(['purchaseOrder:id,po_no,factory_id', 'vendor:id,name,code', 'letterOfCredit:id,lc_no'])
-            ->whereHas('purchaseOrder', fn ($q) => $q->whereIn('factory_id', $this->context->accessibleFactoryIds()));
+            ->whereHas('purchaseOrder', fn ($q) => $q->whereIn('factory_id', $this->context->accessibleFactoryIds()))
+            ->when(NoticeRows::of($request), fn ($q, $ids) => $q->whereIn('id', $ids)); // a notification's own record (?notice=)
 
         if ($request->boolean('in_flight')) {
             $query->whereIn('status', ['PLANNED', 'SHIPPED', 'IN_TRANSIT']);

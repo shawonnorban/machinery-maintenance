@@ -1,0 +1,19 @@
+[
+  {"goto": "/transport/requests"},
+  {"wait": 5000},
+  {"fill": "Searching Data", "text": "TR-2612-0008"},
+  {"wait": 1000},
+  {"shot": "80-request-from-app"},
+  {"click": "role=button[name='Give Vehicle'] >> nth=0", "after": 2500},
+  {"pick": "Vehicle", "sel": "role=dialog >> [data-slot=select-trigger] >> nth=0", "option": "DM-GHA-15-7788"},
+  {"wait": 3000},
+  {"shot": "81-assign"},
+  {"click": "role=dialog >> role=button[name='Give Vehicle']", "after": 15000},
+  {"shot": "82-after-give"},
+  {"click": "role=dialog >> role=button[name='Go Ahead']", "after": 15000},
+  {"goto": "/transport/trips"},
+  {"wait": 5000},
+  {"fill": "Searching Data", "text": "DM-GHA-15-7788"},
+  {"wait": 1000},
+  {"shot": "83-trips-not-accepted"}
+]

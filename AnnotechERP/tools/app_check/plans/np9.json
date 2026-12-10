@@ -1,0 +1,25 @@
+[
+ {
+  "goto": "/pre-budget/knit-dying-costing?budget=PB-CNA-1226-0009"
+ },
+ {
+  "wait": 14000
+ },
+ {
+  "js": "(() => { const set = (el, v) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); };\n let n = 0; for (const el of document.querySelectorAll('input[aria-label]')) { const a = el.getAttribute('aria-label');\n  if (a === 'Dollar Rate (BDT)' && !el.value) { set(el, '122'); n++; }\n  else if (a.startsWith('Knitting ')) { set(el, '25'); n++; }\n  else if (a.startsWith('Dyeing Finishing ')) { set(el, '150'); n++; }\n  else if (a.startsWith('CM Cost/Dz ')) { set(el, '7'); n++; } }\n return n; })()",
+  "as": "filled"
+ },
+ {
+  "wait": 1500
+ },
+ {
+  "shot": "08-costing-filled"
+ },
+ {
+  "click": "button:text-is('Complete')",
+  "after": 30000
+ },
+ {
+  "shot": "09-costing-done"
+ }
+]

@@ -1,0 +1,29 @@
+[
+ {
+  "goto": "/post-budget/budget?budget=PSB-EURO-1226-0007"
+ },
+ {
+  "wait": 12000
+ },
+ {
+  "click": "button:text-is('Edit')",
+  "after": 6000
+ },
+ {
+  "fill": "usd",
+  "sel": "input[aria-label='Budget 123123 Sewing Thread']",
+  "text": "100"
+ },
+ {
+  "click": "button[aria-label='Delete line 123123 Care Label']",
+  "after": 600
+ },
+ {
+  "click": "button:text-is('Save accessories')",
+  "after": 25000
+ },
+ {
+  "texts": "acc",
+  "of": "section:has(h3:text-is('Accessories')) tbody tr"
+ }
+]

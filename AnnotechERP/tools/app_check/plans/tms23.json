@@ -1,0 +1,12 @@
+[
+  {"goto": "/transport/drivers"},
+  {"wait": 10000},
+  {"fill": "Searching Data", "text": "Jalal"},
+  {"wait": 1000},
+  {"shot": "98-drivers-photo"},
+  {"click": "role=button[name='View'] >> nth=0", "after": 2000},
+  {"shot": "99-driver-view"},
+  {"press": "Escape"},
+  {"click": "role=button[name='Photos']", "after": 2000},
+  {"shot": "100-photos-dialog"}
+]

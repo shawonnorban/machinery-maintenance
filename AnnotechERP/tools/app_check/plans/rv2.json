@@ -1,0 +1,29 @@
+[
+ {
+  "goto": "/pre-budget/budget-finalized?budget=PB-CNA-1226-0008"
+ },
+ {
+  "wait": 10000
+ },
+ {
+  "shot": "02-pre-before"
+ },
+ {
+  "click": "button:text-is('Revise') >> nth=0",
+  "after": 1500
+ },
+ {
+  "shot": "03-revise-confirm"
+ },
+ {
+  "click": "button:text-is('Revise') >> nth=-1",
+  "after": 30000
+ },
+ {
+  "js": "location.pathname + location.search",
+  "as": "url"
+ },
+ {
+  "shot": "04-r1"
+ }
+]

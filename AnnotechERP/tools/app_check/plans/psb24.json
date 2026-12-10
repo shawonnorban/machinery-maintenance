@@ -1,0 +1,38 @@
+[
+ {
+  "goto": "/post-budget/revise?budget=PSB-CNA-1226-0008"
+ },
+ {
+  "wait": 8000
+ },
+ {
+  "js": "document.querySelector('main')?.innerText.replace(/\\s+/g,' ').slice(0,400)",
+  "as": "revise"
+ },
+ {
+  "shot": "01-revise-none"
+ },
+ {
+  "goto": "/post-budget/budget?budget=PSB-CNA-1226-0008"
+ },
+ {
+  "wait": 8000
+ },
+ {
+  "js": "!!document.querySelector('a[href*=\"/post-budget/revise\"]')",
+  "as": "revise_link"
+ },
+ {
+  "shot": "02-budget"
+ },
+ {
+  "goto": "/post-budget/budget-list"
+ },
+ {
+  "wait": 6000
+ },
+ {
+  "texts": "rows",
+  "of": "table tbody tr"
+ }
+]

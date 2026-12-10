@@ -123,7 +123,7 @@ class TrackImportShipments extends Command
                 severity: $late ? 'CRITICAL' : 'WARNING',
                 entityType: 'shipment',
                 entityId: $shipment->id,
-                actionUrl: config('tenancy.frontend_url').'/procurement/shipments',
+                actionUrl: config('tenancy.frontend_url').'/procurement/shipments?notice={notice}',
             );
 
             $told++;

@@ -1,0 +1,26 @@
+[
+ {
+  "goto": "/post-budget/budget?budget=PSB-EURO-1226-0007"
+ },
+ {
+  "wait": 8000
+ },
+ {
+  "click": "button:has-text('Reopen') >> nth=0",
+  "after": 1500
+ },
+ {
+  "shot": "06-reopen-dialog"
+ },
+ {
+  "click": "button:text-is('Reopen') >> nth=-1",
+  "after": 15000
+ },
+ {
+  "js": "document.querySelector('h2')?.parentElement?.innerText.slice(0,200)",
+  "as": "after_reopen"
+ },
+ {
+  "shot": "07-reopened"
+ }
+]

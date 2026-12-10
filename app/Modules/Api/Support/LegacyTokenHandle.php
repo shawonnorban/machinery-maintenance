@@ -48,6 +48,18 @@ class LegacyTokenHandle implements TokenHandle
         return null;
     }
 
+    /** Always null: a PIN session is a Sanctum token. */
+    public function pinSessionId(): ?string
+    {
+        return null;
+    }
+
+    /** Always null: a driver's sign-in is a Sanctum token. */
+    public function transportDriverId(): ?string
+    {
+        return null;
+    }
+
     public function expiresAt(): ?Carbon
     {
         return $this->token->expires_at;

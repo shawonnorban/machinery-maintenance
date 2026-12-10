@@ -215,6 +215,61 @@ class PlatformTenantApiController extends ApiController
         return ApiResponse::ok($this->detail($company->fresh()));
     }
 
+    /**
+     * Changes the customer code (user, 2026-11-29: the demo's "DAL" had to
+     * become the company's own). The code is what phone users type to sign
+     * in, so it is a platform act with the old code typed back and a written
+     * reason; numbers already issued with the old code (HR pay periods, letter
+     * references) keep it, new ones carry the new code. Job numbers use the
+     * factory code and are not touched.
+     */
+    public function changeCode(Request $request, Company $company): JsonResponse
+    {
+        $this->assertPlatformView($company);
+
+        $data = $request->validate([
+            'code' => ['required', 'string', 'max:32', 'regex:/^[A-Za-z0-9][A-Za-z0-9._-]*$/'],
+            'confirm_code' => ['required', 'string'],
+            'reason' => ['required', 'string', 'min:10', 'max:500'],
+        ], [], ['code' => __('platform.new_code'), 'confirm_code' => __('platform.current_code')]);
+
+        $old = $company->code;
+        $new = strtoupper(trim($data['code']));
+        if (strtoupper(trim($data['confirm_code'])) !== strtoupper($old)) {
+            throw ApiException::of(ErrorCode::VALIDATION_ERROR, __('platform.confirm_code_mismatch', ['code' => $old]), [
+                'confirm_code' => [__('platform.confirm_code_mismatch', ['code' => $old])],
+            ]);
+        }
+        if ($new === strtoupper($old)) {
+            throw ApiException::of(ErrorCode::VALIDATION_ERROR, __('platform.code_same'), ['code' => [__('platform.code_same')]]);
+        }
+        // A deleted company keeps its code, so it still counts (as at onboarding).
+        if (Company::withTrashed()->whereKeyNot($company->id)->whereRaw('upper(code) = ?', [$new])->exists()) {
+            throw ApiException::of(ErrorCode::VALIDATION_ERROR, __('platform.code_taken'), ['code' => [__('platform.code_taken')]]);
+        }
+
+        $company->forceFill(['code' => $new])->save();
+
+        // A security event, as a suspension is: it changes how people sign in
+        // (and an UPDATED event without old values is dropped as "no change").
+        $this->audit->event(
+            'SECURITY_EVENT',
+            ['reason' => 'TENANT_CODE_CHANGED', 'company_id' => $company->id, 'old_code' => $old, 'new_code' => $new, 'stated_reason' => trim($data['reason'])],
+            userId: $request->user()->id,
+            label: 'TENANT_CODE_CHANGED',
+        );
+
+        $this->notifier->notify(
+            'PLATFORM_TENANT_CODE_CHANGED',
+            __('platform.notify_code_changed', ['name' => $request->user()->name, 'company' => $company->name, 'old' => $old, 'new' => $new]),
+            trim($data['reason']),
+            'INFO',
+            exceptUserId: $request->user()->id,
+        );
+
+        return ApiResponse::ok($this->detail($company->fresh()));
+    }
+
     public function suspend(Request $request, Company $company): JsonResponse
     {
         $this->assertPlatformView($company);
@@ -430,7 +485,7 @@ class PlatformTenantApiController extends ApiController
      */
     private function owner(Company $company): ?User
     {
-        $roleId = Role::whereNull('company_id')->where('name', 'COMPANY_OWNER')->value('id');
+        $roleId = \App\Modules\Identity\Support\RoleProvisioner::resolve('COMPANY_OWNER', $company->id)?->id;
 
         $userId = UserRole::withoutGlobalScope(TenantScope::class)
             ->where('company_id', $company->id)

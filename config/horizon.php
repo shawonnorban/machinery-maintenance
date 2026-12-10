@@ -219,20 +219,45 @@ return [
             'timeout' => 60,
             'nice' => 0,
         ],
+        // Mail (AnnotechERP 40): mailbox sync on its own queue and workers — a
+        // run may take minutes (first mail, attachments), far past the 60 s
+        // above, and 300+ mailboxes must never hold up the other jobs.
+        'supervisor-mail' => [
+            'connection' => 'redis-mail',
+            'queue' => ['mail'],
+            'balance' => 'simple',
+            'maxProcesses' => 1,
+            'maxTime' => 0,
+            'maxJobs' => 0,
+            'memory' => 192,
+            'tries' => 1,
+            'timeout' => 900,
+            'nice' => 5,
+        ],
     ],
 
     'environments' => [
         'production' => [
             'supervisor-1' => [
-                'maxProcesses' => 10,
+                // The server has little RAM (2026-12-04): three workers drain
+                // the queue (pushes, notices, mails are quick jobs) without
+                // keeping ten PHP processes alive.
+                'maxProcesses' => 3,
                 'balanceMaxShift' => 1,
                 'balanceCooldown' => 3,
+            ],
+            // Two at once: a slow mailbox does not stop the rest; the server's RAM keeps it at two.
+            'supervisor-mail' => [
+                'maxProcesses' => 2,
             ],
         ],
 
         'local' => [
             'supervisor-1' => [
                 'maxProcesses' => 3,
+            ],
+            'supervisor-mail' => [
+                'maxProcesses' => 2,
             ],
         ],
     ],

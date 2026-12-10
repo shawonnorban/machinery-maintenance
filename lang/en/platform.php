@@ -51,6 +51,10 @@ return [
     'tenant_created' => ':name has been created.',
     'owner_credentials_once' => 'Give these to the customer now. The password is shown once and cannot be retrieved again.',
     'code_taken' => 'That code is already in use, including by a deleted company.',
+    'code_same' => 'That is already the code of this company.',
+    'new_code' => 'New code',
+    'current_code' => 'Current code',
+    'notify_code_changed' => ':name changed the code of :company from :old to :new',
     'owner_email_taken' => 'An account with this email already exists. Adding an existing person to a new company is a different operation — do it from the company\'s own user screen after a support grant.',
 
     // Who the customer is, read rather than filled in — everything a support

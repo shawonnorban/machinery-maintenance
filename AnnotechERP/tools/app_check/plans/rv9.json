@@ -1,0 +1,56 @@
+[
+ {
+  "goto": "/post-budget/budget?budget=PSB-CNA-1226-0008-R1"
+ },
+ {
+  "wait": 12000
+ },
+ {
+  "shot": "14-post-r1"
+ },
+ {
+  "click": "button:has-text('Revisions')",
+  "after": 12000
+ },
+ {
+  "shot": "15-revisions"
+ },
+ {
+  "goto": "/post-budget/issue?contract=12121212"
+ },
+ {
+  "wait": 10000
+ },
+ {
+  "click": "button:has(div:text-is('CM'))",
+  "after": 1500
+ },
+ {
+  "js": "[...document.querySelectorAll('tbody input[type=checkbox]')].map(c => c.disabled).join(',')",
+  "as": "disabled"
+ },
+ {
+  "js": "document.body.innerText.includes('Issue is held')",
+  "as": "held_banner"
+ },
+ {
+  "shot": "16-issue-open"
+ },
+ {
+  "goto": "/post-budget/compare"
+ },
+ {
+  "wait": 10000
+ },
+ {
+  "texts": "rows",
+  "of": "table tbody tr"
+ },
+ {
+  "click": "table tbody tr:has-text('PSB-CNA-1226-0008-R1')",
+  "after": 15000
+ },
+ {
+  "shot": "17-compare"
+ }
+]

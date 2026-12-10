@@ -1,0 +1,15 @@
+[
+  {"goto": "/transport/maintenance-bills"},
+  {"wait": 6000},
+  {"fill": "Find a vehicle", "sel": "input[aria-label='Find a vehicle']", "text": "7042"},
+  {"wait": 800},
+  {"click": "button:has-text('7042')", "after": 9000},
+  {"click": "input[aria-label='Tick bill 1591']", "after": 800},
+  {"click": "role=button[name='Mark Posted (1)']", "after": 2000},
+  {"fill": "Voucher No", "sel": "role=dialog >> input[placeholder='e.g. Tally voucher no']", "text": "TV-1001"},
+  {"shot": "d1-post-dialog"},
+  {"click": "role=dialog >> role=button[name='Mark Posted']", "after": 12000},
+  {"shot": "d2-posted"},
+  {"click": "button[title='History of this bill with Accounts'] >> nth=1", "after": 4000},
+  {"shot": "d3-history"}
+]

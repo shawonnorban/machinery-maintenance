@@ -1,0 +1,7 @@
+[
+ {"goto": "/breakdowns/create"},
+ {"wait": 15000},
+ {"pick": "Machine", "option": "SEW-DHK-00402"},
+ {"wait": 1500},
+ {"shot": "bd01-form"}
+]

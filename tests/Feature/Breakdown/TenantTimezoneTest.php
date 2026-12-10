@@ -86,6 +86,7 @@ class TenantTimezoneTest extends TestCase
         $this->api()
             ->postJson('/api/v1/breakdowns', [
                 'asset_id' => $this->asset->id,
+                'production_order_reference' => 'J-100',
                 'problem_description' => 'Motor tripped at end of shift',
                 // Exactly what a datetime-local input sends: no offset at all.
                 'failure_at' => '2026-08-18T21:50',
@@ -105,6 +106,7 @@ class TenantTimezoneTest extends TestCase
     {
         $this->api()->postJson('/api/v1/breakdowns', [
             'asset_id' => $this->asset->id,
+            'production_order_reference' => 'J-100',
             'problem_description' => 'Motor tripped',
             'failure_at' => '2026-08-18T21:50',
             'reported_at' => '2026-08-18T21:50',
@@ -124,6 +126,7 @@ class TenantTimezoneTest extends TestCase
         // as local wall time would corrupt a value that was correct.
         $this->api()->postJson('/api/v1/breakdowns', [
             'asset_id' => $this->asset->id,
+            'production_order_reference' => 'J-100',
             'problem_description' => 'Reported through the API',
             'failure_at' => '2026-08-18T21:50:00+00:00',
             'reported_at' => '2026-08-18T21:50:00Z',
@@ -171,6 +174,7 @@ class TenantTimezoneTest extends TestCase
     {
         $this->api()->postJson('/api/v1/breakdowns', [
             'asset_id' => $this->asset->id,
+            'production_order_reference' => 'J-100',
             'problem_description' => 'Stopped earlier than reported',
             'failure_at' => '2026-08-18T22:00',
             'reported_at' => '2026-08-18T22:00',

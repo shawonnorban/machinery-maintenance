@@ -2,7 +2,7 @@ import Link from "next/link";
 import { QrCode, AlertTriangle, Wrench, Gauge, ArrowLeftRight, Eye } from "lucide-react";
 import { apiFetch } from "@/lib/api-server";
 import { ApiError } from "@/lib/api-error";
-import { PageHeader } from "@/components/layout/page-header";
+import { ScreenHeader } from "@/components/layout/screen-header";
 import { Card, CardBody } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Badge } from "@/components/ui/badge";
@@ -13,7 +13,7 @@ import { getT } from "@/lib/i18n-server";
 
 const CRITICALITY_TONE = { CRITICAL: "danger", HIGH: "warning", MEDIUM: "info", LOW: "neutral" };
 
-const ACTION_ICON = { view: Eye, report_breakdown: AlertTriangle, log_meter: Gauge, transfer: ArrowLeftRight };
+const ACTION_ICON = { view: Eye, report_breakdown: AlertTriangle, view_breakdown: AlertTriangle, log_meter: Gauge, transfer: ArrowLeftRight };
 const ACTION_VARIANT = { primary: "primary", danger: "danger", secondary: "outline" };
 
 /**
@@ -42,7 +42,7 @@ export default async function ScanAssetPage({ params }) {
 
   return (
     <>
-      <PageHeader breadcrumb={[{ label: t("scan") }]} title={t("scanned_asset")} />
+      <ScreenHeader parentUrl="/assets" title={t("scanned_asset")} />
 
       <div className="mx-auto flex max-w-md flex-col gap-5">
         <Card className="border-l-4 border-l-brand">

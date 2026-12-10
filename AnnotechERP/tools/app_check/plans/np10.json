@@ -1,0 +1,28 @@
+[
+ {
+  "dialog": "accept"
+ },
+ {
+  "goto": "/pre-budget/stock-yarn-use?budget=PB-CNA-1226-0009"
+ },
+ {
+  "wait": 14000
+ },
+ {
+  "js": "(()=>{const bs=[...document.querySelectorAll('button')].filter(b=>b.innerText.trim()==='All lines \u2014 No stock'); bs.forEach(b=>b.click()); return bs.length})()",
+  "as": "clicked"
+ },
+ {
+  "wait": 1500
+ },
+ {
+  "shot": "10-stock"
+ },
+ {
+  "click": "button:text-is('Complete')",
+  "after": 30000
+ },
+ {
+  "shot": "11-stock-done"
+ }
+]

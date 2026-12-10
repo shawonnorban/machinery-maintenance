@@ -1,0 +1,17 @@
+[
+  {"goto": "/transport/driver-advances"},
+  {"wait": 10000},
+  {"click": "role=button[name='View'] >> nth=0", "after": 15000},
+  {"shot": "87-advance-view"},
+  {"goto": "/transport/cost-report"},
+  {"wait": 8000},
+  {"shot": "88-costs"},
+  {"goto": "/transport/driver-pay"},
+  {"wait": 8000},
+  {"shot": "89-driver-pay"},
+  {"goto": "/transport/vehicles"},
+  {"wait": 8000},
+  {"click": "role=button[name='Edit'] >> nth=0", "after": 2500},
+  {"pick": "Status", "sel": "role=dialog >> [data-slot=select-trigger] >> nth=-1", "option": "Disposed"},
+  {"shot": "90-vehicle-dispose"}
+]

@@ -61,6 +61,7 @@ class BreakdownAttachmentTest extends TestCase
 
         $response = $this->withToken($this->tokenFor($this->engineer))->postJson('/api/v1/breakdowns', [
             'asset_id' => $this->asset->id,
+            'production_order_reference' => 'J-100',
             'problem_description' => 'Needle bar seized, motor still runs',
             'photo_base64' => 'data:image/png;base64,'.base64_encode($pixel),
             'photo_filename' => 'seized-needle.png',
@@ -87,6 +88,7 @@ class BreakdownAttachmentTest extends TestCase
     {
         $response = $this->withToken($this->tokenFor($this->engineer))->postJson('/api/v1/breakdowns', [
             'asset_id' => $this->asset->id,
+            'production_order_reference' => 'J-100',
             'problem_description' => 'Reported without a usable photo',
             'photo_base64' => 'not-actually-base64!!! not valid',
         ])->assertCreated();
@@ -103,6 +105,7 @@ class BreakdownAttachmentTest extends TestCase
     {
         $this->withToken($this->tokenFor($this->engineer))->postJson('/api/v1/breakdowns', [
             'asset_id' => $this->asset->id,
+            'production_order_reference' => 'J-100',
             'problem_description' => 'No photo taken',
         ])->assertCreated();
     }
@@ -144,6 +147,7 @@ class BreakdownAttachmentTest extends TestCase
     {
         $response = $this->withToken($this->tokenFor($this->engineer))->postJson('/api/v1/breakdowns', [
             'asset_id' => $this->asset->id,
+            'production_order_reference' => 'J-100',
             'problem_description' => 'Machine stops mid-seam, motor hums but shaft does not turn',
         ])->assertCreated();
 

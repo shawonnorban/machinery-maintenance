@@ -98,7 +98,7 @@ class FileApiTest extends TestCase
 
         $response = $this->withToken($this->tokenFor($this->engineer))
             ->postJson("/api/v1/work-orders/{$workOrder->id}/attachments", [
-                'file' => UploadedFile::fake()->image('finished.jpg'),
+                'file' => UploadedFile::fake()->image('finished.png'),
             ])
             ->assertCreated()
             ->assertJsonPath('data.attachable_type', 'work_order')
@@ -120,7 +120,7 @@ class FileApiTest extends TestCase
         // standalone attachment, as opposed to a checklist photo, rides on.
         $this->withToken($this->tokenFor($this->technician))
             ->postJson("/api/v1/work-orders/{$workOrder->id}/attachments", [
-                'file' => UploadedFile::fake()->image('finished.jpg'),
+                'file' => UploadedFile::fake()->image('finished.png'),
             ])
             ->assertForbidden();
     }
@@ -173,6 +173,28 @@ class FileApiTest extends TestCase
             ->assertHeader('Content-Type', 'application/pdf');
     }
 
+    public function test_a_picture_comes_straight_back_with_its_small_copy_for_the_phone(): void
+    {
+        $workOrder = $this->workOrder();
+        $id = $this->withToken($this->tokenFor($this->engineer))
+            ->postJson("/api/v1/work-orders/{$workOrder->id}/attachments", ['file' => UploadedFile::fake()->image('finished.jpg', 900, 600)])
+            ->assertCreated()->json('data.id');
+
+        // The bytes on the bearer's own request — no redirect to a signed address (the phone's artwork, 2026-12-04).
+        $full = $this->withToken($this->tokenFor($this->engineer))->get("/api/v1/files/{$id}/view")->assertOk();
+        $this->assertStringStartsWith('image/', (string) $full->headers->get('Content-Type'));
+
+        $thumb = $this->withToken($this->tokenFor($this->engineer))->get("/api/v1/files/{$id}/view?size=thumb")->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        $size = getimagesizefromstring((string) $thumb->getContent());
+        $this->assertSame(120, max($size[0], $size[1]));
+
+        // Another company's caller cannot reach it this way either.
+        $omega = TenantFixture::company('Omega Textiles Ltd', 'OTL');
+        TenantFixture::factory($omega, 'Narayanganj Unit', 'NGJ');
+        $intruder = TenantFixture::user($omega, 'COMPANY_OWNER', 'owner@omega.test');
+        $this->withToken($this->tokenFor($intruder))->get("/api/v1/files/{$id}/view")->assertNotFound();
+    }
+
     public function test_a_tampered_signed_url_is_refused(): void
     {
         $file = $this->uploadAssetDocument();
@@ -220,7 +242,7 @@ class FileApiTest extends TestCase
 
         $photo = $this->withToken($this->tokenFor($this->engineer))
             ->postJson("/api/v1/work-orders/{$workOrder->id}/attachments", [
-                'file' => UploadedFile::fake()->image('reading.jpg'),
+                'file' => UploadedFile::fake()->image('reading.png'),
             ])
             ->json('data.id');
 
