@@ -17,6 +17,15 @@ use App\Modules\Erp\Support\ResourceSeeder;
  */
 final class MerchandiseMasterSeed extends MasterSeed
 {
+    /** Kids' age ranges as the buyers' size sheets write them (user, 2026-12-10): 1-1.5 … 13-14, after the …Y ages. */
+    public const AGE_RANGES = ['1-1.5', '1.5-2', '2-3', '3-4', '4-5', '5-6', '6-7', '7-8', '7-9', '8-9', '9-10', '10-11', '11-12', '12-13', '13-14'];
+
+    /** @return list<array{size_group: string, code: string, name: string, display_order: int}> */
+    public static function ageRanges(): array
+    {
+        return array_map(fn (string $r, int $i) => ['size_group' => 'AGE', 'code' => $r, 'name' => $r, 'display_order' => 300 + $i], self::AGE_RANGES, array_keys(self::AGE_RANGES));
+    }
+
     public function seed(ResourceSeeder $s): void
     {
         $this->places($s);
@@ -116,6 +125,7 @@ final class MerchandiseMasterSeed extends MasterSeed
         foreach (['2-3Y', '4-5Y', '6-7Y', '8-9Y', '10-11Y', '12-13Y'] as $i => $age) {
             $sizes[] = ['size_group' => 'AGE', 'code' => $age, 'name' => $age, 'display_order' => 200 + $i];
         }
+        $sizes = [...$sizes, ...self::ageRanges()];
         $s->seed('sizes', $sizes, ['name']);
 
         $s->seed('garment-parts', array_map(fn (array $p) => ['code' => $p[0], 'name' => $p[1], 'fabric_group' => $p[2], 'is_body' => $p[3], 'is_circular' => $p[4]], [

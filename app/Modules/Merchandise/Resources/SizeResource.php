@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Merchandise\Resources;
 
+use App\Modules\Erp\Support\RefusesDeleteWhenUsed;
 use App\Modules\Merchandise\Models\Size;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\Rule;
@@ -13,6 +14,9 @@ use Illuminate\Validation\Rule;
  */
 class SizeResource extends MasterResource
 {
+    // A size other records point at is not deleted (some keys are nullOnDelete and would be blanked).
+    use RefusesDeleteWhenUsed;
+
     public function key(): string
     {
         return 'sizes';

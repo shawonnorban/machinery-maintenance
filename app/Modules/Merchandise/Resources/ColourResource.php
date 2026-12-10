@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Merchandise\Resources;
 
+use App\Modules\Erp\Support\RefusesDeleteWhenUsed;
 use App\Modules\DyeHouse\Models\DyeColourGroup;
 use App\Modules\Merchandise\Models\Colour;
 use Illuminate\Database\Eloquent\Model;
@@ -14,6 +15,9 @@ use Illuminate\Validation\Rule;
  */
 class ColourResource extends MasterResource
 {
+    // A colour other records point at is not deleted (some keys are nullOnDelete and would be blanked).
+    use RefusesDeleteWhenUsed;
+
     public function key(): string
     {
         return 'colours';

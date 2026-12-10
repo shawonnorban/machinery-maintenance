@@ -16,12 +16,14 @@
             "fabric-compositions": "ফ্যাব্রিক কম্পোজিশন",
             "parts": "পার্টস",
             "yarn-counts": "ইয়ার্ন কাউন্ট",
-            "yarn-compositions": "ইয়ার্ন কম্পোজিশন"
+            "yarn-compositions": "ইয়ার্ন কম্পোজিশন",
+            "colours": "কালার",
+            "sizes": "সাইজ"
         },
         "descriptions": {
             "requisition-column-setup": "রিকুইজিশনের কলাম, ফর্মুলা আর রং, আর কোন কলাম নিট বা ওভেনের।",
             "acc-budget-column-setup": "এক্সেসরিজ BOM ওয়ার্কশিট: কলাম, ফর্মুলা আর রং, আর প্রতিটা ইউনিটের Cost/Pc বের করার Unit Cost Rules।",
-            "master-data": "মডিউলের নিজের তালিকা: এক্সেসরিজ আইটেম আর রিকুইজিশনের Order Type, Item, Wash Type, Fabric Type, Fabric Composition, GSM, Sustainability, Parts, Yarn Type, Yarn Count, Yarn Composition ও Additional Process।",
+            "master-data": "মডিউলের নিজের তালিকা: এক্সেসরিজ আইটেম আর রিকুইজিশনের Colour, Size, Order Type, Item, Wash Type, Fabric Type, Fabric Composition, GSM, Sustainability, Parts, Yarn Type, Yarn Count, Yarn Composition ও Additional Process।",
             "accessory-items": "BOM-এর লাইনে যে এক্সেসরিজ বাছা হয়: কোড, নাম, ক্যাটাগরি আর সাধারণত যে এককে কেনা হয়।",
             "yarn-types": "নিট রিকুইজিশনের লাইনে যে সুতার ধরন লাগে।",
             "wash-types": "রিকুইজিশনের লাইনে গার্মেন্টের যে ওয়াশ লেখা হয়।",
@@ -34,7 +36,9 @@
             "fabric-compositions": "ফ্যাব্রিকের ফাইবার যেমন লেখা হয় (95% Cotton 5% Elastane …)।",
             "parts": "গার্মেন্টের যে অংশে ফ্যাব্রিক যায় (Body, Neck Rib, Armhole Binding + Neck …)।",
             "yarn-counts": "নিট রিকুইজিশনের লাইনে যে সুতার কাউন্ট বাছা হয় (30/1 Ne, 28S, 40D, 100D/36F …)।",
-            "yarn-compositions": "সুতা Norban যেভাবে লেখে (Siro 50/50 [ 50% BCI Cotton-50% Recycled Polyester ] …)।"
+            "yarn-compositions": "সুতা Norban যেভাবে লেখে (Siro 50/50 [ 50% BCI Cotton-50% Recycled Polyester ] …)।",
+            "colours": "Order Color লাইনে যে কালার বাছা হয়: এখানে যোগ, বন্ধ বা মুছুন। Merchandise Desk-এর একই Colour master।",
+            "sizes": "Order Color লাইনে যে সাইজ টিক দেওয়া হয়, গ্রুপ ধরে এখানে দেওয়া ক্রমে দেখায়। Merchandise Desk-এর একই Size master।"
         },
         "acc": {
             "title": "এক্সেসরিজ আইটেম",
@@ -153,6 +157,36 @@
             "edit": "ইয়ার্ন কম্পোজিশন এডিট",
             "required": "নাম দিতে হবে।"
         },
+        "colour": {
+            "title": "কালার",
+            "subtitle": ":count-টির মধ্যে :active-টি চালু।",
+            "search": "খুঁজুন…",
+            "add": "কালার যোগ করুন",
+            "new": "নতুন কালার",
+            "edit": "কালার এডিট",
+            "required": "নাম আর কালারের ধরন লাগবে। অন্য কোথাও ব্যবহার হওয়া কালার মোছা যায় না, বন্ধ করে দিন।"
+        },
+        "size": {
+            "title": "সাইজ",
+            "subtitle": ":count-টির মধ্যে :active-টি চালু।",
+            "search": "খুঁজুন…",
+            "add": "সাইজ যোগ করুন",
+            "new": "নতুন সাইজ",
+            "edit": "সাইজ এডিট",
+            "required": "নাম লাগবে। সাইজ গ্রুপ ধরে (অক্ষর, সংখ্যা, বয়স), তারপর এখানে দেওয়া ক্রমে দেখায়।"
+        },
+        "ctype": {
+            "SOLID": "Solid",
+            "MELANGE": "Melange",
+            "YARN_DYED": "Yarn Dyed",
+            "AOP": "AOP",
+            "STRIPE": "Stripe"
+        },
+        "sgroup": {
+            "LETTER": "অক্ষর (S, M, L)",
+            "NUMERIC": "সংখ্যা (28, 30)",
+            "AGE": "বয়স (2-3Y)"
+        },
         "status": {
             "all": "সব",
             "active": "চালু",
@@ -165,6 +199,10 @@
             "uom": "একক",
             "description": "বিবরণ",
             "sort_order": "তালিকায় ক্রম",
+            "colour_type": "কালারের ধরন",
+            "pantone_no": "Pantone No",
+            "size_group": "সাইজ গ্রুপ",
+            "display_order": "তালিকায় ক্রম",
             "active": "চালু",
             "status": "অবস্থা"
         },

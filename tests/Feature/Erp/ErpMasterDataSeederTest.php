@@ -67,7 +67,7 @@ class ErpMasterDataSeederTest extends TestCase
         $buyers = DB::table('buyers')->where('company_id', $this->delta->id)->count();
         $this->assertGreaterThan(7, $buyers);
         $this->assertEquals(
-            ['buyers' => $buyers, 'colours' => 20, 'sizes' => 20, 'material-suppliers' => 8, 'planning-lines' => 8, 'dye-machines' => 8, 'knit-machines' => 8, 'fin-machines' => 8, 'hr-holidays' => 9],
+            ['buyers' => $buyers, 'colours' => 20, 'sizes' => 35, 'material-suppliers' => 8, 'planning-lines' => 8, 'dye-machines' => 8, 'knit-machines' => 8, 'fin-machines' => 8, 'hr-holidays' => 9],
             array_intersect_key($created, array_flip(['buyers', 'colours', 'sizes', 'material-suppliers', 'planning-lines', 'dye-machines', 'knit-machines', 'fin-machines', 'hr-holidays'])),
         );
         $this->assertGreaterThan(500, array_sum($created));

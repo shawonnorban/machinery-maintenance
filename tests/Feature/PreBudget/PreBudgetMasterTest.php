@@ -77,6 +77,31 @@ class PreBudgetMasterTest extends TestCase
         $this->as()->deleteJson("/api/v1/erp/pb-accessory-items/{$id}")->assertStatus(405);
     }
 
+    public function test_colours_and_sizes_are_added_and_deleted_from_pre_budget_unless_in_use(): void
+    {
+        // Something that points at a colour and blanks it on delete (as Dye House and Cutting do).
+        DB::statement('create table test_colour_refs (id serial primary key, colour_id char(26) null references colours(id) on delete set null)');
+
+        $navy = $this->as()->postJson('/api/v1/erp/pb-colours', ['name' => 'Navy', 'colour_type' => 'SOLID', 'pantone_no' => '19-4024'])->assertCreated()->json('data.id');
+        $black = $this->as()->postJson('/api/v1/erp/pb-colours', ['name' => 'Black', 'colour_type' => 'SOLID'])->assertCreated()->json('data.id');
+        $this->as()->postJson('/api/v1/erp/pb-colours', ['name' => 'navy', 'colour_type' => 'SOLID'])->assertUnprocessable()->assertJsonValidationErrors('name');
+        $xs = $this->as()->postJson('/api/v1/erp/pb-sizes', ['name' => 'XS', 'size_group' => 'LETTER', 'display_order' => 1])->assertCreated()->json('data.id');
+
+        // One master with Merchandise Desk: the same rows on both screens, and on the Order Color line.
+        $this->assertEqualsCanonicalizing(['Navy', 'Black'], collect($this->as()->getJson('/api/v1/erp/colours')->assertOk()->json('data'))->pluck('name')->all());
+        $this->assertSame(['XS'], collect($this->as()->getJson('/api/v1/erp/sizes')->assertOk()->json('data'))->pluck('name')->all());
+
+        // Deleted while nothing points at it; refused (and nothing blanked) while something does.
+        DB::table('test_colour_refs')->insert(['colour_id' => $navy]);
+        $this->as()->deleteJson("/api/v1/erp/pb-colours/{$navy}")->assertUnprocessable()->assertJsonValidationErrors('id');
+        $this->assertSame($navy, DB::table('test_colour_refs')->value('colour_id'));
+        $this->as()->deleteJson("/api/v1/erp/colours/{$navy}")->assertUnprocessable(); // Merchandise Desk's screen guards it too
+        $this->as()->deleteJson("/api/v1/erp/pb-colours/{$black}")->assertNoContent();
+        $this->as()->deleteJson("/api/v1/erp/pb-sizes/{$xs}")->assertNoContent();
+        $this->assertSame(['Navy'], DB::table('colours')->pluck('name')->all());
+        $this->assertSame(0, DB::table('sizes')->count());
+    }
+
     public function test_norbans_lists_are_brought_in_once(): void
     {
         $data = json_decode((string) file_get_contents(base_path('app/Modules/PreBudget/Database/Data/norban_masters.json')), true);

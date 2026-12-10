@@ -18,6 +18,10 @@ import * as actions from "./actions";
  *    Composition, Additional Process) — one tab each (?tab=). Each is one card: All / Active / Inactive pills,
  *    an Add dialog, Edit, and a Status switch that saves at once. Nothing is
  *    deleted; a value is switched off so a requisition that picked it keeps it.
+ *  - Colour and Size (user, 2026-12-10): the Order Color line's colours and
+ *    sizes, on the company's Colour / Size master (the same lists Merchandise
+ *    Desk keeps). These may be deleted too — a requisition keeps the colour's
+ *    name as written — unless another record still points at the row.
  */
 
 const STATUSES = ["all", "active", "inactive"];
@@ -58,6 +62,7 @@ function listScreen(config) {
         // Paged and sortable: Norban's lists run to hundreds (Parts 955, Yarn Composition 718).
         columns={[...config.columns({ m }), { key: "active", label: m("f.status"), type: "toggle", action: canManage ? actions.setActive.bind(null, config.resource) : undefined }]}
         edit={canManage ? { fields, action: actions.updateResource.bind(null, config.resource), title: m(`${config.key}.edit`), submitLabel: m("save") } : undefined}
+        remove={canManage && config.deletable ? actions.deleteResource.bind(null, config.resource) : undefined}
       />
     );
   };
@@ -101,10 +106,55 @@ const accessoryItems = listScreen({
   ],
 });
 
+const choices = (m, group, values) => values.map((v) => ({ value: v, label: m(`${group}.${v}`) }));
+const COLOUR_TYPES = ["SOLID", "MELANGE", "YARN_DYED", "AOP", "STRIPE"];
+const SIZE_GROUPS = ["LETTER", "NUMERIC", "AGE"];
+
+const colours = listScreen({
+  resource: "pb-colours",
+  screen: "colours",
+  key: "colour",
+  deletable: true,
+  fields: ({ m }) => [
+    field(m, "name", { required: true }),
+    field(m, "colour_type", { type: "select", required: true, options: choices(m, "ctype", COLOUR_TYPES), default: "SOLID" }),
+    field(m, "code"),
+    field(m, "pantone_no"),
+    active(m),
+  ],
+  columns: ({ m }) => [
+    { key: "name", label: m("f.name") },
+    { key: "colour_type", label: m("f.colour_type"), type: "badge", labels: Object.fromEntries(COLOUR_TYPES.map((v) => [v, m(`ctype.${v}`)])) },
+    { key: "code", label: m("f.code"), type: "mono" },
+    { key: "pantone_no", label: m("f.pantone_no") },
+  ],
+});
+
+const sizes = listScreen({
+  resource: "pb-sizes",
+  screen: "sizes",
+  key: "size",
+  deletable: true,
+  fields: ({ m }) => [
+    field(m, "name", { required: true }),
+    field(m, "size_group", { type: "select", options: [{ value: "", label: "—" }, ...choices(m, "sgroup", SIZE_GROUPS)] }),
+    field(m, "display_order", { type: "number", default: 0 }),
+    active(m),
+  ],
+  columns: ({ m }) => [
+    { key: "name", label: m("f.name") },
+    { key: "size_group", label: m("f.size_group"), type: "badge", labels: Object.fromEntries(SIZE_GROUPS.map((v) => [v, m(`sgroup.${v}`)])) },
+    { key: "display_order", label: m("f.display_order"), type: "number", align: "right" },
+  ],
+});
+
 /** The lists of Pre-Budget Master Data, in tab order. */
 // The requisition's own lists in its column order (Norban's, user 2026-11-20), the Accessories Items first.
 const LISTS = {
   "accessory-items": accessoryItems,
+  // The Order Color line's colours and sizes: the requisition's first column.
+  colours,
+  sizes,
   "order-types": simpleList("pb-order-types", "order-types", "order"),
   items: simpleList("pb-items", "items", "item"),
   "wash-types": simpleList("pb-wash-types", "wash-types", "wash"),

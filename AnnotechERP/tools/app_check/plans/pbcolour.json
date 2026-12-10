@@ -1,0 +1,80 @@
+[
+ {
+  "goto": "/pre-budget-master/master-data?tab=colours"
+ },
+ {
+  "wait": 25000
+ },
+ {
+  "shot": "colours"
+ },
+ {
+  "click": "role=button[name='Add colour']"
+ },
+ {
+  "wait": 1500
+ },
+ {
+  "fill": "Name",
+  "sel": "[role=dialog] input:not([type=checkbox]):not([type=hidden]) >> nth=0",
+  "text": "Coral Pink"
+ },
+ {
+  "fill": "Pantone No",
+  "sel": "[role=dialog] input:not([type=checkbox]):not([type=hidden]) >> nth=2",
+  "text": "16-1546"
+ },
+ {
+  "shot": "colour_dialog"
+ },
+ {
+  "click": "[role=dialog] button[type=submit]"
+ },
+ {
+  "wait": 20000
+ },
+ {
+  "see": "Coral Pink",
+  "as": "colourSaved"
+ },
+ {
+  "goto": "/pre-budget-master/master-data?tab=sizes"
+ },
+ {
+  "wait": 15000
+ },
+ {
+  "click": "role=button[name='Add size']"
+ },
+ {
+  "wait": 1500
+ },
+ {
+  "fill": "Name",
+  "sel": "[role=dialog] input:not([type=checkbox]):not([type=hidden]) >> nth=0",
+  "text": "4XL"
+ },
+ {
+  "pick": "Size Group",
+  "sel": "[role=dialog] [data-slot='select-trigger']",
+  "option": "Letter"
+ },
+ {
+  "fill": "Order",
+  "sel": "[role=dialog] input[type=number] >> nth=0",
+  "text": "9"
+ },
+ {
+  "click": "[role=dialog] button[type=submit]"
+ },
+ {
+  "wait": 20000
+ },
+ {
+  "see": "4XL",
+  "as": "sizeSaved"
+ },
+ {
+  "shot": "sizes"
+ }
+]

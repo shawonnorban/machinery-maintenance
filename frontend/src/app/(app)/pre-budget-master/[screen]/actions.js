@@ -6,7 +6,8 @@ import { ApiError } from "@/lib/api-error";
 
 /*
  * Pre-Budget → Master Data (AnnotechERP 33/34): the screen kit's resources —
- * add, edit, and the Status switch.
+ * add, edit, the Status switch, and delete (Colour and Size only, 2026-12-10;
+ * the API refuses a row still in use).
  */
 
 function fail(error) {
@@ -55,4 +56,13 @@ async function setActive(resource, id, active) {
   }
 }
 
-export { createResource, updateResource, setActive };
+async function deleteResource(resource, id) {
+  try {
+    await apiFetch(`/erp/${resource}/${id}`, { method: "DELETE" });
+    return done();
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+export { createResource, updateResource, setActive, deleteResource };

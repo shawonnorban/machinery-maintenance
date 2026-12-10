@@ -156,7 +156,9 @@ use App\Modules\MaterialProcurement\Resources\MaterialSupplierResource;
 use App\Modules\PreBudget\Resources\AdditionalProcessResource;
 use App\Modules\PreBudget\Resources\GsmResource;
 use App\Modules\PreBudget\Resources\OrderTypeResource;
+use App\Modules\PreBudget\Resources\PbColourResource;
 use App\Modules\PreBudget\Resources\PbItemResource;
+use App\Modules\PreBudget\Resources\PbSizeResource;
 use App\Modules\PreBudget\Resources\PbFabricTypeResource;
 use App\Modules\PreBudget\Resources\PbFabricCompositionResource;
 use App\Modules\PreBudget\Resources\PbYarnCompositionResource;
@@ -326,6 +328,8 @@ class ResourceRegistry
         PbYarnCompositionResource::class,
         PbPartResource::class,
         PbYarnCountResource::class,
+        PbColourResource::class,
+        PbSizeResource::class,
         // General Store → Master Data (AnnotechERP 10/01).
         StoreCategoryResource::class,
         StoreItemResource::class,
