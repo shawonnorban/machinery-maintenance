@@ -113,6 +113,10 @@ class RequisitionTest extends TestCase
         // A draft can be deleted.
         $no = $this->as()->postJson('/api/v1/pre-budget/drafts', ['client_key' => 'page-2', 'rows' => [['values' => ['style' => 'x']]]])->json('data.draft_no');
         $this->assertSame(2, $no);
+        // An Order Color cell (its lines of a colour and sizes) is kept, alone in its row too (2026-12-11: it was dropped).
+        $lines = [['color' => 'Red', 'sizes' => ['S', 'M']], ['color' => 'Navy', 'sizes' => []]];
+        $this->as()->postJson('/api/v1/pre-budget/drafts', ['draft_no' => $no, 'rows' => [['values' => ['order_color' => $lines]]]])->assertOk();
+        $this->assertSame($lines, $this->as()->getJson("/api/v1/pre-budget/drafts/{$no}")->assertOk()->json('data.rows.0.values.order_color'));
         $this->as()->deleteJson("/api/v1/pre-budget/drafts/{$no}")->assertOk();
         $this->as()->getJson("/api/v1/pre-budget/drafts/{$no}")->assertNotFound();
     }

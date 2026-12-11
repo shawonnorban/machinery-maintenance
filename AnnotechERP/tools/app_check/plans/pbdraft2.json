@@ -1,0 +1,6 @@
+[
+ {"goto": "/pre-budget/add-requisition?draft=27"},
+ {"wait": 25000},
+ {"see": "Coral Pink", "as": "colourBack"},
+ {"shot": "reopened"}
+]

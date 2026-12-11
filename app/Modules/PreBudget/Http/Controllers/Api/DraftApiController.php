@@ -122,11 +122,46 @@ class DraftApiController extends ApiController
 
     /**
      * Rows as typed, nothing checked (a draft may be half done or wrong): rows
-     * with nothing typed are dropped, a value is text, a number or a list of
-     * text, kept to a sensible length.
+     * with nothing typed are dropped, a value is text, a number, a list of
+     * text, or a list of small records — an Order Color cell's lines
+     * [{color, sizes: [..]}] (2026-12-11: those were dropped, so a draft lost
+     * its colours, or had "nothing to save" when the colour was all typed) —
+     * kept to a sensible length and depth.
      *
      * @return list<array{values: array<string, mixed>, artwork_url: ?string}>
      */
+    /**
+     * One typed value as a draft keeps it: text cut to length, numbers and yes/no as they are, a list or a
+     * record looked into two levels deep. In a list an empty item is dropped; a record keeps its keys (an
+     * Order Color line with no sizes yet keeps `sizes: []`, as the sheet reads it).
+     */
+    private static function keep(mixed $v, int $depth = 0): mixed
+    {
+        if (is_string($v)) {
+            return mb_substr($v, 0, $depth === 0 ? 5000 : 500);
+        }
+        if (is_int($v) || is_float($v) || is_bool($v)) {
+            return $v;
+        }
+        if (! is_array($v) || $depth > 2) {
+            return null;
+        }
+        $list = array_is_list($v);
+        $out = [];
+        foreach (array_slice($v, 0, 300, true) as $k => $x) {
+            $x = self::keep($x, $depth + 1);
+            if ($list) {
+                if ($x !== null && $x !== '' && $x !== []) {
+                    $out[] = $x;
+                }
+            } elseif ($x !== null) {
+                $out[mb_substr((string) $k, 0, 64)] = $x;
+            }
+        }
+
+        return $out;
+    }
+
     public static function clean(array $rows): array
     {
         $out = [];
@@ -134,13 +169,7 @@ class DraftApiController extends ApiController
             $values = [];
             foreach ((array) ($row['values'] ?? []) as $k => $v) {
                 $k = mb_substr((string) $k, 0, 64);
-                if (is_array($v)) {
-                    $v = array_values(array_filter(array_map(fn ($x) => is_scalar($x) ? mb_substr((string) $x, 0, 500) : null, $v), fn ($x) => $x !== null && $x !== ''));
-                } elseif (is_string($v)) {
-                    $v = mb_substr($v, 0, 5000);
-                } elseif (! is_int($v) && ! is_float($v) && ! is_bool($v)) {
-                    $v = null;
-                }
+                $v = self::keep($v);
                 if ($v !== null && $v !== '' && $v !== []) {
                     $values[$k] = $v;
                 }
