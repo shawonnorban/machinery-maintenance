@@ -218,9 +218,11 @@ class BudgetTest extends TestCase
         $this->as()->patchJson("/api/v1/pre-budget/budgets/{$no}", ['version' => $b['version'], 'suppliers' => ['YARN' => ['Not a supplier']]])->assertUnprocessable();
         $saved = $this->as()->patchJson("/api/v1/pre-budget/budgets/{$no}", [
             'version' => $b['version'], 'contract_no' => 'NCL/C&A/033', 'discount_percent' => 3, 'suppliers' => ['YARN' => ['Huatai Textile']],
-            'lines' => [['section' => 'YARN', 'key' => $key, 'pi_qty' => 1800, 'supplier_prices' => ['Huatai Textile' => 3.2], 'shortage_action' => 'PURCHASE', 'remarks' => 'LC open']],
+            'lines' => [['section' => 'YARN', 'key' => $key, 'need_to_purchase' => 5000, 'pi_qty' => 1800, 'supplier_prices' => ['Huatai Textile' => 3.2], 'shortage_action' => 'PURCHASE', 'remarks' => 'LC open']],
         ])->assertOk()->json('data');
         $line = $saved['sections']['YARN']['lines'][0];
+        // Need to Purchase is read only (2026-12-20): a value sent for it is not kept; it stays Total Req less stock.
+        $this->assertEquals([1811, false], [$line['need_to_purchase'], $line['need_typed']]);
         $this->assertEquals(3.2, $line['price']);          // no price typed: the lowest supplier price
         $this->assertEquals(5760, $line['value']);          // 1800 kg × 3.20
         $this->assertEquals(-11, $line['excess']);          // 1800 − 1811

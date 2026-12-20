@@ -185,7 +185,7 @@ class BudgetApiController extends ApiController
     /**
      * Save what was typed. Body: version, contract_no, discount_percent,
      * suppliers {YARN: [names], WOVEN: [names]}, lines[] of {section, key,
-     * need_to_purchase, pi_qty, price, supplier_prices {name: price},
+     * pi_qty, price, supplier_prices {name: price} (need_to_purchase is read only, ignored),
      * shortage_action, remarks} — a blank Need / PI Qty / Price goes back to
      * the worked-out one.
      */
@@ -223,7 +223,8 @@ class BudgetApiController extends ApiController
             $existing = $b->lines()->get()->keyBy(fn (PbBudgetLine $l) => $l->section.'|'.$l->line_key);
             foreach ($data['lines'] ?? [] as $line) {
                 $fields = [
-                    'need_to_purchase' => self::numOrNull($line['need_to_purchase'] ?? null), 'pi_qty' => self::numOrNull($line['pi_qty'] ?? null),
+                    // Need to Purchase is read only (user, 2026-12-20): always worked out (Total Req less Use from Stock), never kept as typed.
+                    'need_to_purchase' => null, 'pi_qty' => self::numOrNull($line['pi_qty'] ?? null),
                     'price' => self::numOrNull($line['price'] ?? null), 'shortage_action' => $line['shortage_action'] ?? null, 'remarks' => trim((string) ($line['remarks'] ?? '')) ?: null,
                     'supplier_prices' => array_filter(array_map(fn ($p) => self::numOrNull($p), $line['supplier_prices'] ?? []), fn ($p) => $p !== null) ?: null,
                 ];

@@ -1,0 +1,6 @@
+[
+ {"goto": "/pre-budget/create-budget?budget=PB-CNA-1126-0007"},
+ {"wait": 30000},
+ {"js": "(()=>{const th=[...document.querySelectorAll('th')].find(h=>/Need to Purchase/i.test(h.textContent));if(!th)return 'no header';th.scrollIntoView({block:'center'});const row=th.closest('table').querySelector('tbody tr');const idx=[...th.parentElement.children].indexOf(th);const td=row.children[idx];return {text:td.textContent.trim(),inputs:td.querySelectorAll('input').length}})()", "as": "needCell"},
+ {"shot": "need"}
+]

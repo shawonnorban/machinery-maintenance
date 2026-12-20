@@ -1,0 +1,16 @@
+[
+ {"goto": "/pre-budget/add-requisition"},
+ {"wait": 30000},
+ {"click": "button:has-text('Full Screen')"},
+ {"wait": 1500},
+ {"js": "(()=>{const th=[...document.querySelectorAll('th')].find(h=>h.textContent.trim().toUpperCase().startsWith('ORDER COLOR'));const r=th.getBoundingClientRect();const td=[...document.querySelectorAll('td[data-cell^=\"0:\"]')].find(c=>{const b=c.getBoundingClientRect();return b.left<r.left+r.width/2&&b.right>r.left+r.width/2});td.scrollIntoView({block:'center',inline:'center'});td.dispatchEvent(new MouseEvent('click',{bubbles:true}));td.dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));return td.getAttribute('data-cell')})()", "as": "colourCell"},
+ {"wait": 2000},
+ {"js": "(()=>{const d=document.querySelector('[role=dialog]');if(!d)return 'no dialog';const b=d.getBoundingClientRect();const top=document.elementFromPoint(b.left+b.width/2,b.top+30);return d.contains(top)?'dialog on top':'covered by '+(top?.className||top?.tagName)})()", "as": "colourOnTop"},
+ {"shot": "colour_full"},
+ {"press": "Escape"},
+ {"wait": 1000},
+ {"js": "(()=>{const th=[...document.querySelectorAll('th')].find(h=>h.textContent.trim().toUpperCase().startsWith('JOB NO'));if(!th)return 'no job header';th.scrollIntoView({inline:'center'});const r=th.getBoundingClientRect();const td=[...document.querySelectorAll('td[data-cell^=\"0:\"]')].find(c=>{const b=c.getBoundingClientRect();return b.left<r.left+r.width/2&&b.right>r.left+r.width/2});if(!td)return 'no cell';td.dispatchEvent(new MouseEvent('click',{bubbles:true}));td.dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));return td.getAttribute('data-cell')})()", "as": "jobCell"},
+ {"wait": 2500},
+ {"js": "(()=>{const d=document.querySelector('[role=dialog]');if(!d)return 'no dialog';const b=d.getBoundingClientRect();const top=document.elementFromPoint(b.left+b.width/2,b.top+30);return d.contains(top)?'dialog on top':'covered by '+(top?.className||top?.tagName)})()", "as": "jobOnTop"},
+ {"shot": "job_full"}
+]

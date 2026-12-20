@@ -285,7 +285,8 @@ function BudgetPage({ budgets, budget, act, embedded = false }) {
         const [section, ...rest] = id.split("|");
         return {
           section, key: rest.join("|"),
-          need_to_purchase: num(tp.need_to_purchase), pi_qty: num(tp.pi_qty), price: num(tp.price),
+          // Need to Purchase is never typed (read only, 2026-12-20): the server works it out.
+          need_to_purchase: null, pi_qty: num(tp.pi_qty), price: num(tp.price),
           supplier_prices: Object.fromEntries(Object.entries(tp.supplier_prices ?? {}).filter(([name, v]) => suppliers[section].includes(name) && num(v) !== null).map(([name, v]) => [name, num(v)])),
           shortage_action: tp.shortage_action || null, remarks: tp.remarks || null,
         };
@@ -741,7 +742,8 @@ function LineTable({ section, t, editable, lines, totals, suppliers, options, on
                 )}
                 <td className={cn(cell, "text-right tabular-nums")}>{q(l.total_req)} {unit}</td>
                 <td className={cn(cell, "text-center text-foreground-subtle")}>{l.stock_qty ? `${n(l.stock_qty)} ${unit} | ${money(l.stock_value)}` : "—"}</td>
-                <td className={cell}><input className={cn(input, "bg-[#f2f2f2]")} disabled={!editable} value={l.tp.need_to_purchase} placeholder={String(toWhole(Math.max(l.total_req - l.stock_qty, 0)))} onChange={(e) => onEdit(l.key, { need_to_purchase: e.target.value })} aria-label={t("budget.f.need", { unit })} /></td>
+                {/* Read only (user, 2026-12-20): Total Req less Use from Stock, worked out — what to buy is set in PI Qty. */}
+                <td className={cn(cell, "bg-[#f2f2f2] text-right tabular-nums")} aria-label={t("budget.f.need", { unit })}>{q(l.need)} {unit}</td>
                 <td className={cn(cell, "bg-[#dceaf7]")}><input className={input} disabled={!editable} value={l.tp.pi_qty} placeholder={String(l.need)} onChange={(e) => onEdit(l.key, { pi_qty: e.target.value })} aria-label={t("budget.f.pi_qty", { unit })} /></td>
                 <td className={cn(cell, "bg-[#dceaf7] text-right tabular-nums")}>{q(l.stockPurchase)} {unit}</td>
                 <td className={cn(cell, "text-center tabular-nums")}>

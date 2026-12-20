@@ -1,0 +1,49 @@
+[
+ {
+  "goto": "/pre-budget/add-requisition"
+ },
+ {
+  "wait": 30000
+ },
+ {
+  "js": "(()=>{const th=[...document.querySelectorAll('th')].find(h=>h.textContent.trim().toUpperCase().startsWith('ORDER COLOR'));th.scrollIntoView({inline:'center'});const r=th.getBoundingClientRect();const td=[...document.querySelectorAll('td[data-cell^=\"0:\"]')].find(c=>{const b=c.getBoundingClientRect();return b.left<r.left+r.width/2&&b.right>r.left+r.width/2});td.dispatchEvent(new MouseEvent('click',{bubbles:true}));return td.getAttribute('data-cell')})()",
+  "as": "clicked"
+ },
+ {
+  "wait": 2000
+ },
+ {
+  "js": "!!document.querySelector('[role=dialog]')",
+  "as": "dialogOnSingleClick"
+ },
+ {
+  "click": "[role=dialog] input[role=combobox] >> nth=0"
+ },
+ {
+  "type": "bl"
+ },
+ {
+  "wait": 800
+ },
+ {
+  "js": "(()=>{const l=document.querySelector('ul[role=listbox]');if(!l)return 'no list';return {radius:getComputedStyle(l).borderRadius,items:[...l.querySelectorAll('li')].map(x=>x.textContent).slice(0,6)}})()",
+  "as": "list"
+ },
+ {
+  "shot": "suggest_open"
+ },
+ {
+  "click": "ul[role=listbox] li:text-is('Black')"
+ },
+ {
+  "wait": 500
+ },
+ {
+  "js": "document.querySelector('[role=dialog] input[role=combobox]').value",
+  "as": "picked"
+ },
+ {
+  "js": "!!document.querySelector('[role=dialog]')",
+  "as": "dialogStillOpen"
+ }
+]

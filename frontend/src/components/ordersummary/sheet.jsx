@@ -8,6 +8,7 @@ import { ArrowLeft, CheckCircle2, Copy, CopyPlus, FileSpreadsheet, Filter, Link2
 import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SuggestInput } from "@/components/ui/suggest-input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Modal } from "@/components/ui/modal";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -486,16 +487,11 @@ function Sheet({ mode, meta, data, queryString, act, config }) {
     if (nos.length) toast.add({ title: t("sheet.job_factory_changed", { g, nos: nos.join(", ") }), type: "warning" });
   };
   useLayoutEffect(() => {
-    live.current = { rows, shown, cellOpen, setCell, move, active, jobWarn, jobCol: cfg.jobNo?.column ?? null };
+    live.current = { rows, shown, cellOpen, setCell, move, active, jobWarn, jobCol: cfg.jobNo?.column ?? null, singleClick: !!cfg.singleClickEdit };
   });
   // One click only marks the cell (user, 2026-12-04, as in Excel): arrows, Ctrl+C / Ctrl+V and Delete act on
   // it, typing starts editing it. A double click (or Enter / F2) opens it for editing — a dropdown's list, a
-  // dialog cell's dialog.
-  const onCell = useCallback((ri, ci) => {
-    setActive({ row: ri, col: ci });
-    setEditing(false);
-    grid.current?.focus();
-  }, []);
+  // dialog cell's dialog. A sheet with `singleClickEdit` (Requisition, user 2026-12-20) opens it on the one click.
   const onCellEdit = useCallback((ri, ci) => {
     const { rows: rs, shown: sh, cellOpen: open } = live.current;
     const c = sh[ci];
@@ -504,6 +500,12 @@ function Sheet({ mode, meta, data, queryString, act, config }) {
     if (c?.type === "documents") return setDocsFor(rs[ri]?.key ?? null);
     if (c && open(rs[ri], c) && c.type !== "image") setEditing(true);
   }, []);
+  const onCell = useCallback((ri, ci) => {
+    setActive({ row: ri, col: ci });
+    setEditing(false);
+    grid.current?.focus();
+    if (live.current.singleClick) onCellEdit(ri, ci);
+  }, [onCellEdit]);
   const onDocs = useCallback((ri) => setDocsFor(live.current.rows[ri]?.key ?? null), []);
   /**
    * A file added to or taken off a row: a new row keeps the list with its other cells (saved with them); a saved
@@ -777,7 +779,9 @@ function Sheet({ mode, meta, data, queryString, act, config }) {
   return (
     <SheetConfig.Provider value={cfg}>
       <JobNoCache.Provider value={jobCache}>
-    <div className={cn("flex flex-col gap-3 text-[12px]", full && "fixed top-0 right-0 bottom-0 z-[60] overflow-hidden bg-background p-2")} style={full ? { left: panel } : undefined}>
+    {/* Full Screen at z-45: over the app's own page (top bar, sidebar, chat dock ≤ z-40) and under every pop-up (z-50
+        — Order Color, JOB No, lists, dates, selects), which opened behind it at z-60 (user, 2026-12-20). */}
+    <div className={cn("flex flex-col gap-3 text-[12px]", full && "fixed top-0 right-0 bottom-0 z-[45] overflow-hidden bg-background p-2")} style={full ? { left: panel } : undefined}>
       <section className="rounded-lg border border-border bg-surface">
         <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
           {mode === "new" ? (
@@ -813,7 +817,7 @@ function Sheet({ mode, meta, data, queryString, act, config }) {
                         : (draftStatus.message ?? cfg.draft.words.failed)}
                 </span>
               ) : null}
-              <span className="ml-1 text-foreground-muted">{drafting ? cfg.draft.words.hint : t("sheet.hint_new")}</span>
+              <span className="ml-1 text-foreground-muted">{drafting ? cfg.draft.words.hint : t(cfg.singleClickEdit ? "sheet.hint_new_click" : "sheet.hint_new")}</span>
             </>
           ) : editingRows ? (
             <>
@@ -824,7 +828,7 @@ function Sheet({ mode, meta, data, queryString, act, config }) {
                 <X /> {t("sheet.cancel_edit")}
               </Button>
               <span className="ml-1 rounded bg-warning-subtle px-2 py-0.5 font-semibold text-warning">{t("sheet.editing_n", { n: editingRows })}</span>
-              <span className="text-foreground-muted">{t("sheet.hint_edit")}</span>
+              <span className="text-foreground-muted">{t(cfg.singleClickEdit ? "sheet.hint_edit_click" : "sheet.hint_edit")}</span>
             </>
           ) : (
             <>
@@ -1483,29 +1487,22 @@ function CellEditor({ column, value, seed, options, sizes = [], job = null, comp
   if (companion) {
     return <CompanionEditor column={column} value={value} by={by} companion={companion} onDone={onDone} />;
   }
-  const list = column.type === "multi" && options.length ? `os-opt-${column.key}` : undefined;
+  // A list column typed into: the app's own suggestion list, not the browser's datalist (user, 2026-12-20).
+  if (column.type === "multi" && options.length) {
+    return <SuggestInput plain ref={ref} className={cls} options={options.map((o) => o.value)} value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={keys} onKeyUp={arm} onBlur={() => armed.current && onDone(draft)} />;
+  }
   return (
-    <>
-      <input
-        ref={ref}
-        className={cls}
-        type={column.type === "date" ? "date" : "text"}
-        inputMode={["number", "money", "percent", "days"].includes(column.type) ? "decimal" : undefined}
-        value={draft}
-        list={list}
-        onChange={(e) => setDraft(e.target.value)}
-        onKeyDown={keys}
-        onKeyUp={arm}
-        onBlur={() => armed.current && onDone(draft)}
-      />
-      {list ? (
-        <datalist id={list}>
-          {options.map((o) => (
-            <option key={o.value} value={o.value} />
-          ))}
-        </datalist>
-      ) : null}
-    </>
+    <input
+      ref={ref}
+      className={cls}
+      type={column.type === "date" ? "date" : "text"}
+      inputMode={["number", "money", "percent", "days"].includes(column.type) ? "decimal" : undefined}
+      value={draft}
+      onChange={(e) => setDraft(e.target.value)}
+      onKeyDown={keys}
+      onKeyUp={arm}
+      onBlur={() => armed.current && onDone(draft)}
+    />
   );
 }
 
@@ -1518,7 +1515,7 @@ function CellEditor({ column, value, seed, options, sizes = [], job = null, comp
  */
 function ColorSizeEditor({ column, value, seed, colours, sizes, onDone }) {
   const t = useT("ordersummary");
-  const listId = useId();
+  const colourNames = useMemo(() => colours.map((o) => o.value), [colours]);
   const first = useRef(null);
   const [lines, setLines] = useState(() => {
     const out = (Array.isArray(value) ? value : []).map((l) => ({ color: String(l?.color ?? ""), sizes: Array.isArray(l?.sizes) ? [...l.sizes] : [] }));
@@ -1572,7 +1569,7 @@ function ColorSizeEditor({ column, value, seed, colours, sizes, onDone }) {
             <div key={i} className="rounded-md border border-border p-2">
               <div className="flex items-center gap-2">
                 <span className="w-5 text-right text-xs text-foreground-muted">{i + 1}</span>
-                <Input ref={i === 0 ? first : undefined} value={l.color} list={colours.length ? listId : undefined} placeholder={t("sheet.colorsize_colour")} onChange={(e) => { setColor(i, e.target.value); setError(false); }} onPaste={paste(i)} aria-label={`${t("sheet.colorsize_colour")} ${i + 1}`} className={error && !l.color.trim() ? "border-danger" : undefined} />
+                <SuggestInput ref={i === 0 ? first : undefined} value={l.color} options={colourNames} placeholder={t("sheet.colorsize_colour")} onChange={(e) => { setColor(i, e.target.value); setError(false); }} onPaste={paste(i)} aria-label={`${t("sheet.colorsize_colour")} ${i + 1}`} className={error && !l.color.trim() ? "border-danger" : undefined} />
                 <button type="button" onClick={() => setLines((all) => (all.length > 1 ? all.filter((_, j) => j !== i) : [{ color: "", sizes: [] }]))} aria-label={t("sheet.pairs_remove")} title={t("sheet.pairs_remove")} className="rounded p-1 text-foreground-subtle hover:bg-danger-subtle hover:text-danger">
                   <X className="size-4" />
                 </button>
@@ -1591,13 +1588,6 @@ function ColorSizeEditor({ column, value, seed, colours, sizes, onDone }) {
             </div>
           ))}
         </div>
-        {colours.length ? (
-          <datalist id={listId}>
-            {colours.map((o) => (
-              <option key={o.value} value={o.value} />
-            ))}
-          </datalist>
-        ) : null}
         {error ? <p className="text-xs text-danger">{t("sheet.colorsize_needed")}</p> : null}
         <div className="flex items-center justify-between gap-2">
           <Button type="button" size="sm" variant="outline" onClick={() => setLines((all) => [...all, { color: "", sizes: [] }])}>
@@ -1621,7 +1611,7 @@ function ColorSizeEditor({ column, value, seed, colours, sizes, onDone }) {
  */
 function ListEditor({ column, value, seed, options, onDone }) {
   const t = useT("ordersummary");
-  const listId = useId();
+  const optionNames = useMemo(() => options.map((o) => o.value), [options]);
   const box = useRef(null);
   const [lines, setLines] = useState(() => {
     const out = (Array.isArray(value) ? value : blank(value) ? [] : [value]).map((v) => String(v));
@@ -1666,20 +1656,13 @@ function ListEditor({ column, value, seed, options, onDone }) {
           {lines.map((l, i) => (
             <li key={i} className="flex items-center gap-2">
               <span className="w-5 text-right text-xs text-foreground-muted">{i + 1}</span>
-              <Input value={l} list={options.length ? listId : undefined} onChange={(e) => setLines((all) => all.map((x, j) => (j === i ? e.target.value : x)))} onKeyDown={keys(i)} onPaste={paste(i)} aria-label={`${column.label} ${i + 1}`} />
+              <SuggestInput value={l} options={optionNames} onChange={(e) => setLines((all) => all.map((x, j) => (j === i ? e.target.value : x)))} onKeyDown={keys(i)} onPaste={paste(i)} aria-label={`${column.label} ${i + 1}`} />
               <button type="button" onClick={() => setLines((all) => (all.length > 1 ? all.filter((_, j) => j !== i) : [""]))} aria-label={t("sheet.pairs_remove")} title={t("sheet.pairs_remove")} className="rounded p-1 text-foreground-subtle hover:bg-danger-subtle hover:text-danger">
                 <X className="size-4" />
               </button>
             </li>
           ))}
         </ol>
-        {options.length ? (
-          <datalist id={listId}>
-            {options.map((o) => (
-              <option key={o.value} value={o.value} />
-            ))}
-          </datalist>
-        ) : null}
         <div className="flex items-center justify-between gap-2">
           <Button type="button" size="sm" variant="outline" onClick={() => { setLines((all) => [...all, ""]); setFocus(lines.length); }}>
             <Plus /> {t("sheet.pairs_add")}
@@ -1987,7 +1970,7 @@ function JobNoEditor({ column, value, seed, job, onDone }) {
 function PairsEditor({ column, value, seed, options, onDone }) {
   const t = useT("ordersummary");
   const first = useRef(null);
-  const listId = useId();
+  const optionNames = useMemo(() => options.map((o) => o.value), [options]);
   const [lines, setLines] = useState(() => {
     const out = (Array.isArray(value) ? value : []).map((l) => ({ label: String(l?.label ?? ""), value: l?.value === null || l?.value === undefined ? "" : String(l.value) }));
     if (seed !== undefined) out.push({ label: seed, value: "" });
@@ -2044,7 +2027,7 @@ function PairsEditor({ column, value, seed, options, onDone }) {
               <tr key={i}>
                 <td className="py-1 text-xs text-foreground-muted">{i + 1}</td>
                 <td className="py-1 pr-2">
-                  <Input ref={i === 0 ? first : undefined} value={l.label} list={options.length ? listId : undefined} onChange={(e) => set(i, "label", e.target.value)} aria-label={`${t("sheet.pairs_name")} ${i + 1}`} />
+                  <SuggestInput ref={i === 0 ? first : undefined} value={l.label} options={optionNames} onChange={(e) => set(i, "label", e.target.value)} aria-label={`${t("sheet.pairs_name")} ${i + 1}`} />
                 </td>
                 <td className="py-1">
                   <Input value={l.value} inputMode="decimal" className="text-right tabular-nums" onChange={(e) => set(i, "value", e.target.value)} aria-label={`${t("sheet.pairs_number")} ${i + 1}`} />
@@ -2058,13 +2041,6 @@ function PairsEditor({ column, value, seed, options, onDone }) {
             ))}
           </tbody>
         </table>
-        {options.length ? (
-          <datalist id={listId}>
-            {options.map((o) => (
-              <option key={o.value} value={o.value} />
-            ))}
-          </datalist>
-        ) : null}
         <div className="flex items-center justify-between gap-2">
           <Button type="button" size="sm" variant="outline" onClick={() => setLines((all) => [...all, { label: "", value: "" }])}>
             <Plus /> {t("sheet.pairs_add")}

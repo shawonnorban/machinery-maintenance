@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\PreBudget\Http\Controllers\Api;
 
+use App\Modules\Merchandise\Models\Buyer;
 use App\Modules\OrderSummary\Models\OsOrder;
 use App\Modules\OrderSummary\Support\OrderScope;
 use App\Modules\PreBudget\Models\PbColumn;
@@ -71,6 +72,13 @@ class RequisitionApiController extends ApiController
             if ($c->type === 'colorsize' && ! isset($sources['sizes'])) {
                 $sources['sizes'] = $sheet->options('sizes');
             }
+        }
+        // The Buyer list offers only the buyers this person may save a row for (their Merchandising Team's, user
+        // 2026-12-20) — before, every buyer was offered and another team's was refused only on Save. View All: all.
+        $scope = $this->buyerScope();
+        if ($scope !== null && isset($sources['buyers'])) {
+            $mine = Buyer::query()->whereIn('id', $scope)->get(['short_name', 'name'])->map(fn ($b) => mb_strtolower((string) ($b->short_name ?: $b->name)))->all();
+            $sources['buyers'] = array_values(array_filter($sources['buyers'], fn ($o) => in_array(mb_strtolower((string) ($o['value'] ?? '')), $mine, true)));
         }
 
         return ApiResponse::ok([

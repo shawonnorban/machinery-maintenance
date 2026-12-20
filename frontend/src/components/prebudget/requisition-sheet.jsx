@@ -69,6 +69,8 @@ function RequisitionSheet({ mode, meta, data, queryString, act, draft = null, or
             }
           : null,
       listActions: mode === "list" && meta.can.create ? [{ action: "createBudget", label: t("budget.create"), done: (d) => t("budget.created", { no: d.budget_no }), redirect: (d) => `/pre-budget/create-budget?budget=${encodeURIComponent(d.budget_no)}` }] : null,
+      // Create and edit open a cell on one click, not a double click (user, 2026-12-20); Order Summary keeps the double click.
+      singleClickEdit: true,
       // A row made from an order (Order Summary): the cells the order fills stay as the order has them.
       lockedKeys: meta.order_keys ?? [],
       // A style's Quantity (Ticket), PAC and FOB Price sit on its first row: a copied row (another part) does not take them.

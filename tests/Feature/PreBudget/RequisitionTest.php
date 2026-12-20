@@ -121,6 +121,24 @@ class RequisitionTest extends TestCase
         $this->as()->getJson("/api/v1/pre-budget/drafts/{$no}")->assertNotFound();
     }
 
+    public function test_the_buyer_list_offers_only_the_merchandisers_team_buyers(): void
+    {
+        Buyer::query()->create(['company_id' => $this->delta->id, 'code' => 'HM', 'name' => 'H&M Hennes', 'short_name' => 'H&M', 'pi_address' => 'SE', 'registered_from' => '2026-01-01', 'active' => true]);
+        $merch = TenantFixture::user($this->delta, 'VIEWER', 'merch@delta.test');
+        \Spatie\Permission\Models\Role::query()->whereNull('company_id')->where('name', 'VIEWER')->firstOrFail()->givePermissionTo(['prebudget.view', 'prebudget.create']);
+        app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
+        \App\Modules\Merchandise\Models\BuyerUserPermission::query()->create(['company_id' => $this->delta->id, 'kind' => 'MERCHANDISING', 'user_id' => $merch->id, 'buyer_id' => Buyer::query()->where('code', 'CNA')->value('id')]);
+        $buyers = fn ($sources) => array_column($sources['buyers'] ?? [], 'value');
+
+        // View All (the owner): every buyer. A merchandiser: only the team's (C&A), not H&M.
+        $this->assertEqualsCanonicalizing(['C&A', 'H&M'], $buyers($this->as()->getJson('/api/v1/pre-budget/meta')->assertOk()->json('data.sources')));
+        $token = app(IssueApiToken::class)->forUser($merch, $this->delta->id, 'Test')['plain'];
+        $this->flushHeaders();
+        $this->assertSame(['C&A'], $buyers($this->withToken($token)->getJson('/api/v1/pre-budget/meta')->assertOk()->json('data.sources')));
+        // And a row for another team's buyer is still refused on save.
+        $this->withToken($token)->postJson('/api/v1/pre-budget/requisitions', ['rows' => [['values' => ['buyer' => 'H&M'] + $this->knit()]]])->assertUnprocessable();
+    }
+
     public function test_changed_rows_save_with_a_version_and_a_completed_row_keeps_its_required_columns(): void
     {
         [$a, $b] = $this->as()->postJson('/api/v1/pre-budget/requisitions', ['status' => 'COMPLETE', 'rows' => [['values' => $this->knit()], ['values' => ['style' => '2261513'] + $this->knit()]]])->json('data.rows');
