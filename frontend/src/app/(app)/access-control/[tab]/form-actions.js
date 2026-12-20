@@ -72,27 +72,6 @@ async function updateMenu(id, previousState, formData) {
   );
 }
 
-// Lookup Table Master.
-async function createLookupTable(previousState, formData) {
-  return send(
-    "/access/lookups",
-    "POST",
-    body(formData, { booleans: ["active"] }),
-  );
-}
-
-async function updateLookupTable(id, previousState, formData) {
-  return send(
-    `/access/lookups/${id}`,
-    "PATCH",
-    body(formData, { booleans: ["active"], omit: ["code"] }),
-  );
-}
-
-async function deleteLookupTable(id) {
-  return send(`/access/lookups/${id}`, "DELETE");
-}
-
 // System Parameter Update: the company's value of one key.
 async function updateParameterValue(key, previousState, formData) {
   return send(`/settings/${key}`, "PUT", {
@@ -429,9 +408,6 @@ async function deleteResource(resource, id) {
 export {
   updateModule,
   updateMenu,
-  createLookupTable,
-  updateLookupTable,
-  deleteLookupTable,
   updateParameterValue,
   updateFactoryParameterValue,
   removeUserAccount,

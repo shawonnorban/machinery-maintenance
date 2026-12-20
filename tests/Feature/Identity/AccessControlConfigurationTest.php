@@ -118,6 +118,17 @@ class AccessControlConfigurationTest extends TestCase
         $this->assertCount(4, $gammaCodes);
         $this->as($this->gammaOwner, $this->gamma)->patchJson('/api/v1/access/lookups/'.$shift->id.'/values/'.$night, ['name' => 'Mine'])->assertNotFound();
 
+        // Back to the starting list: its values as they began, and the ones Delta added kept (2026-12-20) — even
+        // where another company took the code meanwhile.
+        $this->as($this->gammaOwner, $this->gamma)->postJson('/api/v1/access/lookups/'.$shift->id.'/values', ['code' => 'NIGHT', 'name' => 'Gamma night'])->assertCreated();
+        $this->as($this->owner)->deleteJson('/api/v1/access/lookups/'.$deltaList[0]['id'])->assertNoContent();
+        $back = collect($this->as($this->owner)->getJson('/api/v1/access/lookups/'.$shift->id.'/values')->json('data.values'));
+        $this->assertCount(5, $back);
+        $this->assertSame($shared->name, $back->firstWhere('code', $shared->code)['name']);
+        $this->assertNotNull($back->firstWhere('code', $gone->code));
+        $this->assertSame(['Night', 'NIGHT_2', false], [$back->firstWhere('id', $night)['name'], $back->firstWhere('id', $night)['code'], $back->firstWhere('id', $night)['is_system']]);
+        $this->assertNotContains('Gamma night', $back->pluck('name')->all());
+
         // Its own table: created, unique by code, invisible to others.
         $own = $this->as($this->owner)->postJson('/api/v1/access/lookups', ['code' => 'defect-zone', 'name' => 'Defect Zone'])
             ->assertCreated()

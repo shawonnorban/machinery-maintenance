@@ -1,0 +1,250 @@
+[
+ {
+  "goto": "/access-control/lookup-table"
+ },
+ {
+  "wait": 15000
+ },
+ {
+  "shot": "open"
+ },
+ {
+  "fill": "Find a list",
+  "sel": "input[aria-label='Find a list']",
+  "text": "zipp"
+ },
+ {
+  "wait": 500
+ },
+ {
+  "click": "button[title='OS_ZIPPER']"
+ },
+ {
+  "wait": 600
+ },
+ {
+  "js": "new Promise(r=>{const t0=performance.now();const i=setInterval(()=>{const s=document.querySelector('section[aria-busy]');if((s&&s.getAttribute('aria-busy')==='false'&&!document.querySelector('[role=dialog],[role=alertdialog]'))||performance.now()-t0>60000){clearInterval(i);r(Math.round(performance.now()-t0))}},100)})",
+  "as": "ms1"
+ },
+ {
+  "wait": 400
+ },
+ {
+  "js": "location.search + ' | ' + document.querySelector('section[aria-busy] h2').textContent + ' | rows ' + document.querySelectorAll('tbody tr').length",
+  "as": "zipper"
+ },
+ {
+  "click": "tbody tr:first-child [role=switch]"
+ },
+ {
+  "wait": 600
+ },
+ {
+  "js": "new Promise(r=>{const t0=performance.now();const i=setInterval(()=>{const s=document.querySelector('section[aria-busy]');if((s&&s.getAttribute('aria-busy')==='false'&&!document.querySelector('[role=dialog],[role=alertdialog]'))||performance.now()-t0>60000){clearInterval(i);r(Math.round(performance.now()-t0))}},100)})",
+  "as": "ms2"
+ },
+ {
+  "wait": 400
+ },
+ {
+  "js": "document.querySelector('section[aria-busy] h2').parentElement.textContent + ' | rows ' + document.querySelectorAll('tbody tr').length + ' | ' + document.querySelector('tbody [role=switch]').getAttribute('aria-checked')",
+  "as": "copied"
+ },
+ {
+  "shot": "copy"
+ },
+ {
+  "click": "button:has-text('Back to starting list')"
+ },
+ {
+  "wait": 800
+ },
+ {
+  "shot": "back_dialog"
+ },
+ {
+  "click": "[role=alertdialog] button:has-text('Back to starting list')"
+ },
+ {
+  "wait": 600
+ },
+ {
+  "js": "new Promise(r=>{const t0=performance.now();const i=setInterval(()=>{const s=document.querySelector('section[aria-busy]');if((s&&s.getAttribute('aria-busy')==='false'&&!document.querySelector('[role=dialog],[role=alertdialog]'))||performance.now()-t0>60000){clearInterval(i);r(Math.round(performance.now()-t0))}},100)})",
+  "as": "ms3"
+ },
+ {
+  "wait": 400
+ },
+ {
+  "js": "document.querySelector('section[aria-busy] h2').parentElement.textContent + ' | rows ' + document.querySelectorAll('tbody tr').length + ' | ' + document.querySelector('tbody [role=switch]').getAttribute('aria-checked')",
+  "as": "restored"
+ },
+ {
+  "click": "button:has-text('New list')"
+ },
+ {
+  "wait": 800
+ },
+ {
+  "fill": "Table Name",
+  "sel": "[role=dialog] input >> nth=0",
+  "text": "Lookup check list"
+ },
+ {
+  "shot": "new_dialog"
+ },
+ {
+  "click": "[role=dialog] button[type=submit]"
+ },
+ {
+  "wait": 600
+ },
+ {
+  "js": "new Promise(r=>{const t0=performance.now();const i=setInterval(()=>{const s=document.querySelector('section[aria-busy]');if((s&&s.getAttribute('aria-busy')==='false'&&!document.querySelector('[role=dialog],[role=alertdialog]'))||performance.now()-t0>60000){clearInterval(i);r(Math.round(performance.now()-t0))}},100)})",
+  "as": "ms4"
+ },
+ {
+  "wait": 400
+ },
+ {
+  "fill": "New value",
+  "sel": "input[aria-label='New value']",
+  "text": "Garments Wash"
+ },
+ {
+  "click": "form button[type=submit]"
+ },
+ {
+  "wait": 600
+ },
+ {
+  "js": "new Promise(r=>{const t0=performance.now();const i=setInterval(()=>{const s=document.querySelector('section[aria-busy]');if((s&&s.getAttribute('aria-busy')==='false'&&!document.querySelector('[role=dialog],[role=alertdialog]'))||performance.now()-t0>60000){clearInterval(i);r(Math.round(performance.now()-t0))}},100)})",
+  "as": "ms5"
+ },
+ {
+  "wait": 400
+ },
+ {
+  "fill": "New value",
+  "sel": "input[aria-label='New value']",
+  "text": "garments wash"
+ },
+ {
+  "wait": 300
+ },
+ {
+  "see": "is already in this list",
+  "as": "twin"
+ },
+ {
+  "fill": "New value",
+  "sel": "input[aria-label='New value']",
+  "text": "Enzyme"
+ },
+ {
+  "click": "form button[type=submit]"
+ },
+ {
+  "wait": 600
+ },
+ {
+  "js": "new Promise(r=>{const t0=performance.now();const i=setInterval(()=>{const s=document.querySelector('section[aria-busy]');if((s&&s.getAttribute('aria-busy')==='false'&&!document.querySelector('[role=dialog],[role=alertdialog]'))||performance.now()-t0>60000){clearInterval(i);r(Math.round(performance.now()-t0))}},100)})",
+  "as": "ms6"
+ },
+ {
+  "wait": 400
+ },
+ {
+  "click": "button[aria-label='Edit Enzyme']"
+ },
+ {
+  "fill": "Value",
+  "sel": "input[aria-label='Value']",
+  "text": "Enzyme Wash"
+ },
+ {
+  "shot": "editing"
+ },
+ {
+  "press": "Enter"
+ },
+ {
+  "wait": 600
+ },
+ {
+  "js": "new Promise(r=>{const t0=performance.now();const i=setInterval(()=>{const s=document.querySelector('section[aria-busy]');if((s&&s.getAttribute('aria-busy')==='false'&&!document.querySelector('[role=dialog],[role=alertdialog]'))||performance.now()-t0>60000){clearInterval(i);r(Math.round(performance.now()-t0))}},100)})",
+  "as": "ms7"
+ },
+ {
+  "wait": 400
+ },
+ {
+  "click": "button[aria-label='Delete Garments Wash']"
+ },
+ {
+  "wait": 800
+ },
+ {
+  "click": "[role=alertdialog] button:has-text('Delete')"
+ },
+ {
+  "wait": 600
+ },
+ {
+  "js": "new Promise(r=>{const t0=performance.now();const i=setInterval(()=>{const s=document.querySelector('section[aria-busy]');if((s&&s.getAttribute('aria-busy')==='false'&&!document.querySelector('[role=dialog],[role=alertdialog]'))||performance.now()-t0>60000){clearInterval(i);r(Math.round(performance.now()-t0))}},100)})",
+  "as": "ms8"
+ },
+ {
+  "wait": 400
+ },
+ {
+  "js": "[...document.querySelectorAll('tbody tr')].map(r=>[...r.children].map(c=>c.textContent).join('/')).join(' || ') + ' | ' + location.search",
+  "as": "ownRows"
+ },
+ {
+  "click": "button:has-text('Delete list')"
+ },
+ {
+  "wait": 800
+ },
+ {
+  "click": "[role=alertdialog] button:has-text('Delete')"
+ },
+ {
+  "wait": 600
+ },
+ {
+  "js": "new Promise(r=>{const t0=performance.now();const i=setInterval(()=>{const s=document.querySelector('section[aria-busy]');if((s&&s.getAttribute('aria-busy')==='false'&&!document.querySelector('[role=dialog],[role=alertdialog]'))||performance.now()-t0>60000){clearInterval(i);r(Math.round(performance.now()-t0))}},100)})",
+  "as": "ms9"
+ },
+ {
+  "wait": 400
+ },
+ {
+  "js": "document.querySelector('section[aria-busy] h2').textContent + ' | ' + document.body.innerText.includes('Lookup check list')",
+  "as": "afterDelete"
+ },
+ {
+  "goto": "/access-control/lookup-table?tab=tables&table=SEASON"
+ },
+ {
+  "wait": 8000
+ },
+ {
+  "js": "document.querySelector('section[aria-busy] h2').textContent",
+  "as": "oldLink"
+ },
+ {
+  "js": "(document.cookie='locale=bn; path=/', 1)",
+  "as": "bn"
+ },
+ {
+  "goto": "/access-control/lookup-table?table=OS_ZIPPER"
+ },
+ {
+  "wait": 6000
+ },
+ {
+  "shot": "bangla"
+ }
+]

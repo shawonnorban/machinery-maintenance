@@ -24,7 +24,8 @@ use Illuminate\Validation\ValidationException;
  * company its own copy of that table (same code, every value copied) and the
  * change lands there. Every reader of a list takes the company's table before
  * the shared one, so the copy is what the company sees from then on; deleting
- * the copy brings the shared list back.
+ * the copy brings the shared list back, the values the company added itself
+ * beside it again (2026-12-20: they were deleted with the copy).
  */
 class LookupApiController extends ApiController
 {
@@ -71,7 +72,10 @@ class LookupApiController extends ApiController
         $this->allow('masterdata.manage');
         $this->assertOwnTable($table);
 
-        $table->delete();
+        DB::transaction(function () use ($table): void {
+            $this->handBackOwnValues($table);
+            $table->delete();
+        });
 
         return ApiResponse::noContent();
     }
@@ -233,6 +237,29 @@ class LookupApiController extends ApiController
 
             return $copy;
         });
+    }
+
+    /**
+     * Before a company's copy goes: the values it added (an Excel import's, or typed — a code the starting list
+     * does not have) go back beside the shared list, as they were before the copy. Orders still hold them.
+     */
+    private function handBackOwnValues(LookupTable $copy): void
+    {
+        $shared = LookupTable::query()->whereNull('company_id')->where('code', $copy->code)->first();
+        if ($shared === null) {
+            return;
+        }
+        $starting = $shared->values()->whereNull('company_id')->pluck('code')->all();
+        // A code is unique in the shared list over every company, so another company's may be in the way.
+        $taken = $shared->values()->pluck('code')->all();
+        foreach ($copy->values()->whereNotIn('code', $starting)->get() as $v) {
+            $code = $v->code;
+            for ($i = 2; in_array($code, $taken, true); $i++) {
+                $code = mb_substr($v->code, 0, 44).'_'.$i;
+            }
+            $taken[] = $code;
+            $v->forceFill(['lookup_table_id' => $shared->id, 'code' => $code])->save();
+        }
     }
 
     /**

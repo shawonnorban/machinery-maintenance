@@ -135,51 +135,6 @@ async function saveModules(type, changes) {
   );
 }
 
-/**
- * Lookup Table Master: one grid for tables ("lookups") and one for the chosen
- * table's values ("values/<tableId>"), so the type key says which endpoint.
- */
-function lookupPath(type) {
-  return type === "lookups"
-    ? "/access/lookups"
-    : `/access/lookups/${type.slice("values/".length)}/values`;
-}
-
-async function createLookupRow(type, previousState, formData) {
-  try {
-    const body = Object.fromEntries(formData.entries());
-    body.active = body.active === undefined ? true : body.active === "1";
-    await apiFetch(lookupPath(type), {
-      method: "POST",
-      body: JSON.stringify(numbers(body, ["sort_order"])),
-    });
-    refresh();
-    return { status: "success" };
-  } catch (error) {
-    return fail(error);
-  }
-}
-
-async function saveLookupRows(type, changes) {
-  // The code is fixed once issued; the grid shows it but never sends it back.
-  return saveEach(changes, (id, { code, ...payload }) =>
-    apiFetch(`${lookupPath(type)}/${id}`, {
-      method: "PATCH",
-      body: JSON.stringify(numbers(payload, ["sort_order"])),
-    }),
-  );
-}
-
-async function deleteLookupRow(type, id) {
-  try {
-    await apiFetch(`${lookupPath(type)}/${id}`, { method: "DELETE" });
-    refresh();
-    return { status: "success" };
-  } catch (error) {
-    return fail(error);
-  }
-}
-
 /** System Parameter Update: one value at the company level, or one factory's own. */
 async function updateParameter(key, value, factoryId = null) {
   try {
@@ -252,9 +207,6 @@ export {
   saveMenus,
   setPassword,
   saveModules,
-  createLookupRow,
-  saveLookupRows,
-  deleteLookupRow,
   updateParameter,
   resetParameter,
   saveCategoryPermissions,

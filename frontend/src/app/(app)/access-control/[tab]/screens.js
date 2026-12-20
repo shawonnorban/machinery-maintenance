@@ -9,6 +9,7 @@ import { CategoryPermissionMatrix } from "@/components/access/category-permissio
 import { RoleAssignments } from "@/components/users/role-assignments";
 import { UserPicker } from "@/components/access/user-picker";
 import * as actions from "./actions";
+import * as lookups from "./lookup-actions";
 import * as forms from "./form-actions";
 import { MAPPING_SCREENS } from "./mapping-screens";
 import { CONFIG_SCREENS } from "./config-screens";
@@ -164,103 +165,23 @@ async function menuDefinition({ t, te, tab }) {
   };
 }
 
-function lookupFields(t, editing) {
-  return [
-    field("code", t("lookup_fields.code"), "text", {
-      required: !editing,
-      readOnly: editing,
-      help: t("ui.lookup_code_help"),
-      placeholder: "SHIPMENT_MODE",
-    }),
-    field("name", t("lookup_fields.name"), "text", {
-      required: true,
-      placeholder: "Shipment Mode",
-    }),
-    field("description", t("lookup_fields.description"), "textarea"),
-    field("active", t("lookup_fields.active"), "checkbox", { default: true }),
-  ];
-}
-
-async function lookupTable({
-  t,
-  te,
-  tab,
-  searchParams,
-  valueSchema,
-  tableSchema,
-}) {
-  const tables = await apiFetch("/access/lookups");
-  // `?table=` holds the table's code (readable); its id is looked up here.
-  const chosen = tab === "tables" && searchParams.table ? tables.find((x) => x.code === searchParams.table || x.id === searchParams.table) : null;
-  const selected = chosen ? await apiFetch(`/access/lookups/${chosen.id}/values`) : null;
+/** One page, no tabs (user, 2026-12-20): the lists and the open one's values. `?table=` holds its code; none opens the first. */
+async function lookupTable({ searchParams }) {
+  const { tables, code, values } = await lookups.readLookups(String(searchParams.table ?? ""));
   return {
-    count: tables.length,
-    tabs: [
-      {
-        key: "records",
-        label: te("records"),
-        icon: "Table2",
-        count: tables.length,
-      },
-      { key: "tables", label: t("ui.lookup_tables"), icon: "ListChecks" },
-      { key: "new", label: t("ui.new_lookup_table"), icon: "Plus" },
-    ],
-    body: () => {
-      if (tab === "tables") {
-        return (
-          <LookupTables
-            tables={tables}
-            selected={selected?.table ?? null}
-            values={selected?.values ?? []}
-            tableSchema={tableSchema}
-            valueSchema={valueSchema}
-            actions={{
-              createRow: actions.createLookupRow,
-              saveRows: actions.saveLookupRows,
-              deleteRow: actions.deleteLookupRow,
-            }}
-          />
-        );
-      }
-      if (tab === "new") {
-        return (
-          <EntryForm
-            fields={lookupFields(t, false)}
-            action={forms.createLookupTable}
-            title={t("ui.new_lookup_table")}
-            description={t("ui.new_lookup_hint")}
-            submitLabel={t("ui.save_lookup_table")}
-            successHref="/access-control/lookup-table?tab=records"
-          />
-        );
-      }
-      return (
-        <RecordsGrid
-          exportName="lookup-tables"
-          rows={tables}
-          lockedField="is_system"
-          columns={[
-            { key: "code", label: t("lookup_fields.code"), type: "mono" },
-            { key: "name", label: t("lookup_fields.name") },
-            {
-              key: "values_count",
-              label: t("lookup_fields.values_count"),
-              type: "number",
-            },
-            { key: "is_system", label: t("ui.system"), type: "yesno" },
-            { key: "description", label: t("lookup_fields.description") },
-            { key: "active", label: t("ui.status"), type: "status" },
-          ]}
-          edit={{
-            fields: lookupFields(t, true),
-            action: forms.updateLookupTable,
-            title: t("ui.edit_lookup_table"),
-            submitLabel: t("ui.save_lookup_table"),
-          }}
-          remove={forms.deleteLookupTable}
-        />
-      );
-    },
+    tabs: [],
+    body: () => (
+      <LookupTables
+        initial={{ tables, code, values }}
+        actions={{
+          open: lookups.openLookup,
+          saveValue: lookups.saveLookupValue,
+          deleteValue: lookups.deleteLookupValue,
+          saveTable: lookups.saveLookupTable,
+          deleteTable: lookups.deleteLookupTable,
+        }}
+      />
+    ),
   };
 }
 
