@@ -5,20 +5,24 @@ declare(strict_types=1);
 namespace App\Modules\Mail\Resources;
 
 use App\Modules\Erp\Support\ResourceDefinition;
+use App\Modules\Identity\Models\User;
 use App\Modules\Mail\Models\MailAccount;
 use App\Modules\Mail\Models\MailHost;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Mail → Setup → Mailboxes (AnnotechERP 40, step 1): one address on the
- * company's server. The server login is the part before "@" unless set
+ * Mail → Setup → Mail Accounts (AnnotechERP 40; the user, 2026-12-20): the
+ * admin sets each person's own mail account — one a person, one person an
+ * account. With it the person sees the Mail module; switched off, or without
+ * one, they do not. The server login is the part before "@" unless set
  * (Norban's Outlook logs in as "shawon.mis"); a password is kept only for a
- * server without the master user. Nothing is deleted — a mailbox is switched
- * off, which also stops its sync.
+ * server without the master user. Nothing is deleted — an account is
+ * switched off, which also stops its sync.
  */
 class MailAccountResource extends ResourceDefinition
 {
@@ -44,7 +48,7 @@ class MailAccountResource extends ResourceDefinition
 
     public function columns(): array
     {
-        return ['email', 'display_name', 'login', 'mail_host_id', 'status', 'last_error', 'inbox_messages', 'sync_enabled', 'history_months', 'auto_download_mb', 'active', 'remarks'];
+        return ['user_id', 'email', 'display_name', 'login', 'mail_host_id', 'status', 'last_error', 'inbox_messages', 'sync_enabled', 'history_months', 'auto_download_mb', 'active', 'remarks'];
     }
 
     public function booleans(): array
@@ -59,21 +63,19 @@ class MailAccountResource extends ResourceDefinition
 
     public function query(): Builder
     {
-        return MailAccount::query()->with(['host:id,name', 'users:id,name,email'])->orderBy('email');
+        return MailAccount::query()->with(['host:id,name', 'user:id,name,email'])->orderBy('email');
     }
 
     public function present(Model $row): array
     {
         /** @var MailAccount $row */
         $out = parent::present($row);
-        $users = $row->relationLoaded('users') ? $row->users : $row->users()->get(['users.id', 'users.name', 'users.email']);
 
         return $out + [
             'server' => $row->host?->name,
             'tested_at' => $row->tested_at?->toIso8601String(),
-            'users' => $users->map(fn ($u): array => ['id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'can_send' => (bool) $u->pivot->can_send])->values()->all(),
-            'user_names' => $users->pluck('name')->implode(', '),
-            'user_count' => $users->count(),
+            'user_name' => $row->user?->name,
+            'user_email' => $row->user?->email,
         ];
     }
 
@@ -83,6 +85,8 @@ class MailAccountResource extends ResourceDefinition
         $company = app(TenantContext::class)->companyId();
 
         return [
+            'user_id' => [$req, 'string', Rule::exists('company_users', 'user_id')->where('company_id', $company)->where('status', 'ACTIVE'),
+                Rule::unique('mail_accounts', 'user_id')->where('company_id', $company)->ignore($row?->getKey())],
             'mail_host_id' => [$req, 'string', Rule::exists('mail_hosts', 'id')->where('company_id', $company)],
             'email' => [$req, 'string', 'email', 'max:255', Rule::unique('mail_accounts', 'email')->where('company_id', $company)->ignore($row?->getKey())],
             'display_name' => ['nullable', 'string', 'max:255'],
@@ -96,9 +100,22 @@ class MailAccountResource extends ResourceDefinition
         ];
     }
 
+    public function messages(): array
+    {
+        return ['user_id.required' => __('mail.v.person_needed'), 'user_id.unique' => __('mail.v.person_has_one')];
+    }
+
     public function beforeSave(array $data, ?Model $row): array
     {
         /** @var MailAccount|null $row */
+        // The name on sent mail is the person's, unless the admin wrote another.
+        if ($row === null && blank($data['display_name'] ?? null)) {
+            $data['display_name'] = User::query()->whereKey($data['user_id'])->value('name');
+        }
+        // Handed to another person: how the last one had sorted it is not theirs to see.
+        if ($row !== null && array_key_exists('user_id', $data) && $data['user_id'] !== $row->user_id) {
+            DB::table('mail_level_messages')->where('mail_account_id', $row->id)->delete();
+        }
         if (isset($data['email'])) {
             $data['email'] = strtolower(trim((string) $data['email']));
         }

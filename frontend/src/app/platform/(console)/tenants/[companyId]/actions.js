@@ -179,6 +179,18 @@ async function setModule(companyId, codes, enabled) {
   return ok({ modules });
 }
 
+/** The most attachment space the customer's Mail may keep (GB); blank lifts the limit. */
+async function setMailStorage(companyId, limitGb) {
+  let storage;
+  try {
+    storage = await platformApiFetch(`/tenants/${companyId}/mail-storage`, { method: "PUT", body: JSON.stringify({ limit_gb: limitGb === "" || limitGb === null ? null : Number(limitGb) }) });
+  } catch (error) {
+    return fail(error);
+  }
+  revalidatePath(`/platform/tenants/${companyId}`);
+  return ok({ storage });
+}
+
 async function draftInvoice(companyId, previousState, formData) {
   try {
     await platformApiFetch(`/tenants/${companyId}/invoices`, {
@@ -381,6 +393,7 @@ export {
   storeContract,
   updateEntitlements,
   setModule,
+  setMailStorage,
   draftInvoice,
   issueInvoice,
   payInvoice,

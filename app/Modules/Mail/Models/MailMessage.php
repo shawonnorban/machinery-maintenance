@@ -23,7 +23,7 @@ class MailMessage extends BaseModel
     protected $fillable = [
         'company_id', 'mail_account_id', 'mail_folder_id', 'uid', 'message_id', 'in_reply_to', 'references', 'thread_key', 'subject', 'from_name', 'from_email',
         'to', 'cc', 'bcc', 'reply_to', 'sent_at', 'received_at', 'size', 'is_read', 'is_flagged', 'is_answered', 'is_draft', 'has_attachments', 'preview',
-        'text_body', 'html_file', 'body_truncated', 'hidden_at',
+        'text_body', 'html_file', 'body_truncated', 'hidden_at', 'body_parts',
     ];
 
     protected $hidden = ['text_body', 'search'];
@@ -31,7 +31,7 @@ class MailMessage extends BaseModel
     protected function casts(): array
     {
         return [
-            'uid' => 'integer', 'to' => 'array', 'cc' => 'array', 'bcc' => 'array', 'reply_to' => 'array', 'sent_at' => 'datetime', 'received_at' => 'datetime',
+            'uid' => 'integer', 'body_parts' => 'array', 'to' => 'array', 'cc' => 'array', 'bcc' => 'array', 'reply_to' => 'array', 'sent_at' => 'datetime', 'received_at' => 'datetime',
             'size' => 'integer', 'is_read' => 'boolean', 'is_flagged' => 'boolean', 'is_answered' => 'boolean', 'is_draft' => 'boolean',
             'has_attachments' => 'boolean', 'body_truncated' => 'boolean', 'hidden_at' => 'datetime',
         ];

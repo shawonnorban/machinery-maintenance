@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Modules\Mail\Http\Controllers\Api;
 
 use App\Modules\Mail\Models\MailAccount;
-use App\Modules\Mail\Models\MailAccountUser;
 use App\Modules\Mail\Models\MailHost;
 use App\Modules\Mail\Resources\MailAccountResource;
 use App\Modules\Mail\Resources\MailHostResource;
@@ -16,29 +15,28 @@ use App\Shared\Http\Api\ApiResponse;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
  * Mail → Setup (AnnotechERP 40, step 1), what the resource lists cannot do:
- * look at the server and approve its certificate, test a mailbox's login,
- * give a mailbox to people, add many mailboxes at once (Norban has 300+), and
- * the caller's own mailboxes for the mail screen.
+ * look at the server and approve its certificate, test an account's login,
+ * and set many people's accounts at once (Norban has 300+).
  */
 class MailSetupApiController extends ApiController
 {
-    /** The pick lists of the setup screens: the servers and the company's people. */
+    /** The pick lists of the setup screens: the servers, and the company's people — each with the mail account they have, if any. */
     public function options(): JsonResponse
     {
         $this->allow('mail.accounts.manage');
         $company = $this->company();
+        $held = MailAccount::query()->whereNotNull('user_id')->pluck('id', 'user_id');
 
         return ApiResponse::ok([
             'servers' => MailHost::query()->orderBy('name')->get(['id', 'name', 'auth_mode', 'active'])->all(),
-            'users' => DB::table('users as u')->join('company_users as cu', 'cu.user_id', '=', 'u.id')
-                ->where('cu.company_id', $company)->where('cu.status', 'ACTIVE')->where('u.status', 'ACTIVE')->orderBy('u.name')
-                ->get(['u.id', 'u.name', 'u.email'])->unique('id')->values()->all(),
+            'users' => $this->people($company)->map(fn ($u): array => ['id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'account_id' => $held->get($u->id)])->all(),
         ]);
     }
 
@@ -106,41 +104,17 @@ class MailSetupApiController extends ApiController
 
         return ApiResponse::ok([
             'result' => $tester->test($account),
-            'mailbox' => app(MailAccountResource::class)->present($account->fresh(['host', 'users'])),
+            'mailbox' => app(MailAccountResource::class)->present($account->fresh(['host', 'user'])),
         ]);
-    }
-
-    /** Who may use a mailbox, all at once: the list replaces the old one. */
-    public function users(Request $request, string $id): JsonResponse
-    {
-        $this->allow('mail.accounts.manage');
-        $account = MailAccount::query()->findOrFail($id);
-        $company = $this->company();
-        $data = $request->validate([
-            'users' => ['present', 'array', 'max:500'],
-            'users.*.user_id' => ['required', 'string', 'distinct', Rule::exists('company_users', 'user_id')->where('company_id', $company)],
-            'users.*.can_send' => ['sometimes', 'boolean'],
-        ]);
-
-        DB::transaction(function () use ($account, $data, $company): void {
-            $keep = collect($data['users'])->pluck('user_id')->all();
-            MailAccountUser::query()->where('mail_account_id', $account->id)->whereNotIn('user_id', $keep)->delete();
-            foreach ($data['users'] as $line) {
-                MailAccountUser::query()->updateOrCreate(
-                    ['mail_account_id' => $account->id, 'user_id' => $line['user_id']],
-                    ['company_id' => $company, 'can_send' => (bool) ($line['can_send'] ?? true), 'assigned_by' => $this->caller()->auditUserId()],
-                );
-            }
-        });
-
-        return ApiResponse::ok(app(MailAccountResource::class)->present($account->fresh(['host', 'users'])));
     }
 
     /**
-     * Many mailboxes at once, pasted one per line: "address" or "address, name"
-     * (comma or tab, as from Excel). Optionally each goes to the person whose
-     * own sign-in address it is. Lines already there or not an address are
-     * listed back, not stopped on.
+     * Many accounts at once, pasted one per line: "mail address, person"
+     * (comma, semicolon or tab, as from Excel). The person is named by their
+     * ERP sign-in email, employee code or full name; left out, it is whoever
+     * signs in with the mail address itself. One account a person: a line
+     * whose person is not found, or has an account already, is listed back
+     * with its reason, not stopped on.
      */
     public function bulk(Request $request): JsonResponse
     {
@@ -149,23 +123,25 @@ class MailSetupApiController extends ApiController
         $data = $request->validate([
             'mail_host_id' => ['required', 'string', Rule::exists('mail_hosts', 'id')->where('company_id', $company)],
             'lines' => ['required', 'string', 'max:200000'],
-            'assign_same_email' => ['sometimes', 'boolean'],
         ]);
         $host = MailHost::query()->findOrFail($data['mail_host_id']);
         if ($host->auth_mode !== 'MASTER') {
             throw ValidationException::withMessages(['mail_host_id' => __('mail.v.bulk_needs_master')]);
         }
 
-        $existing = MailAccount::query()->pluck('email')->flip();
-        $people = ($data['assign_same_email'] ?? false)
-            ? DB::table('users as u')->join('company_users as cu', 'cu.user_id', '=', 'u.id')->where('cu.company_id', $company)->where('cu.status', 'ACTIVE')
-                ->get(['u.id', 'u.email'])->mapWithKeys(fn ($u): array => [strtolower((string) $u->email) => $u->id])
-            : collect();
+        $accounts = MailAccount::query()->get(['email', 'user_id']);
+        $existing = $accounts->pluck('email')->flip();
+        $taken = $accounts->pluck('user_id')->filter()->flip();
+        $people = $this->people($company);
+        $key = fn (?string $v): string => mb_strtolower(trim((string) $v));
+        $byEmail = $people->keyBy(fn ($u): string => $key($u->email));
+        $byCode = $people->filter(fn ($u): bool => filled($u->employee_code))->keyBy(fn ($u): string => $key($u->employee_code));
+        $byName = $people->groupBy(fn ($u): string => $key($u->name));
         $created = [];
         $skipped = [];
         $actor = $this->caller()->auditUserId();
 
-        DB::transaction(function () use ($data, $host, $company, $existing, $people, $actor, &$created, &$skipped): void {
+        DB::transaction(function () use ($data, $host, $company, $existing, $taken, $byEmail, $byCode, $byName, $key, $actor, &$created, &$skipped): void {
             foreach (preg_split('/\R/u', $data['lines']) ?: [] as $n => $raw) {
                 $raw = trim($raw);
                 if ($raw === '') {
@@ -173,46 +149,40 @@ class MailSetupApiController extends ApiController
                 }
                 $parts = array_map('trim', preg_split('/[\t,;]/', $raw) ?: []);
                 $email = strtolower($parts[0] ?? '');
-                $name = $parts[1] ?? null;
-                if (filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
-                    $skipped[] = ['line' => $n + 1, 'text' => $raw, 'reason' => 'NOT_AN_ADDRESS'];
+                $who = $key(($parts[1] ?? '') ?: $email);
+                $named = $byName->get($who);
+                $person = $byEmail->get($who) ?? $byCode->get($who) ?? ($named?->count() === 1 ? $named->first() : null);
+                $reason = match (true) {
+                    filter_var($email, FILTER_VALIDATE_EMAIL) === false => 'NOT_AN_ADDRESS',
+                    $existing->has($email) => 'ALREADY_THERE',
+                    $person === null => $named !== null && $named->count() > 1 ? 'SAME_NAME' : 'NO_PERSON',
+                    $taken->has($person->id) => 'HAS_ONE',
+                    default => null,
+                };
+                if ($reason !== null) {
+                    $skipped[] = ['line' => $n + 1, 'text' => $raw, 'reason' => $reason];
 
                     continue;
                 }
-                if ($existing->has($email)) {
-                    $skipped[] = ['line' => $n + 1, 'text' => $raw, 'reason' => 'ALREADY_THERE'];
-
-                    continue;
-                }
-                $account = MailAccount::query()->create([
-                    'company_id' => $company, 'mail_host_id' => $host->id, 'email' => $email, 'display_name' => $name ?: null,
+                MailAccount::query()->create([
+                    'company_id' => $company, 'user_id' => $person->id, 'mail_host_id' => $host->id, 'email' => $email, 'display_name' => $person->name,
                     'login' => strstr($email, '@', true) ?: $email, 'created_by' => $actor,
                 ]);
                 $existing->put($email, true);
-                $owner = $people->get($email);
-                if ($owner !== null) {
-                    MailAccountUser::query()->create(['company_id' => $company, 'mail_account_id' => $account->id, 'user_id' => $owner, 'can_send' => true, 'assigned_by' => $actor]);
-                }
-                $created[] = ['email' => $email, 'assigned' => $owner !== null];
+                $taken->put($person->id, true);
+                $created[] = ['email' => $email, 'person' => $person->name];
             }
         });
 
         return ApiResponse::ok(['created' => $created, 'skipped' => $skipped]);
     }
 
-    /** The mail screen: the mailboxes given to the caller. */
-    public function mine(): JsonResponse
+    /** @return Collection<int, object{id: string, name: string, email: string, employee_code: ?string}> the company's active people */
+    private function people(string $company): Collection
     {
-        $this->allow('mail.use');
-        $user = $this->caller()->auditUserId();
-        $rows = MailAccount::query()->where('active', true)
-            ->whereHas('grants', fn ($q) => $q->where('user_id', $user))
-            ->with(['grants' => fn ($q) => $q->where('user_id', $user)])->orderBy('email')->get();
-
-        return ApiResponse::ok($rows->map(fn (MailAccount $a): array => [
-            'id' => $a->id, 'email' => $a->email, 'display_name' => $a->display_name, 'status' => $a->status,
-            'can_send' => (bool) ($a->grants->first()?->can_send ?? false), 'inbox_messages' => $a->inbox_messages,
-        ])->values()->all());
+        return DB::table('users as u')->join('company_users as cu', 'cu.user_id', '=', 'u.id')
+            ->where('cu.company_id', $company)->where('cu.status', 'ACTIVE')->where('u.status', 'ACTIVE')->whereNull('u.deleted_at')->orderBy('u.name')
+            ->get(['u.id', 'u.name', 'u.email', 'u.employee_code'])->unique('id')->values();
     }
 
     private function company(): string

@@ -7,6 +7,7 @@ namespace App\Modules\Mail\Jobs;
 use App\Modules\Mail\Events\MailEvent;
 use App\Modules\Mail\Models\MailAccount;
 use App\Modules\Mail\Support\MailConnectionFailed;
+use App\Modules\Mail\Support\MailStorage;
 use App\Modules\Mail\Sync\MailboxSync;
 use App\Shared\Scopes\TenantScope;
 use App\Shared\Tenancy\TenantContext;
@@ -43,6 +44,7 @@ class SyncMailbox implements ShouldQueue
         public readonly string $accountId,
         public readonly string $companyId,
         public readonly bool $backfillNow = false,
+        public readonly bool $waitForLock = false,
     ) {
         $this->onConnection(config('webmail.connection'));
         $this->onQueue(config('webmail.queue'));
@@ -58,7 +60,8 @@ class SyncMailbox implements ShouldQueue
         }
 
         $lock = Cache::lock('mail-sync:'.$account->id, $this->timeout + 60);
-        if (! $lock->get()) {
+        // A run asked for by a move or a send waits a little for the push or the send that holds the lock.
+        if (! ($this->waitForLock ? $lock->block(30) : $lock->get())) {
             return; // another run of this mailbox is going on
         }
         $started = microtime(true);
@@ -72,6 +75,10 @@ class SyncMailbox implements ShouldQueue
                 'status' => 'OK', 'last_error' => null,
             ])->save();
             $this->tell($account, $report);
+            if ($report['downloaded'] > 0) {
+                MailStorage::usedBytes((string) $account->company_id, fresh: true);
+                MailStorage::check((string) $account->company_id); // the admins hear once when the limit is reached
+            }
         } catch (Throwable $e) {
             $fails = $account->fail_count + 1;
             $status = $e instanceof MailConnectionFailed ? strtoupper($e->reason) : $account->status;
@@ -89,7 +96,22 @@ class SyncMailbox implements ShouldQueue
     }
 
     /**
-     * One event per person who has the mailbox, per run (plan 40/01 §3.5):
+     * A run now, after a mail was moved or deleted on the server, or sent and
+     * copied to Sent: Deleted Items and Sent Items show it at once, not at
+     * the next minute's run (user, 2026-12-21: "মেইল ডিলিট করলে তা ডিলিট
+     * ফোল্ডারে দেখায় না").
+     */
+    public static function soon(MailAccount $account): void
+    {
+        if (! $account->active || ! $account->sync_enabled) {
+            return;
+        }
+        $account->forceFill(['next_sync_at' => now()])->save();
+        self::dispatch($account->id, (string) $account->company_id, false, true);
+    }
+
+    /**
+     * One event to the person whose account it is, per run (plan 40/01 §3.5):
      * "new" with the count and the newest mail for the toast, or "changed"
      * when only something moved or went, so an open mail screen refreshes.
      *
@@ -104,12 +126,13 @@ class SyncMailbox implements ShouldQueue
         $latest = $report['latest'];
         $data = ['account_id' => $account->id, 'email' => $account->email, 'count' => $report['inbox_new'],
             'from' => $latest?->from_name ?: $latest?->from_email, 'subject' => $latest?->subject];
-        foreach ($account->grants()->pluck('user_id') as $userId) {
-            try {
-                event(new MailEvent((string) $userId, $kind, $data));
-            } catch (Throwable) {
-                // A websocket hiccup must not fail the sync; the screen also polls.
-            }
+        if ($account->user_id === null) {
+            return;
+        }
+        try {
+            event(new MailEvent((string) $account->user_id, $kind, $data));
+        } catch (Throwable) {
+            // A websocket hiccup must not fail the sync; the screen also polls.
         }
     }
 

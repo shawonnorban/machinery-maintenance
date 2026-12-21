@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace App\Modules\Mail\Jobs;
 
 use App\Modules\Mail\Events\MailEvent;
-use App\Modules\Mail\Imap\ImapConnection;
-use App\Modules\Mail\Models\MailboxFolder;
 use App\Modules\Mail\Models\MailMessage;
 use App\Modules\Mail\Models\MailOutgoing;
 use App\Modules\Mail\Models\MailPendingAction;
@@ -82,7 +80,9 @@ class SendMail implements ShouldQueue
     {
         $account = $out->account()->with('host')->first();
         if ($account !== null) {
-            SentCopy::append($account, $raw);
+            if (SentCopy::append($account, $raw)) {
+                SyncMailbox::soon($account); // Sent Items shows it now, not at the next run
+            }
         }
     }
 

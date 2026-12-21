@@ -10,7 +10,6 @@ use App\Modules\Identity\Models\MailService;
 use App\Modules\Identity\Models\User;
 use App\Modules\Mail\Imap\ImapConnection;
 use App\Modules\Mail\Models\MailAccount;
-use App\Modules\Mail\Models\MailAccountUser;
 use App\Modules\Mail\Models\MailboxFolder;
 use App\Modules\Mail\Models\MailHost;
 use App\Modules\Mail\Models\MailLink;
@@ -136,11 +135,15 @@ class MailErpLinksTest extends TestCase
         $keeper = TenantFixture::user($this->delta, 'STOREKEEPER', 'keeper@delta.test');
         TenantFixture::actingAsTenant($this->delta);
 
-        // Not given the mailbox: the mail is not there for them.
+        // No mail account: no Mail at all. With their own: another's mail is not there for them.
+        $this->as($keeper)->postJson("/api/v1/mail/messages/{$m->id}/links", ['type' => 'buyer', 'ref' => 'CA'])->assertForbidden();
+        $this->mailbox('keeper', $keeper);
         $this->as($keeper)->postJson("/api/v1/mail/messages/{$m->id}/links", ['type' => 'buyer', 'ref' => 'CA'])->assertNotFound();
 
-        // Given it, still no kind of record to join to, and no AI Import.
-        MailAccountUser::query()->create(['company_id' => $this->delta->id, 'mail_account_id' => $this->box->id, 'user_id' => $keeper->id, 'can_send' => false]);
+        // In their own mail, still no kind of record to join to, and no AI Import.
+        $this->box->forceFill(['user_id' => null])->save();
+        MailAccount::query()->where('user_id', $keeper->id)->update(['user_id' => null]);
+        $this->box->forceFill(['user_id' => $keeper->id])->save();
         $this->assertSame([], $this->as($keeper)->getJson('/api/v1/mail/records?q=26NCL')->assertOk()->json('data.results'));
         $this->as($keeper)->postJson("/api/v1/mail/messages/{$m->id}/links", ['type' => 'os', 'ref' => '26NCL00415'])->assertUnprocessable();
         $this->as($keeper)->postJson("/api/v1/mail/messages/{$m->id}/ai-import")->assertStatus(403);
@@ -225,7 +228,7 @@ class MailErpLinksTest extends TestCase
         $email = $name.'-'.strtolower(Str::random(8)).'@test.local';
         $box = MailAccount::query()->create(['company_id' => $this->delta->id, 'mail_host_id' => $this->host->id, 'email' => $email, 'login' => $email, 'password' => 'any',
             'display_name' => 'Merchandising']);
-        MailAccountUser::query()->create(['company_id' => $this->delta->id, 'mail_account_id' => $box->id, 'user_id' => $user->id, 'can_send' => true]);
+        $box->forceFill(['user_id' => $user->id])->save();
 
         return $box;
     }

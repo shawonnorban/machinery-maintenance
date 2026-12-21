@@ -11,6 +11,7 @@ use App\Modules\Mail\Models\MailAccount;
 use App\Modules\Mail\Models\MailAttachment;
 use App\Modules\Mail\Models\MailboxFolder;
 use App\Modules\Mail\Models\MailMessage;
+use App\Modules\Mail\Support\MailStorage;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -99,6 +100,10 @@ class MessageStore
      */
     public function downloadQueued(ImapConnection $imap, MailboxFolder $folder, float $deadline): int
     {
+        // At the company's storage limit nothing more comes in by itself; a click still opens it from the server.
+        if (MailStorage::full((string) $folder->company_id)) {
+            return 0;
+        }
         $done = 0;
         $queued = MailAttachment::query()->where('state', 'QUEUED')
             ->whereHas('message', fn ($q) => $q->where('mail_folder_id', $folder->id))
@@ -180,18 +185,27 @@ class MessageStore
         $references = self::references($data);
         $threadRoot = self::ids($references)[0] ?? ($inReplyTo ?: null) ?? $messageId;
 
-        [$text, $html, $truncated] = $this->bodies($imap, $uid, $parts);
+        // Under LIST (user, 2026-12-21) only the start of the text is read, for the preview; nothing of it is kept.
+        $listOnly = $account->host?->keepsList() ?? false;
+        [$text, $html, $truncated] = $this->bodies($imap, $uid, $parts, $listOnly ? 8192 : null);
 
         $id = (string) Str::ulid();
         $htmlFile = null;
+        if ($listOnly) {
+            $text = $text ?? ($html !== null ? Mime::textOf($html) : '');
+            $html = null;
+            $truncated = false;
+        }
         if ($html !== null && $html !== '') {
             $htmlFile = sprintf('mail/%s/body/%s/%s.html.gz', $account->company_id, now()->format('Y/m'), $id);
             Storage::disk(self::DISK)->put($htmlFile, (string) gzencode($html, 6));
         }
         $text ??= $html !== null ? Mime::textOf($html) : '';
 
-        $limitBytes = max(0, (int) $account->auto_download_mb) * 1024 * 1024;
-        DB::transaction(function () use ($id, $account, $folder, $uid, $env, $from, $messageId, $inReplyTo, $references, $threadRoot, $data, $seen, $flagged, $answered, $draft, $parts, $text, $htmlFile, $truncated, $limitBytes): void {
+        $limitBytes = $listOnly ? 0 : max(0, (int) $account->auto_download_mb) * 1024 * 1024;
+        $where = fn (?array $p): ?array => $p === null ? null : ['section' => $p['section'], 'encoding' => $p['encoding'], 'charset' => $p['charset'], 'size' => $p['size']];
+        $bodyParts = ['text' => $where($parts['text']), 'html' => $where($parts['html'])];
+        DB::transaction(function () use ($id, $account, $folder, $uid, $env, $from, $messageId, $inReplyTo, $references, $threadRoot, $data, $seen, $flagged, $answered, $draft, $parts, $text, $htmlFile, $truncated, $limitBytes, $listOnly, $bodyParts): void {
             $message = new MailMessage;
             $message->forceFill([
                 'id' => $id, 'company_id' => $account->company_id, 'mail_account_id' => $account->id, 'mail_folder_id' => $folder->id, 'uid' => $uid,
@@ -204,7 +218,8 @@ class MessageStore
                 'sent_at' => Mime::date(isset($env[0]) ? (string) $env[0] : null), 'received_at' => Mime::date(isset($data['INTERNALDATE']) ? (string) $data['INTERNALDATE'] : null),
                 'size' => (int) ($data['RFC822.SIZE'] ?? 0), 'is_read' => $seen, 'is_flagged' => $flagged, 'is_answered' => $answered, 'is_draft' => $draft,
                 'has_attachments' => collect($parts['attachments'])->contains(fn (array $a): bool => ! $a['is_inline']),
-                'preview' => Mime::preview($text), 'text_body' => $text, 'html_file' => $htmlFile, 'body_truncated' => $truncated,
+                'preview' => Mime::preview($text), 'text_body' => $listOnly ? null : $text, 'html_file' => $htmlFile, 'body_truncated' => $truncated,
+                'body_parts' => $bodyParts,
             ])->save();
 
             foreach ($parts['attachments'] as $part) {
@@ -226,9 +241,9 @@ class MessageStore
      * @param  array{text: ?array<string, mixed>, html: ?array<string, mixed>, attachments: list<array<string, mixed>>}  $parts
      * @return array{0: ?string, 1: ?string, 2: bool}
      */
-    private function bodies(ImapConnection $imap, int $uid, array $parts): array
+    public function bodies(ImapConnection $imap, int $uid, array $parts, ?int $limit = null): array
     {
-        $limit = (int) config('webmail.body_limit', 2097152);
+        $limit ??= (int) config('webmail.body_limit', 2097152);
         $items = [];
         foreach (['text', 'html'] as $kind) {
             if ($parts[$kind] !== null) {
@@ -260,6 +275,19 @@ class MessageStore
         };
 
         return [$read($parts['text']), $read($parts['html']), $truncated];
+    }
+
+    /** One small part of a mail (an inline picture), decoded, in memory — for a part the ERP server does not keep. */
+    public function section(ImapConnection $imap, int $uid, string $section, ?string $encoding): ?string
+    {
+        foreach ($imap->command('UID FETCH '.$uid.' (UID BODY.PEEK['.$section.'])') as $values) {
+            $value = self::fetchData($values)['BODY['.$section.']'] ?? null;
+            if (is_string($value)) {
+                return Mime::transfer($value, (string) $encoding);
+            }
+        }
+
+        return null;
     }
 
     /** "* 12 FETCH (KEY value KEY value …)" → [KEY => value]. */

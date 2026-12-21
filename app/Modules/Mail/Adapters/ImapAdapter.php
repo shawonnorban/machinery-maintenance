@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Mail\Adapters;
 
 use App\Modules\Mail\Contracts\MailAdapter;
+use App\Modules\Mail\Imap\ImapCommandFailed;
 use App\Modules\Mail\Imap\ImapConnection;
 use App\Modules\Mail\Support\MailFolder;
 use App\Modules\Mail\Support\MailFolderStatus;
@@ -20,6 +21,11 @@ use LogicException;
  */
 final class ImapAdapter implements MailAdapter
 {
+    /** The folders Mail needs on the server, and the names it gives them when it makes them. */
+    public const NEEDED = ['sent', 'trash', 'junk', 'archive'];
+
+    private const NAMES = ['sent' => 'Sent', 'trash' => 'Trash', 'junk' => 'Junk', 'archive' => 'Archive'];
+
     private ?ImapConnection $imap = null;
 
     public function connect(MailServer $server): void
@@ -57,6 +63,86 @@ final class ImapAdapter implements MailAdapter
         }
 
         return $out;
+    }
+
+    /**
+     * Makes the folders Mail needs that the account does not have yet —
+     * Sent (the copy of what is sent), Trash (Delete), Junk and Archive — in
+     * the server's own place for personal folders (its NAMESPACE prefix and
+     * separator: "Sent" on Norban's Dovecot, "INBOX.Sent" on a Courier-style
+     * server), marked for their use where the server allows it
+     * (CREATE-SPECIAL-USE), and subscribed so Outlook over IMAP shows them
+     * too. A mailbox that was only ever read over POP3 has none of them.
+     *
+     * @param  list<MailFolder>  $have
+     * @return list<string> the kinds made
+     */
+    public function ensureFolders(array $have, array $kinds = self::NEEDED): array
+    {
+        $imap = $this->connection();
+        $present = array_map(fn (MailFolder $f): string => $f->kind, $have);
+        $paths = array_map(fn (MailFolder $f): string => strtolower($f->path), $have);
+        [$prefix, $delimiter] = $this->personalNamespace($have);
+        $made = [];
+        foreach ($kinds as $kind) {
+            if (in_array($kind, $present, true)) {
+                continue;
+            }
+            $path = $prefix.self::NAMES[$kind];
+            if (in_array(strtolower($path), $paths, true)) {
+                continue; // there under that name already, only not recognised: leave it be
+            }
+            $use = $imap->can('CREATE-SPECIAL-USE') ? ' (USE (\\'.ucfirst($kind).'))' : '';
+            try {
+                $imap->command('CREATE '.$imap->quote($path).$use);
+            } catch (ImapCommandFailed) {
+                if ($use === '') {
+                    continue;
+                }
+                try {
+                    $imap->command('CREATE '.$imap->quote($path)); // the marking refused, the folder still wanted
+                } catch (ImapCommandFailed) {
+                    continue;
+                }
+            }
+            try {
+                $imap->command('SUBSCRIBE '.$imap->quote($path));
+            } catch (ImapCommandFailed) {
+                // Unsubscribed it still works here; only some clients would not list it.
+            }
+            $made[] = $kind;
+        }
+
+        return $made;
+    }
+
+    /**
+     * Where personal folders go: the NAMESPACE answer's first personal
+     * prefix, else beside INBOX ("" — or "INBOX." when the server keeps
+     * everything under INBOX).
+     *
+     * @param  list<MailFolder>  $have
+     * @return array{0: string, 1: string}
+     */
+    private function personalNamespace(array $have): array
+    {
+        $imap = $this->connection();
+        if ($imap->can('NAMESPACE')) {
+            try {
+                foreach ($imap->command('NAMESPACE') as $values) {
+                    $personal = strtoupper((string) ($values[0] ?? '')) === 'NAMESPACE' ? ($values[1][0] ?? null) : null;
+                    if (is_array($personal)) {
+                        return [(string) ($personal[0] ?? ''), (string) ($personal[1] ?? '/')];
+                    }
+                }
+            } catch (ImapCommandFailed) {
+                // Fall back to what LIST showed.
+            }
+        }
+        $inbox = collect($have)->first(fn (MailFolder $f): bool => $f->kind === 'inbox');
+        $nested = collect($have)->contains(fn (MailFolder $f): bool => $f->delimiter !== null && str_starts_with(strtoupper($f->path), 'INBOX'.$f->delimiter));
+
+        return [$nested ? 'INBOX'.$inbox?->delimiter : '', (string) ($inbox?->delimiter ?? '/')];
     }
 
     public function status(string $path): MailFolderStatus

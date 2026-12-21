@@ -51,6 +51,7 @@ function MailServers({ rows }) {
     { name: "master_separator", label: t("f.master_separator"), default: "*", help: t("hint.master_separator") },
     { name: "footer_text", label: t("f.footer_text"), help: t("hint.footer_text") },
     { name: "link_over_mb", label: t("f.link_over_mb"), type: "number", default: 20, help: t("hint.link_over_mb") },
+    { name: "keep_mode", label: t("f.keep_mode"), type: "select", default: "LIST", options: ["LIST", "ALL"].map((k) => ({ value: k, label: t(`keep.${k}`) })), help: t("hint.keep_mode") },
     { name: "remarks", label: t("f.remarks"), type: "textarea" },
     { name: "footer_enabled", label: t("f.footer_enabled"), type: "checkbox", default: true },
     { name: "active", label: t("f.active"), type: "checkbox", default: true },
@@ -192,6 +193,7 @@ function EndCard({ t, title, end, pinned, smtp = false }) {
           ) : null}
         </dl>
       ) : null}
+      {smtp && cert && !end.auth?.length ? <p className="rounded-md bg-warning-subtle p-2 text-foreground">{t("server.no_smtp_auth")}</p> : null}
       {cert ? (
         <p className={cert.trusted || approved ? "text-success" : "text-warning"}>
           {cert.trusted ? t("server.trusted_yes") : approved ? t("server.approved") : t("server.trusted_no")}

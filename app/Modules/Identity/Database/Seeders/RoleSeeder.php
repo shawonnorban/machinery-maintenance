@@ -747,16 +747,12 @@ class RoleSeeder extends Seeder
         }
         $matrix['EMPLOYEE'] = ['name' => 'Employee', 'name_bn' => 'কর্মী', 'scope' => 'FACTORY', 'rank' => 900, 'permissions' => ['approval.ticket.create']];
 
-        // Mail (AnnotechERP 40): anyone who works at a desk may open Mail — what one sees there is
-        // only the mailboxes given to one (step 1), so the permission alone shows nothing. The admin
-        // sets the mailboxes up and watches their sync. Not for the supplier, a driver's app login,
-        // Quality Tally's floor QCs, the plain Employee (no module at all) or the platform's own
-        // roles (no company data). (Nothing shows until the platform switches the module on.)
-        foreach ($matrix as $code => $role) {
-            if (is_array($role['permissions']) && ! in_array($code, ['SUPPLIER', 'DRIVER', 'EMPLOYEE'], true)
-                && ! str_starts_with($code, 'QT_') && ! str_starts_with($code, 'PLATFORM_')) {
-                $extra = in_array($code, RoleBlueprint::ADMIN_ROLES, true) ? ['mail.use', 'mail.accounts.manage', 'mail.monitor'] : ['mail.use'];
-                $matrix[$code]['permissions'] = array_values(array_unique([...$role['permissions'], ...$extra]));
+        // Mail (AnnotechERP 40): no role opens the mail screen — the person's own mail account does,
+        // once the admin has set it (PermissionResolver, `mail.use`; user, 2026-12-20). The admin
+        // sets the accounts up and watches their sync.
+        foreach (RoleBlueprint::ADMIN_ROLES as $code) {
+            if (is_array($matrix[$code]['permissions'] ?? null)) {
+                $matrix[$code]['permissions'] = array_values(array_unique([...$matrix[$code]['permissions'], 'mail.accounts.manage', 'mail.monitor']));
             }
         }
 

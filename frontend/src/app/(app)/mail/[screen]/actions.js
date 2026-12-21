@@ -7,8 +7,8 @@ import { ApiError } from "@/lib/api-error";
 /*
  * Mail (AnnotechERP 40) step 1: the Mail Server and Mailboxes lists added and
  * edited through the screen kit's dialogs, and the setup actions — test a
- * server, approve its certificates, test a mailbox, give it to people, add
- * many at once.
+ * server, approve its certificates, test an account's login, set many
+ * people's accounts at once.
  */
 
 function fail(error) {
@@ -71,9 +71,6 @@ async function trustServer(id, fingerprints) {
 async function testMailbox(id) {
   return call("POST", `/mailboxes/${no(id)}/test`, {});
 }
-async function saveMailboxUsers(id, users) {
-  return call("PUT", `/mailboxes/${no(id)}/users`, { users });
-}
 async function addManyMailboxes(payload) {
   return call("POST", "/mailboxes/bulk", payload);
 }
@@ -81,4 +78,4 @@ async function syncMailbox(id, backfill = false) {
   return call("POST", `/mailboxes/${no(id)}/sync`, { backfill });
 }
 
-export { createResource, updateResource, probeServer, trustServer, testMailbox, saveMailboxUsers, addManyMailboxes, syncMailbox };
+export { createResource, updateResource, probeServer, trustServer, testMailbox, addManyMailboxes, syncMailbox };

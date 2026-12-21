@@ -22,10 +22,10 @@ use Tests\TestCase;
  * Dovecot master user (user, 2026-12-05) — its password written, never read
  * back, kept when an edit leaves it blank; a moved end forgets its approved
  * certificate; only a certificate the server itself showed can be approved.
- * Mailboxes: the login is the part before "@", no mailbox password is kept
- * under a master user, a login test through the master user, who may use a
- * mailbox and send from it, 300+ added at once from pasted lines, and the
- * caller's own mailboxes. All of it admin only, and off with the module.
+ * Mail accounts: one a person (user, 2026-12-20); the login is the part before
+ * "@", no password is kept under a master user, a login test through the
+ * master user, handing one over, and 300+ people's set at once from pasted
+ * lines. All of it admin only, and off with the module.
  *
  * The probe and login tests run against GreenMail (docker compose --profile
  * mail up -d mailtest) and skip when it is not up.
@@ -117,7 +117,7 @@ class MailSetupTest extends TestCase
     {
         $fingerprint = $this->greenMail();
         $hostId = $this->as($this->admin)->postJson('/api/v1/erp/mail-servers', $this->server(['imap_host' => 'mailtest', 'imap_port' => 3993, 'imap_encryption' => 'ssl']))->json('data.id');
-        $box = $this->as($this->admin)->postJson('/api/v1/erp/mail-mailboxes', ['mail_host_id' => $hostId, 'email' => 'Shawon.MIS@norbangroup.com', 'password' => 'ignored'])
+        $box = $this->as($this->admin)->postJson('/api/v1/erp/mail-mailboxes', ['mail_host_id' => $hostId, 'user_id' => $this->admin->id, 'email' => 'Shawon.MIS@norbangroup.com', 'password' => 'ignored'])
             ->assertCreated()->assertJsonPath('data.email', 'shawon.mis@norbangroup.com')->assertJsonPath('data.login', 'shawon.mis')->assertJsonPath('data.status', 'NEW')->json('data');
         $this->assertNull(DB::table('mail_accounts')->where('id', $box['id'])->value('password')); // the master user logs in
 
@@ -133,52 +133,65 @@ class MailSetupTest extends TestCase
         $this->assertContains('IDLE', MailHost::query()->find($hostId)->imap_capabilities);
     }
 
-    public function test_people_are_given_a_mailbox_and_see_only_theirs(): void
+    public function test_the_admin_sets_one_account_a_person(): void
     {
         $hostId = $this->as($this->admin)->postJson('/api/v1/erp/mail-servers', $this->server())->json('data.id');
-        $merch = $this->as($this->admin)->postJson('/api/v1/erp/mail-mailboxes', ['mail_host_id' => $hostId, 'email' => 'merchandising@norbangroup.com', 'display_name' => 'Merchandising'])->json('data.id');
-        $this->as($this->admin)->postJson('/api/v1/erp/mail-mailboxes', ['mail_host_id' => $hostId, 'email' => 'accounts@norbangroup.com'])->assertCreated();
-
         $rafiq = TenantFixture::user($this->delta, 'MERCHANDISING_HEAD', 'rafiq@delta.test');
         $nadia = TenantFixture::user($this->delta, 'MERCHANDISER', 'nadia@delta.test');
         $outsider = TenantFixture::user(TenantFixture::company('Other Ltd', 'OTL'), 'COMPANY_OWNER', 'boss@other.test');
         TenantFixture::actingAsTenant($this->delta);
+        $set = fn (array $over) => $this->as($this->admin)->postJson('/api/v1/erp/mail-mailboxes', $over + ['mail_host_id' => $hostId, 'email' => 'rafiq@norbangroup.com']);
 
-        $this->as($this->admin)->putJson("/api/v1/mail/mailboxes/{$merch}/users", ['users' => [['user_id' => $outsider->id]]])
-            ->assertUnprocessable()->assertJsonValidationErrors('users.0.user_id');
-        $this->as($this->admin)->putJson("/api/v1/mail/mailboxes/{$merch}/users", ['users' => [['user_id' => $rafiq->id, 'can_send' => true], ['user_id' => $nadia->id, 'can_send' => false]]])
-            ->assertOk()->assertJsonPath('data.user_count', 2);
+        // Whose it is must be said, and be someone here.
+        $set([])->assertUnprocessable()->assertJsonValidationErrors('user_id');
+        $set(['user_id' => $outsider->id])->assertUnprocessable()->assertJsonValidationErrors('user_id');
 
-        $this->as($rafiq)->getJson('/api/v1/mail/my-mailboxes')->assertOk()->assertJsonCount(1, 'data')
-            ->assertJsonPath('data.0.email', 'merchandising@norbangroup.com')->assertJsonPath('data.0.can_send', true);
-        $this->as($nadia)->getJson('/api/v1/mail/my-mailboxes')->assertOk()->assertJsonPath('data.0.can_send', false);
+        $this->as($rafiq)->getJson('/api/v1/mail/workspace')->assertForbidden();
+        $row = $set(['user_id' => $rafiq->id])->assertCreated()->assertJsonPath('data.user_name', $rafiq->name)->assertJsonPath('data.display_name', $rafiq->name)->json('data');
+        $this->as($rafiq)->getJson('/api/v1/mail/workspace')->assertOk()->assertJsonPath('data.mailboxes.0.email', 'rafiq@norbangroup.com')->assertJsonCount(1, 'data.mailboxes');
 
-        // The list replaces the old one.
-        $this->as($this->admin)->putJson("/api/v1/mail/mailboxes/{$merch}/users", ['users' => [['user_id' => $nadia->id]]])->assertOk()->assertJsonPath('data.user_count', 1);
-        $this->as($rafiq)->getJson('/api/v1/mail/my-mailboxes')->assertOk()->assertJsonCount(0, 'data');
+        // One person, one account; one account, one person.
+        $set(['user_id' => $rafiq->id, 'email' => 'second@norbangroup.com'])->assertUnprocessable()->assertJsonValidationErrors('user_id');
+        $set(['user_id' => $nadia->id])->assertUnprocessable()->assertJsonValidationErrors('email');
+        $people = collect($this->as($this->admin)->getJson('/api/v1/mail/options')->assertOk()->json('data.users'));
+        $this->assertSame([$row['id'], null], [$people->firstWhere('id', $rafiq->id)['account_id'], $people->firstWhere('id', $nadia->id)['account_id']]);
+
+        // Handed to another person: theirs now, the last one's Mail is closed, and how it was sorted is not passed on.
+        $level = $this->as($rafiq)->postJson('/api/v1/mail/levels', ['name' => 'Private'])->assertCreated()->json('data.id');
+        DB::table('mail_level_messages')->insert(['id' => strtolower((string) Str::ulid()), 'company_id' => $this->delta->id, 'mail_level_id' => $level, 'mail_account_id' => $row['id'], 'message_key' => '<a@b>']);
+        $this->as($this->admin)->patchJson("/api/v1/erp/mail-mailboxes/{$row['id']}", ['user_id' => $nadia->id])->assertOk()->assertJsonPath('data.user_name', $nadia->name);
+        $this->as($rafiq)->getJson('/api/v1/mail/workspace')->assertForbidden();
+        $this->as($nadia)->getJson('/api/v1/mail/workspace')->assertOk()->assertJsonCount(0, 'data.levels');
+        $this->assertSame(0, DB::table('mail_level_messages')->count());
 
         // Setup is the admin's alone.
-        $this->as($rafiq)->getJson('/api/v1/erp/mail-mailboxes')->assertForbidden();
-        $this->as($rafiq)->getJson('/api/v1/mail/options')->assertForbidden();
-        $this->as($rafiq)->putJson("/api/v1/mail/mailboxes/{$merch}/users", ['users' => []])->assertForbidden();
+        $this->as($nadia)->getJson('/api/v1/erp/mail-mailboxes')->assertForbidden();
+        $this->as($nadia)->getJson('/api/v1/mail/options')->assertForbidden();
     }
 
-    public function test_many_mailboxes_come_in_at_once_and_go_to_their_people(): void
+    public function test_many_people_s_accounts_are_set_at_once(): void
     {
         $hostId = $this->as($this->admin)->postJson('/api/v1/erp/mail-servers', $this->server())->json('data.id');
         $shawon = TenantFixture::user($this->delta, 'MERCHANDISER', 'shawon.mis@norbangroup.com');
+        $rafiq = TenantFixture::user($this->delta, 'MERCHANDISER', 'rafiq@delta.test');
+        $nadia = TenantFixture::user($this->delta, 'MERCHANDISER', 'nadia@delta.test');
+        $coded = TenantFixture::user($this->delta, 'MERCHANDISER', 'coded@delta.test');
+        $rafiq->forceFill(['name' => 'Rafiq Hasan'])->save();
+        $nadia->forceFill(['name' => 'Same Name'])->save();
+        TenantFixture::user($this->delta, 'MERCHANDISER', 'nadia2@delta.test')->forceFill(['name' => 'Same Name'])->save();
+        $coded->forceFill(['employee_code' => 'EMP-0214'])->save();
         TenantFixture::actingAsTenant($this->delta);
-        $this->as($this->admin)->postJson('/api/v1/erp/mail-mailboxes', ['mail_host_id' => $hostId, 'email' => 'hr@norbangroup.com'])->assertCreated();
 
-        $lines = "shawon.mis@norbangroup.com, Shawon (MIS)\n\nmerchandising@norbangroup.com\tMerchandising\nHR@norbangroup.com\nnot an address\n";
-        $res = $this->as($this->admin)->postJson('/api/v1/mail/mailboxes/bulk', ['mail_host_id' => $hostId, 'lines' => $lines, 'assign_same_email' => true])->assertOk();
-        $this->assertSame(['shawon.mis@norbangroup.com', 'merchandising@norbangroup.com'], array_column($res->json('data.created'), 'email'));
-        $this->assertSame([true, false], array_column($res->json('data.created'), 'assigned'));
-        $this->assertSame(['ALREADY_THERE', 'NOT_AN_ADDRESS'], array_column($res->json('data.skipped'), 'reason'));
+        // By the same address, by name, by employee code, by sign-in email; what cannot be placed is listed back.
+        $lines = "shawon.mis@norbangroup.com\n\nrafiq@norbangroup.com\tRafiq Hasan\ncoded@norbangroup.com; emp-0214\nnot an address\nSHAWON.mis@norbangroup.com\n"
+            ."ghost@norbangroup.com, Nobody Here\nsame@norbangroup.com, Same Name\nsecond@norbangroup.com, rafiq@delta.test\nnadia@norbangroup.com, nadia@delta.test\n";
+        $res = $this->as($this->admin)->postJson('/api/v1/mail/mailboxes/bulk', ['mail_host_id' => $hostId, 'lines' => $lines])->assertOk();
+        $this->assertSame(['shawon.mis@norbangroup.com', 'rafiq@norbangroup.com', 'coded@norbangroup.com', 'nadia@norbangroup.com'], array_column($res->json('data.created'), 'email'));
+        $this->assertSame(['NOT_AN_ADDRESS', 'ALREADY_THERE', 'NO_PERSON', 'SAME_NAME', 'HAS_ONE'], array_column($res->json('data.skipped'), 'reason'));
 
-        $box = MailAccount::query()->where('email', 'merchandising@norbangroup.com')->first();
-        $this->assertSame(['merchandising', 'Merchandising'], [$box->login, $box->display_name]);
-        $this->as($shawon)->getJson('/api/v1/mail/my-mailboxes')->assertOk()->assertJsonPath('data.0.email', 'shawon.mis@norbangroup.com');
+        $box = MailAccount::query()->where('user_id', $rafiq->id)->sole();
+        $this->assertSame(['rafiq', 'Rafiq Hasan'], [$box->login, $box->display_name]);
+        $this->as($shawon)->getJson('/api/v1/mail/workspace')->assertOk()->assertJsonPath('data.mailboxes.0.email', 'shawon.mis@norbangroup.com');
     }
 
     public function test_setup_is_closed_while_the_module_is_off(): void
@@ -186,7 +199,7 @@ class MailSetupTest extends TestCase
         DB::table('company_modules')->where('company_id', $this->delta->id)->where('module_code', 'MAIL')->update(['enabled' => false]);
         LicensedModules::forget();
         $this->as($this->admin)->getJson('/api/v1/erp/mail-servers')->assertForbidden();
-        $this->as($this->admin)->getJson('/api/v1/mail/my-mailboxes')->assertForbidden();
+        $this->as($this->admin)->getJson('/api/v1/mail/options')->assertForbidden();
     }
 
     /** @param array<string, mixed> $over */

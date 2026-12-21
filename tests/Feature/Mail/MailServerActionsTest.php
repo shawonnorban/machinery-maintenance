@@ -9,12 +9,12 @@ use App\Modules\Identity\Models\User;
 use App\Modules\Mail\Events\MailEvent;
 use App\Modules\Mail\Imap\ImapConnection;
 use App\Modules\Mail\Models\MailAccount;
-use App\Modules\Mail\Models\MailAccountUser;
 use App\Modules\Mail\Models\MailboxFolder;
 use App\Modules\Mail\Models\MailHost;
 use App\Modules\Mail\Models\MailMessage;
 use App\Modules\Mail\Models\MailPendingAction;
 use App\Modules\Mail\Support\MailServer;
+use App\Modules\Mail\Sync\MessageStore;
 use App\Modules\Platform\Support\LicensedModules;
 use App\Modules\Tenancy\Models\Company;
 use Database\Seeders\DatabaseSeeder;
@@ -65,7 +65,7 @@ class MailServerActionsTest extends TestCase
             'smtp_host' => 'mailtest', 'smtp_port' => 3465, 'smtp_encryption' => 'ssl', 'auth_mode' => 'MAILBOX', 'imap_fingerprint' => $this->fingerprint]);
         $email = 'act-'.strtolower(Str::random(10)).'@test.local';
         $this->box = MailAccount::query()->create(['company_id' => $this->delta->id, 'mail_host_id' => $host->id, 'email' => $email, 'login' => $email, 'password' => 'any']);
-        MailAccountUser::query()->create(['company_id' => $this->delta->id, 'mail_account_id' => $this->box->id, 'user_id' => $this->rafiq->id, 'can_send' => true]);
+        $this->box->forceFill(['user_id' => $this->rafiq->id])->save();
 
         $imap = $this->imap();
         $imap->command('CREATE "Trash"'); // GreenMail starts with an Inbox only
@@ -96,16 +96,18 @@ class MailServerActionsTest extends TestCase
         $this->assertCount(1, $this->flagsOf($imap));
         $imap->close();
         $this->assertNull(MailMessage::query()->find($beta->id));
+        // Deleted Items shows it at once: a sync runs right after the move, not at the next minute's (user, 2026-12-21).
+        $trash = MailboxFolder::query()->where('mail_account_id', $this->box->id)->where('kind', 'trash')->firstOrFail();
+        $this->assertSame(['Beta'], MailMessage::query()->where('mail_folder_id', $trash->id)->whereNull('hidden_at')->pluck('subject')->all());
 
         // The next sync agrees: Alpha read and flagged in the Inbox, Beta in Trash.
         MailboxFolder::query()->where('mail_account_id', $this->box->id)->update(['flags_checked_at' => now()->subHour()]);
         $this->as()->postJson('/api/v1/mail/refresh')->assertOk();
         $alpha->refresh();
         $this->assertTrue($alpha->is_read && $alpha->is_flagged);
-        $trash = MailboxFolder::query()->where('mail_account_id', $this->box->id)->where('kind', 'trash')->firstOrFail();
         $this->assertSame(['Beta'], MailMessage::query()->where('mail_folder_id', $trash->id)->pluck('subject')->all());
         $workspace = $this->as()->getJson('/api/v1/mail/workspace')->assertOk();
-        $this->assertSame(0, $workspace->json('data.inbox_unread'));
+        $this->assertSame(0, $workspace->json('data.inbox.unread'));
     }
 
     public function test_new_mail_tells_each_person_once_per_sync(): void
@@ -133,7 +135,7 @@ class MailServerActionsTest extends TestCase
     {
         $out = [];
         foreach ($imap->command('UID FETCH 1:* (UID FLAGS)') as $values) {
-            $data = \App\Modules\Mail\Sync\MessageStore::fetchData($values);
+            $data = MessageStore::fetchData($values);
             if ($data !== null && isset($data['UID'])) {
                 $out[(int) $data['UID']] = array_map('strtolower', (array) $data['FLAGS']);
             }

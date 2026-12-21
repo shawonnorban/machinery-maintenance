@@ -6,8 +6,10 @@ namespace App\Modules\Mail\Http\Controllers\Api;
 
 use App\Modules\Mail\Jobs\SyncMailbox;
 use App\Modules\Mail\Models\MailAccount;
+use App\Modules\Mail\Support\MailStorage;
 use App\Shared\Http\Api\ApiController;
 use App\Shared\Http\Api\ApiResponse;
+use App\Shared\Tenancy\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -34,15 +36,15 @@ class MailSyncApiController extends ApiController
                 sum(case when a.state = 'FAILED' then 1 else 0 end) as failed")
             ->get()->keyBy('mail_account_id');
 
-        $rows = MailAccount::query()->with('host:id,name')->orderBy('email')->get()->map(function (MailAccount $a) use ($folders, $attachments): array {
+        $rows = MailAccount::query()->with(['host:id,name', 'user:id,name'])->orderBy('email')->get()->map(function (MailAccount $a) use ($folders, $attachments): array {
             $f = $folders->get($a->id);
             $att = $attachments->get($a->id);
             $window = (int) ($f->window_messages ?? 0);
             $local = (int) ($f->local_messages ?? 0);
 
             return [
-                'id' => $a->id, 'email' => $a->email, 'display_name' => $a->display_name, 'server' => $a->host?->name,
-                'active' => $a->active, 'sync_enabled' => $a->sync_enabled, 'status' => $a->status, 'sync_state' => $a->sync_enabled && $a->active ? $a->sync_state : 'OFF',
+                'id' => $a->id, 'email' => $a->email, 'user_name' => $a->user?->name, 'display_name' => $a->display_name, 'server' => $a->host?->name,
+                'active' => $a->active, 'sync_enabled' => $a->sync_enabled, 'status' => $a->status, 'sync_state' => $a->sync_enabled && $a->active && $a->user_id !== null ? $a->sync_state : 'OFF',
                 'last_sync_at' => $a->last_sync_at?->toIso8601String(), 'last_sync_ok_at' => $a->last_sync_ok_at?->toIso8601String(),
                 'next_sync_at' => $a->next_sync_at?->toIso8601String(), 'last_sync_ms' => $a->last_sync_ms, 'last_sync_new' => $a->last_sync_new,
                 'fail_count' => $a->fail_count, 'sync_error' => $a->sync_error,
@@ -60,7 +62,7 @@ class MailSyncApiController extends ApiController
             'totals' => [
                 'mailboxes' => $rows->count(), 'syncing' => $rows->whereIn('sync_state', ['QUEUED', 'RUNNING'])->count(),
                 'errors' => $rows->where('sync_state', 'ERROR')->count(), 'messages' => $rows->sum('local_messages'),
-                'stored_mb' => round($rows->sum('stored_mb'), 1), 'backfill_open' => $rows->where('backfill_done', false)->where('folders', '>', 0)->count(),
+                'stored_mb' => round($rows->sum('stored_mb'), 1), 'storage' => MailStorage::of(app(TenantContext::class)->companyId()), 'backfill_open' => $rows->where('backfill_done', false)->where('folders', '>', 0)->count(),
             ],
         ]);
     }
@@ -71,7 +73,7 @@ class MailSyncApiController extends ApiController
         $this->allowEither('mail.monitor', 'mail.accounts.manage');
         $data = $request->validate(['backfill' => ['sometimes', 'boolean']]);
         $account = MailAccount::query()->findOrFail($id);
-        if (! $account->active || ! $account->sync_enabled) {
+        if (! $account->active || ! $account->sync_enabled || $account->user_id === null) {
             return ApiResponse::ok(['queued' => false]);
         }
         $account->forceFill(['sync_state' => 'QUEUED', 'next_sync_at' => now(), 'fail_count' => 0])->save();

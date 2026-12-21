@@ -650,10 +650,10 @@
         "send_via": "Send through",
         "send_vias": {
             "SMTP": "Its own SMTP relay",
-            "MAILBOX": "A company mailbox (copy in its Sent)"
+            "MAILBOX": "A mail account (copy in its Sent)"
         },
-        "mail_account": "Company mailbox",
-        "mail_account_help": "The mail leaves through this mailbox's own server and login, from its address, and its copy stays in the mailbox's Sent (Mail → Mailboxes).",
+        "mail_account": "Mail account",
+        "mail_account_help": "The mail leaves through this account's own server and login, from its address, and its copy stays in the account's Sent (Mail → Mail Accounts).",
         "via_mailbox": "mailbox :email",
         "new_mail_service": "New mail service",
         "save_mail_service": "Save mail service",

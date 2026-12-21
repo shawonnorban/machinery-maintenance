@@ -67,6 +67,7 @@ class OutgoingComposer
         [$files, $links] = $this->files($out, $account);
         $html = MailHtml::clean((string) $out->html, [], remote: true)['html'];
         $html .= $this->linksHtml($links).$this->footerHtml($account);
+        $html = self::inlinePictures($email, $html);
         $email->html('<!doctype html><html><body style="font-family:Calibri,Segoe UI,sans-serif;font-size:14px">'.$html.'</body></html>');
         $email->text(Mime::textOf($html));
         foreach ($files as $f) {
@@ -74,6 +75,33 @@ class OutgoingComposer
         }
 
         return $email;
+    }
+
+    /**
+     * The pictures put in with the editor (a signature's logo, a pasted
+     * screenshot) come as data: URIs, which Outlook and Gmail do not show:
+     * each goes along as an inline part and the mail points at it (cid:), as
+     * Outlook itself sends them. The same picture twice goes once.
+     */
+    public static function inlinePictures(Email $email, string $html): string
+    {
+        $n = 0;
+        $seen = [];
+
+        return preg_replace_callback('#(<img\b[^>]*?\bsrc=)(["\'])data:image/(png|jpe?g|gif|webp);base64,([A-Za-z0-9+/=\s]++)\2#i', function (array $m) use ($email, &$n, &$seen): string {
+            $bytes = base64_decode((string) preg_replace('/\s+/', '', $m[4]), true);
+            if ($bytes === false || $bytes === '') {
+                return $m[0];
+            }
+            $key = md5($bytes);
+            if (! isset($seen[$key])) {
+                $type = strtolower($m[3]) === 'jpg' ? 'jpeg' : strtolower($m[3]);
+                $seen[$key] = 'picture'.(++$n).'.'.($type === 'jpeg' ? 'jpg' : $type);
+                $email->embed($bytes, $seen[$key], 'image/'.$type);
+            }
+
+            return $m[1].$m[2].'cid:'.$seen[$key].$m[2];
+        }, $html) ?? $html;
     }
 
     /**

@@ -67,6 +67,10 @@ class RoleMatrixTest extends TestCase
         'billing.subscription.manage',
         'billing.payment.manage',
         'webhook.endpoint.manage',
+        // Mail (AnnotechERP 40; user, 2026-12-20) opens with the person's own
+        // mail account, set by the admin — no role gives it
+        // (PermissionResolver; MailModuleTest).
+        'mail.use',
         // Pointing a business event at an account in the chart of accounts
         // is a finance sign-off, not a job anyone on a factory floor does
         // (Shared Systems §2). Every operational role that needs it holds

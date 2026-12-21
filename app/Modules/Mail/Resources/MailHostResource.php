@@ -41,7 +41,7 @@ class MailHostResource extends ResourceDefinition
     {
         return ['name', 'imap_host', 'imap_port', 'imap_encryption', 'smtp_host', 'smtp_port', 'smtp_encryption', 'auth_mode', 'master_user', 'master_separator',
             'imap_fingerprint', 'smtp_fingerprint', 'imap_certificate', 'smtp_certificate', 'imap_capabilities', 'smtp_capabilities', 'smtp_size_limit', 'active', 'remarks',
-            'footer_enabled', 'footer_text', 'link_over_mb'];
+            'footer_enabled', 'footer_text', 'link_over_mb', 'keep_mode'];
     }
 
     public function booleans(): array
@@ -51,7 +51,7 @@ class MailHostResource extends ResourceDefinition
 
     public function defaults(): array
     {
-        return ['imap_port' => 993, 'imap_encryption' => 'ssl', 'smtp_port' => 587, 'smtp_encryption' => 'starttls', 'auth_mode' => 'MASTER', 'master_separator' => '*', 'active' => true, 'footer_enabled' => true, 'link_over_mb' => 20];
+        return ['imap_port' => 993, 'imap_encryption' => 'ssl', 'smtp_port' => 587, 'smtp_encryption' => 'starttls', 'auth_mode' => 'MASTER', 'master_separator' => '*', 'active' => true, 'footer_enabled' => true, 'link_over_mb' => 20, 'keep_mode' => 'LIST'];
     }
 
     public function query(): Builder
@@ -109,6 +109,7 @@ class MailHostResource extends ResourceDefinition
             'footer_enabled' => ['sometimes', 'boolean'],
             'footer_text' => ['nullable', 'string', 'max:200'],
             'link_over_mb' => ['sometimes', 'integer', 'between:1,150'],
+            'keep_mode' => ['sometimes', Rule::in(MailHost::KEEP_MODES)],
         ];
     }
 

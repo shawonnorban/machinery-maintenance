@@ -519,9 +519,9 @@ class PermissionSeeder extends Seeder
             // mail.* permission until the platform switches the module on. Which mailboxes one sees is
             // set per mailbox (step 1), not by a permission.
             'mail' => [
-                'mail.use' => ['Open Mail and work in the mailboxes one has been given'],
-                'mail.accounts.manage' => ['Set up the company\'s mailboxes, their server and certificate, and who may use each'],
-                'mail.monitor' => ['See the Sync Monitor: each mailbox\'s sync state and errors, and start a sync'],
+                'mail.use' => ['Open Mail — comes by itself with the person’s mail account (Mail → Mail Accounts), never from a role'],
+                'mail.accounts.manage' => ['Set each person\'s mail account, and the mail server with its certificate'],
+                'mail.monitor' => ['See the Sync Monitor: each account\'s sync state and errors, and start a sync'],
             ],
             // Order Summary (AnnotechERP 32, from Norban).
             'ordersummary' => [

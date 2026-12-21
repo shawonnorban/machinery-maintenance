@@ -7,12 +7,12 @@ namespace Tests\Feature\Mail;
 use App\Modules\Api\Actions\IssueApiToken;
 use App\Modules\Identity\Models\User;
 use App\Modules\Mail\Models\MailAccount;
-use App\Modules\Mail\Models\MailAccountUser;
 use App\Modules\Mail\Models\MailAttachment;
 use App\Modules\Mail\Models\MailboxFolder;
 use App\Modules\Mail\Models\MailHost;
 use App\Modules\Mail\Models\MailMessage;
 use App\Modules\Mail\Models\MailPendingAction;
+use App\Modules\Mail\Support\FolderCounts;
 use App\Modules\Platform\Support\LicensedModules;
 use App\Modules\Tenancy\Models\Company;
 use Database\Seeders\DatabaseSeeder;
@@ -25,12 +25,11 @@ use Tests\TestCase;
 
 /**
  * Mail step 3 (AnnotechERP 40): the mail screen's API. A person sees only
- * the mailboxes given to them (another's mail answers "not found", admin or
- * not); lists by folder, level or all Inboxes, searched (Bangla too),
- * filtered and paged; opening a mail reads it and shows it cleaned, with its
+ * their own account (another's mail answers "not found", admin or not); lists
+ * by folder, level or Inbox, searched (Bangla too), filtered and paged; opening a mail reads it and shows it cleaned, with its
  * own pictures and thread; read / flag / move / delete act here at once and
  * wait to reach the server (an undone click cancels out); levels are one's
- * own; attachments come as downloads unless a picture or PDF.
+ * own and filled by hand; attachments come as downloads unless a picture or PDF.
  *
  * The mail server here is 127.0.0.1:1 — the push to it fails at once and the
  * actions stay pending, which is what these tests look at. The push itself is
@@ -68,45 +67,44 @@ class MailReadingTest extends TestCase
 
         $host = MailHost::query()->create(['company_id' => $this->delta->id, 'name' => 'Nowhere', 'imap_host' => '127.0.0.1', 'imap_port' => 1, 'imap_encryption' => 'ssl',
             'smtp_host' => '127.0.0.1', 'smtp_port' => 1, 'smtp_encryption' => 'ssl', 'auth_mode' => 'MAILBOX', 'imap_fingerprint' => str_repeat('a', 64)]);
-        $this->merch = $this->mailbox($host, 'merchandising@norbangroup.com', [$this->rafiq]);
-        $this->accounts = $this->mailbox($host, 'accounts@norbangroup.com', [$this->rafiq, $this->nadia]);
+        $this->merch = $this->mailbox($host, 'merchandising@norbangroup.com', $this->rafiq);
+        $this->accounts = $this->mailbox($host, 'accounts@norbangroup.com', $this->nadia);
     }
 
-    public function test_a_person_sees_only_the_mailboxes_given_to_them(): void
+    public function test_a_person_sees_only_their_own_account(): void
     {
         $this->mail($this->merch, 'inbox', 'PO 4512 revised', ['read' => false]);
         $this->mail($this->accounts, 'inbox', 'LC advice', ['read' => false]);
 
         $rafiq = $this->as($this->rafiq)->getJson('/api/v1/mail/workspace')->assertOk();
-        $this->assertSame(['accounts@norbangroup.com', 'merchandising@norbangroup.com'], array_column($rafiq->json('data.mailboxes'), 'email'));
-        $this->assertSame(2, $rafiq->json('data.inbox_unread'));
-        $this->assertSame(['inbox', 'sent', 'trash'], array_column($rafiq->json('data.mailboxes.1.folders'), 'kind'));
-
-        $nadia = $this->as($this->nadia)->getJson('/api/v1/mail/workspace')->assertOk();
-        $this->assertSame(['accounts@norbangroup.com'], array_column($nadia->json('data.mailboxes'), 'email'));
+        $this->assertSame(['merchandising@norbangroup.com'], array_column($rafiq->json('data.mailboxes'), 'email'));
+        $this->assertSame(['total' => 1, 'unread' => 1], $rafiq->json('data.inbox'));
+        $this->assertSame(['inbox', 'sent', 'trash'], array_column($rafiq->json('data.mailboxes.0.folders'), 'kind'));
         $this->assertSame(['LC advice'], array_column($this->as($this->nadia)->getJson('/api/v1/mail/messages')->json('data.rows'), 'subject'));
 
-        // Another's mail is "not found", by id, by folder, through a level, as an attachment.
+        // Another's mail is "not found", by id, by folder; a flag or a level on it does nothing.
         $po = MailMessage::query()->where('subject', 'PO 4512 revised')->firstOrFail();
         $this->as($this->nadia)->getJson("/api/v1/mail/messages/{$po->id}")->assertNotFound();
         $this->as($this->nadia)->getJson('/api/v1/mail/messages?folder='.$po->mail_folder_id)->assertNotFound();
         $this->as($this->nadia)->postJson('/api/v1/mail/messages/flags', ['ids' => [$po->id], 'read' => true])->assertOk()->assertJsonPath('data.done', 0);
-        $this->as($this->nadia)->postJson('/api/v1/mail/levels', ['name' => 'Merch', 'account_ids' => [$this->merch->id]])->assertUnprocessable();
+        $hers = $this->as($this->nadia)->postJson('/api/v1/mail/levels', ['name' => 'Hers'])->assertCreated()->json('data.id');
+        $this->as($this->nadia)->postJson('/api/v1/mail/messages/level', ['ids' => [$po->id], 'level' => $hers])->assertOk()->assertJsonPath('data.done', 0);
+        $this->assertSame(0, DB::table('mail_level_messages')->count());
 
-        // A mailbox switched off is gone from everyone's screen.
+        // An account switched off closes the module to its person.
         $this->accounts->forceFill(['active' => false])->save();
-        $this->as($this->nadia)->getJson('/api/v1/mail/workspace')->assertOk()->assertJsonCount(0, 'data.mailboxes');
+        $this->as($this->nadia)->getJson('/api/v1/mail/workspace')->assertForbidden();
     }
 
-    public function test_lists_by_folder_level_and_all_inboxes_searched_filtered_and_paged(): void
+    public function test_lists_by_folder_and_inbox_searched_filtered_and_paged(): void
     {
         foreach (range(1, 65) as $n) {
             $this->mail($this->merch, 'inbox', "Order {$n}", ['at' => now()->subMinutes(100 - $n), 'read' => $n % 2 === 0]);
         }
         $this->mail($this->merch, 'sent', 'Our reply', []);
-        $this->mail($this->accounts, 'inbox', 'আগামী সোমবার অগ্নি মহড়া', ['text' => 'প্রিয় সবাই, অগ্নি মহড়া হবে।', 'flagged' => true, 'read' => false]);
+        $this->mail($this->merch, 'inbox', 'আগামী সোমবার অগ্নি মহড়া', ['text' => 'প্রিয় সবাই, অগ্নি মহড়া হবে।', 'flagged' => true, 'read' => false]);
 
-        // All Inboxes, newest first, 60 a page.
+        // The Inbox, newest first, 60 a page.
         $page = $this->as($this->rafiq)->getJson('/api/v1/mail/messages')->assertOk();
         $this->assertCount(60, $page->json('data.rows'));
         $this->assertSame('আগামী সোমবার অগ্নি মহড়া', $page->json('data.rows.0.subject'));
@@ -115,12 +113,9 @@ class MailReadingTest extends TestCase
         $this->assertNull($more->json('data.cursor'));
         $this->assertSame('Order 1', $more->json('data.rows.5.subject'));
 
-        // One folder; a level of the person's own.
+        // Another folder.
         $sent = MailboxFolder::query()->where('mail_account_id', $this->merch->id)->where('kind', 'sent')->value('id');
         $this->assertSame(['Our reply'], array_column($this->as($this->rafiq)->getJson("/api/v1/mail/messages?folder={$sent}")->json('data.rows'), 'subject'));
-        $level = $this->as($this->rafiq)->postJson('/api/v1/mail/levels', ['name' => 'Accounts', 'color' => 'green', 'account_ids' => [$this->accounts->id]])->assertCreated()->json('data.id');
-        $this->assertSame(['আগামী সোমবার অগ্নি মহড়া'], array_column($this->as($this->rafiq)->getJson("/api/v1/mail/messages?level={$level}")->json('data.rows'), 'subject'));
-        $this->assertSame(1, collect($this->as($this->rafiq)->getJson('/api/v1/mail/workspace')->json('data.levels'))->firstWhere('id', $level)['unread']);
 
         // Search (Bangla too, by a word's start) and filters.
         $this->assertSame(['আগামী সোমবার অগ্নি মহড়া'], array_column($this->as($this->rafiq)->getJson('/api/v1/mail/messages?q='.urlencode('মহড়'))->json('data.rows'), 'subject'));
@@ -184,17 +179,74 @@ class MailReadingTest extends TestCase
         $this->as($this->rafiq)->postJson('/api/v1/mail/messages/move', ['ids' => [$a->id], 'to' => 'junk'])->assertUnprocessable()->assertJsonValidationErrors('to');
     }
 
-    public function test_levels_are_ones_own(): void
+    public function test_levels_are_ones_own_filters_by_rule_and_by_hand(): void
     {
-        $id = $this->as($this->rafiq)->postJson('/api/v1/mail/levels', ['name' => 'Merch', 'account_ids' => [$this->merch->id]])->assertCreated()->json('data.id');
-        $this->as($this->rafiq)->postJson('/api/v1/mail/levels', ['name' => 'Merch'])->assertUnprocessable()->assertJsonValidationErrors('name');
-        $this->as($this->nadia)->postJson('/api/v1/mail/levels', ['name' => 'Merch'])->assertCreated(); // her own Merch
-        $this->as($this->nadia)->patchJson("/api/v1/mail/levels/{$id}", ['name' => 'Mine'])->assertNotFound();
-        $this->as($this->rafiq)->patchJson("/api/v1/mail/levels/{$id}", ['name' => 'Merchandising', 'account_ids' => [$this->merch->id, $this->accounts->id]])->assertOk();
-        $level = collect($this->as($this->rafiq)->getJson('/api/v1/mail/workspace')->json('data.levels'))->firstWhere('id', $id);
-        $this->assertSame(['Merchandising', 2], [$level['name'], count($level['account_ids'])]);
-        $this->as($this->rafiq)->deleteJson("/api/v1/mail/levels/{$id}")->assertOk();
-        $this->assertCount(0, $this->as($this->rafiq)->getJson('/api/v1/mail/workspace')->json('data.levels'));
+        $po = $this->mail($this->merch, 'inbox', 'PO 4512', ['read' => false]);
+        $po->forceFill(['message_id' => '<po4512@buyer.test>', 'from_email' => 'rafiq@ca-buyer.com'])->save();
+        $lc = $this->mail($this->merch, 'inbox', 'LC advice', ['read' => true]);
+        $lc->forceFill(['from_email' => 'trade@bank.example'])->save();
+        $hr = $this->mail($this->merch, 'inbox', 'Fire drill', ['read' => true]);
+        $hr->forceFill(['from_email' => 'admin@norban.test', 'cc' => [['name' => null, 'email' => 'merchandising@norban.test']]])->save();
+        $sent = $this->mail($this->merch, 'sent', 'Our reply', []);
+        $subjects = fn (string $q = ''): array => array_column($this->as($this->rafiq)->getJson('/api/v1/mail/messages'.$q)->assertOk()->json('data.rows'), 'subject');
+        $level = fn (string $id): array => collect($this->as($this->rafiq)->getJson('/api/v1/mail/workspace')->assertOk()->json('data.levels'))->firstWhere('id', $id);
+
+        // A level by sender domain: its mails show there, old ones too, and stay in the Inbox.
+        $buyers = $this->as($this->rafiq)->postJson('/api/v1/mail/levels', ['name' => 'Buyers', 'color' => 'green', 'rules' => [['field' => 'from', 'value' => '@CA-buyer.com']]])
+            ->assertCreated()->json('data.id');
+        $this->assertSame(['PO 4512'], $subjects("?level={$buyers}"));
+        $this->assertEqualsCanonicalizing(['PO 4512', 'LC advice', 'Fire drill'], $subjects());
+        $this->assertSame([1, 1], [$level($buyers)['total'], $level($buyers)['unread']]);
+        $this->assertSame(['total' => 3, 'unread' => 1], $this->as($this->rafiq)->getJson('/api/v1/mail/workspace')->json('data.inbox'));
+        $rows = collect($this->as($this->rafiq)->getJson('/api/v1/mail/messages')->json('data.rows'))->keyBy('subject');
+        $this->assertSame([[$buyers], []], [$rows['PO 4512']['levels'], $rows['LC advice']['levels']]);
+
+        // Subject and To/Cc rules; any one matching is enough. Bad rules are refused.
+        $this->as($this->rafiq)->patchJson("/api/v1/mail/levels/{$buyers}", ['rules' => [['field' => 'from', 'value' => '@ca-buyer.com'], ['field' => 'subject', 'value' => 'lc ']]])->assertOk();
+        $this->assertEqualsCanonicalizing(['PO 4512', 'LC advice'], $subjects("?level={$buyers}"));
+        $team = $this->as($this->rafiq)->postJson('/api/v1/mail/levels', ['name' => 'Team', 'rules' => [['field' => 'to', 'value' => 'merchandising@norban.test']]])->assertCreated()->json('data.id');
+        $this->assertSame(['Fire drill'], $subjects("?level={$team}"));
+        $this->as($this->rafiq)->postJson('/api/v1/mail/levels', ['name' => 'Bad', 'rules' => [['field' => 'body', 'value' => 'x']]])->assertUnprocessable()->assertJsonValidationErrors('rules.0.field');
+
+        // By hand too: added, it is in the level and still in the Inbox; taken out, only what was added by hand goes.
+        $this->as($this->rafiq)->postJson('/api/v1/mail/messages/level', ['ids' => [$hr->id], 'level' => $buyers])->assertOk()->assertJsonPath('data.done', 1);
+        $this->assertEqualsCanonicalizing(['PO 4512', 'LC advice', 'Fire drill'], $subjects("?level={$buyers}"));
+        $this->assertCount(3, $subjects());
+        $this->as($this->rafiq)->postJson('/api/v1/mail/messages/level', ['ids' => [$hr->id, $po->id], 'level' => $buyers, 'remove' => true])->assertOk();
+        $this->assertEqualsCanonicalizing(['PO 4512', 'LC advice'], $subjects("?level={$buyers}")); // PO stays: its rule matches
+
+        // Only Inbox mails; someone else's levels are not there for them; a level deleted leaves its mails in the Inbox.
+        $this->as($this->rafiq)->postJson('/api/v1/mail/messages/level', ['ids' => [$sent->id], 'level' => $buyers])->assertUnprocessable()->assertJsonValidationErrors('ids');
+        $this->as($this->rafiq)->postJson('/api/v1/mail/levels', ['name' => 'Buyers'])->assertUnprocessable()->assertJsonValidationErrors('name');
+        $this->as($this->nadia)->postJson('/api/v1/mail/levels', ['name' => 'Buyers'])->assertCreated(); // her own Buyers
+        $this->as($this->nadia)->patchJson("/api/v1/mail/levels/{$buyers}", ['name' => 'Mine'])->assertNotFound();
+        $this->as($this->nadia)->getJson("/api/v1/mail/messages?level={$buyers}")->assertNotFound();
+        $this->as($this->rafiq)->deleteJson("/api/v1/mail/levels/{$buyers}")->assertOk();
+        $this->assertCount(3, $subjects());
+    }
+
+    public function test_pictures_from_a_sender_one_lets_in_and_mail_found_by_an_attachment_s_name(): void
+    {
+        $m = $this->mail($this->merch, 'inbox', 'Season update', ['html' => '<p>Hello <img src="https://cdn.ca.test/banner.png"></p>']);
+        $other = $this->mail($this->merch, 'inbox', 'Unrelated', []);
+        $this->attachment($other, 'PO 4512 rev 2.pdf', 'application/pdf', '%PDF-1.4');
+        $show = fn (MailMessage $x) => $this->as($this->rafiq)->getJson("/api/v1/mail/messages/{$x->id}")->assertOk();
+
+        $this->assertSame([1, null], [$show($m)->json('data.blocked_images'), $show($m)->json('data.pictures_from')]);
+
+        // "Always from rafiq@ca.test": shown from now on, for this person only.
+        $this->as($this->rafiq)->postJson('/api/v1/mail/picture-senders', ['email' => 'Rafiq@CA.test'])->assertOk()->assertJsonPath('data.sender', 'rafiq@ca.test');
+        $this->assertSame([0, 'sender'], [$show($m)->json('data.blocked_images'), $show($m)->json('data.pictures_from')]);
+        $this->assertSame(0, DB::table('mail_picture_senders')->where('user_id', $this->nadia->id)->count());
+
+        // Held back again; then the whole domain.
+        $this->as($this->rafiq)->deleteJson('/api/v1/mail/picture-senders?email=rafiq@ca.test')->assertOk();
+        $this->assertSame(1, $show($m)->json('data.blocked_images'));
+        $this->as($this->rafiq)->postJson('/api/v1/mail/picture-senders', ['email' => 'rafiq@ca.test', 'domain' => true])->assertOk()->assertJsonPath('data.sender', '@ca.test');
+        $this->assertSame([0, 'domain'], [$show($m)->json('data.blocked_images'), $show($m)->json('data.pictures_from')]);
+
+        // A search finds a mail by its attachment's name.
+        $this->assertSame(['Unrelated'], array_column($this->as($this->rafiq)->getJson('/api/v1/mail/messages?q='.urlencode('rev 2'))->json('data.rows'), 'subject'));
     }
 
     public function test_attachments_download_and_only_pictures_and_pdf_open_in_the_browser(): void
@@ -217,16 +269,12 @@ class MailReadingTest extends TestCase
 
     // ---- helpers ---------------------------------------------------------
 
-    /** @param list<User> $people */
-    private function mailbox(MailHost $host, string $email, array $people): MailAccount
+    private function mailbox(MailHost $host, string $email, User $person): MailAccount
     {
-        $account = MailAccount::query()->create(['company_id' => $this->delta->id, 'mail_host_id' => $host->id, 'email' => $email, 'login' => $email, 'password' => 'x', 'sync_enabled' => false]);
+        $account = MailAccount::query()->create(['company_id' => $this->delta->id, 'user_id' => $person->id, 'mail_host_id' => $host->id, 'email' => $email, 'login' => $email, 'password' => 'x', 'sync_enabled' => false]);
         foreach (['inbox' => 'INBOX', 'sent' => 'Sent', 'trash' => 'Trash'] as $kind => $path) {
             MailboxFolder::query()->create(['company_id' => $this->delta->id, 'mail_account_id' => $account->id, 'path' => $path, 'name' => $path, 'kind' => $kind,
                 'sort' => MailboxFolder::SORT[$kind], 'last_uid' => 0]);
-        }
-        foreach ($people as $p) {
-            MailAccountUser::query()->create(['company_id' => $this->delta->id, 'mail_account_id' => $account->id, 'user_id' => $p->id, 'can_send' => true]);
         }
 
         return $account;
@@ -250,7 +298,7 @@ class MailReadingTest extends TestCase
             'received_at' => $o['at'] ?? now(), 'is_read' => $o['read'] ?? true, 'is_flagged' => $o['flagged'] ?? false,
             'thread_key' => sha1($o['thread'] ?? Str::random()), 'text_body' => $o['text'] ?? $subject.' body', 'preview' => $o['text'] ?? $subject, 'html_file' => $html,
         ])->save();
-        \App\Modules\Mail\Support\FolderCounts::recount([$folder->id]);
+        FolderCounts::recount([$folder->id]);
 
         return $m;
     }

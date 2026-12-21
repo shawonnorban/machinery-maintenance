@@ -1,26 +1,26 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import {
-  Archive, Ban, BookUser, CheckCheck, ChevronDown, ChevronRight, Clock, CloudOff, FileText, Flag, Folder, FolderInput, Forward, Inbox, Link2, ListTree, Mail, MailOpen, PenLine,
-  PanelBottom, PanelRight, Paperclip, RefreshCw, Reply, ReplyAll, Search, Send, ShieldAlert, Sparkles, Square, Trash2,
+  Archive, Ban, BookUser, CheckCheck, Clock, CloudOff, FolderOpen, HardDrive, FileText, Flag, Folder, FolderInput, Forward, Inbox, Link2, ListTree, Mail, MailOpen, PenLine,
+  PanelBottom, PanelRight, Paperclip, RefreshCw, Reply, ReplyAll, Search, Send, ShieldAlert, Sparkles, Square, Trash2, ChevronUp, Minus, X,
 } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
-import { Button } from "@/components/ui/button";
-import { Select } from "@/components/ui/select";
 import { useToastManager } from "@/components/ui/toast";
 import { useT } from "@/lib/i18n";
 import { getEcho } from "@/lib/echo";
 import { dateTime12 } from "@/lib/clock";
 import { quiet } from "@/lib/busy";
 import {
-  mailWorkspace, mailMessages, mailMessage, mailFlags, mailMove, mailRefresh, mailComposeStart, mailOutgoingList, mailOutgoingShow, mailSaveDraft, mailSend,
+  mailWorkspace, mailFlags, mailMove, mailPlace, mailTrustSender, mailUntrustSender, mailRefresh, mailComposeStart, mailOutgoingList, mailOutgoingShow, mailSaveDraft, mailSend,
   mailUnlink, mailAiImport,
 } from "@/app/(app)/mail/actions";
+import { mailMessages, mailMessage } from "./mail-read";
 import {
   reach, useOnline, claimMailOffline, saveWorkspace, listKey, saveList, readList, searchRows, saveMessage, readMessage, saveFile, readFile, dropFile, keptFiles,
-  listPending, flushPending, saveMeta, readMeta, AUTO_FILE,
+  listPending, flushPending, saveMeta, readMeta, AUTO_FILE, readIndex, mergeIndex, folderSupported, chooseFolder, forgetFolder, folderState, allowFolder, keepStorage,
 } from "@/lib/mail-offline";
+import { usePcCopy, pcCopyOn } from "./mail-pc";
 import { MailCompose } from "./mail-compose";
 import { MailAddressBook, MailSignatures } from "./mail-book";
 import { MailReader } from "./mail-reader";
@@ -29,6 +29,8 @@ import { MailLevels, LEVEL_COLORS } from "./mail-levels";
 
 const KIND_ICONS = { inbox: Inbox, sent: Send, drafts: FileText, trash: Trash2, junk: ShieldAlert, archive: Archive, other: Folder };
 const PANE_KEY = "annotech.mail.pane";
+const LIST_PAGE = 60; // the server's page (MailboxApiController::PAGE): a kept list shown first is as long as the answer that replaces it
+const DRAG_TYPE = "application/x-annotech-mails";
 
 /** Ctrl+E and the ribbon's Search Mail: to the list's search box. */
 const focusSearch = () => document.getElementById("mail-search")?.focus();
@@ -109,8 +111,8 @@ function listTime(iso, locale) {
 /**
  * Mail (AnnotechERP 40, step 3): the mail screen, Outlook style (user,
  * 2026-12-05 — "exactly like Outlook"). Ribbon (Home, Send / Receive, Folder,
- * View); the folder tree — Inbox with the person's levels, then each mailbox
- * and its folders; the date-grouped list with search and filters; the reading
+ * View); the folder tree of the person's own account — Inbox with their
+ * levels, then the other folders; mails drag onto any of them; the date-grouped list with search and filters; the reading
  * pane right, bottom or off; the status bar. Reading opens a mail and marks
  * it read; Delete, Junk, Move, Unread/Read and Follow Up act at once here
  * and reach the server on the mail queue. New mail arrives by the person's
@@ -138,11 +140,11 @@ function MailApp({ initial, initialList, locale }) {
   const [messageLoading, setMessageLoading] = useState(false);
   const [tab, setTab] = useState("home");
   const [pane, setPane] = useState("right");
-  const [collapsed, setCollapsed] = useState(() => new Set(initial.mailboxes.slice(1).map((m) => m.id)));
   const [levelsOpen, setLevelsOpen] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
-  const [moveTarget, setMoveTarget] = useState("");
   const [compose, setCompose] = useState(null); // { start, popped, key }
+  const [minimized, setMinimized] = useState(false); // the popped-out mail folded into a bar
+  const [composeSubject, setComposeSubject] = useState(""); // as typed, for that window's title
   const [outRows, setOutRows] = useState([]);
   const [bookOpen, setBookOpen] = useState(false);
   const [sigOpen, setSigOpen] = useState(false);
@@ -156,6 +158,10 @@ function MailApp({ initial, initialList, locale }) {
   const [pending, setPending] = useState([]); // mails written offline: drafts here, and the Outbox waiting to send
   const [kept, setKept] = useState(() => new Set()); // attachments kept in this browser
   const [signatures, setSignatures] = useState({});
+  // Mail kept on this PC (user, 2026-12-21): 12 months, and optionally a folder of the person's choosing.
+  const [pcOn, setPcOn] = useState(false);
+  const [folderInfo, setFolderInfo] = useState(null); // { name, permission }
+  const pc = usePcCopy({ ws, online: !offline, enabled: pcOn });
 
   useEffect(() => {
     claimMailOffline(initial.me);
@@ -163,6 +169,11 @@ function MailApp({ initial, initialList, locale }) {
     keptFiles().then((k) => setKept(k.ids));
     listPending().then(setPending);
     Promise.all([readMeta("sig:new"), readMeta("sig:reply")]).then(([n, r]) => setSignatures({ new: n, reply: r }));
+    pcCopyOn().then((on) => {
+      setPcOn(on);
+      if (on) keepStorage();
+    });
+    folderState().then(setFolderInfo);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, for whoever opened the page
   }, []);
 
@@ -170,6 +181,31 @@ function MailApp({ initial, initialList, locale }) {
     const saved = window.localStorage.getItem(PANE_KEY);
     if (saved === "right" || saved === "bottom" || saved === "off") queueMicrotask(() => setPane(saved));
   }, []);
+  async function togglePc() {
+    const next = !pcOn;
+    setPcOn(next);
+    await saveMeta("pc:on", next);
+    if (next) keepStorage();
+    toast.add({ title: t(next ? "pc.on" : "pc.off"), type: "info" });
+  }
+  async function pickFolder() {
+    try {
+      const name = await chooseFolder();
+      setFolderInfo({ name, permission: "granted" });
+      toast.add({ title: t("pc.folder_set", { name }), type: "success" });
+    } catch {
+      // The picker was closed.
+    }
+  }
+  async function dropFolder() {
+    await forgetFolder();
+    setFolderInfo(null);
+    toast.add({ title: t("pc.folder_dropped"), type: "info" });
+  }
+  async function grantFolder() {
+    if (await allowFolder()) setFolderInfo((f) => (f ? { ...f, permission: "granted" } : f));
+  }
+
   const choosePane = (p) => {
     setPane(p);
     window.localStorage.setItem(PANE_KEY, p);
@@ -185,7 +221,12 @@ function MailApp({ initial, initialList, locale }) {
           ? t("links.mails_view", { name: view.name })
           : t("app.all_inboxes");
   const viewKind = view.type === "folder" ? folders[view.id]?.kind : "inbox";
-  const showMailbox = view.type !== "folder" && ws.mailboxes.length > 1;
+  // The person's own account — one each, set by the admin (user, 2026-12-20).
+  const account = ws.mailboxes[0];
+  const folderName = (f) => (f.kind !== "other" ? t(`app.kinds.${f.kind}`) : f.name);
+  // The Inbox stands on top with its levels; the server's own Drafts (Outlook's) shows only when something is in it.
+  const moveFolders = account.folders.filter((f) => f.selectable && !(view.type === "folder" ? f.id === view.id : f.kind === "inbox"));
+  const shownFolders = account.folders.filter((f) => f.selectable && f.kind !== "inbox" && !(f.kind === "drafts" && !f.total));
 
   // Step 6: the records a mail is joined to, and AI Import.
   const setLinks = (links) => {
@@ -258,10 +299,35 @@ function MailApp({ initial, initialList, locale }) {
       setListAsk((prev) => ({ n: prev.n + 1, view: nextView, filter: nextFilter, query: nextQuery, cursor: more ? cursor : null, more })),
     [view, filter, query, cursor],
   );
+  // What this PC keeps of a view (the PC copy's 12 months): shown at once on a click and offline, the server's answer after.
+  const keptRows = async (ask) => {
+    const inboxId = ws.mailboxes[0]?.folders.find((f) => f.kind === "inbox")?.id;
+    const indexed = ask.view.type === "folder" ? await readIndex(ask.view.id) : ask.view.type === "inbox" || ask.view.type === "level" ? await readIndex(inboxId) : null;
+    if (!indexed) return null;
+    return {
+      saved_at: indexed.saved_at,
+      rows: indexed.rows.filter(
+        (r) =>
+          (ask.view.type !== "level" || (r.levels ?? []).includes(ask.view.id)) &&
+          (ask.filter === "all" || (ask.filter === "unread" ? !r.is_read : ask.filter === "flagged" ? r.is_flagged : r.has_attachments)),
+      ),
+    };
+  };
   useEffect(() => {
     if (listAsk.n === 0) return undefined; // the first page came with the page
     let gone = false;
+    let answered = false;
     queueMicrotask(() => !gone && setListLoading(true));
+    // A folder opens at once from this PC, as Outlook's does; the server's list replaces it when it comes (user, 2026-12-21:
+    // "ফোল্ডারে ক্লিক করলে লোডিং দেখায় এবং সময় নেয়").
+    if (!listAsk.more && !listAsk.query && navigator.onLine) {
+      keptRows(listAsk).then((kept) => {
+        if (gone || answered || !kept) return;
+        setRows(kept.rows.slice(0, LIST_PAGE));
+        setListLoading(false); // an empty folder says so at once
+
+      });
+    }
     reach(() =>
       mailMessages({
         folder: listAsk.view.type === "folder" ? listAsk.view.id : undefined,
@@ -272,11 +338,13 @@ function MailApp({ initial, initialList, locale }) {
         cursor: listAsk.cursor ?? undefined,
       }),
     ).then(async (res) => {
+      answered = true;
       if (gone) return;
       if (res.status === "offline") {
         // What this browser kept of the list (searched here when there are words).
         setLost(true);
-        const keptList = await readList(listKey(listAsk.view, listAsk.filter));
+        // The folder's 12 months kept on this PC; else what this browser kept of this view.
+        const keptList = (await keptRows(listAsk)) ?? (await readList(listKey(listAsk.view, listAsk.filter)));
         if (gone) return;
         setListLoading(false);
         if (!listAsk.more) setRows(searchRows(keptList?.rows ?? [], listAsk.query ?? ""));
@@ -293,10 +361,13 @@ function MailApp({ initial, initialList, locale }) {
       setCachedAt(null);
       setRows((prev) => (listAsk.more ? [...prev, ...res.data.rows] : res.data.rows));
       setCursor(res.data.cursor);
+      // The server's newest of a folder go into what this PC keeps, so the next click (or offline) starts right.
+      if (listAsk.view.type === "folder" && !listAsk.more && !listAsk.query && listAsk.filter === "all") mergeIndex(listAsk.view.id, res.data.rows, !res.data.cursor);
     });
     return () => {
       gone = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the Inbox's id is read when the list is asked for; a new workspace does not ask again
   }, [listAsk, toast]);
 
   // Whatever the server's list shows (its own rows, kept in the browser as they change), this view's next visit offline starts from it.
@@ -329,7 +400,7 @@ function MailApp({ initial, initialList, locale }) {
   }
 
   // Writing: New / Reply / Reply All / Forward start from what the server prepares; a draft opens as it was saved.
-  const sendable = ws.mailboxes.filter((m) => m.can_send).map((m) => ({ id: m.id, email: m.email, display_name: m.display_name }));
+  const sendable = ws.mailboxes.map((m) => ({ id: m.id, email: m.email, display_name: m.display_name }));
   async function startCompose(mode) {
     const from = view.type === "folder" ? folders[view.id]?.mailbox?.id : undefined;
     const res = await reach(() => mailComposeStart(mode, mode === "NEW" ? undefined : message?.id, from));
@@ -337,6 +408,7 @@ function MailApp({ initial, initialList, locale }) {
       setLost(true);
       const start = localStart(mode, message, ws, sendable, mode === "NEW" ? signatures.new : signatures.reply, t);
       if (mode === "NEW" && sendable.some((a) => a.id === from)) start.mail_account_id = from;
+      setMinimized(false);
       setCompose((prev) => ({ start, popped: pane === "off", key: (prev?.key ?? 0) + 1 }));
       return;
     }
@@ -350,12 +422,14 @@ function MailApp({ initial, initialList, locale }) {
       toast.add({ title: res.message, type: "danger" });
       return;
     }
+    setMinimized(false);
     setCompose((prev) => ({ start: res.data, popped: pane === "off", key: (prev?.key ?? 0) + 1 }));
   }
   async function openOutgoing(row) {
     if (row.local) {
       // Written offline: opens as it was kept; saved again, it is a draft here (or on the server, once online).
       const start = { ...row.item.start, local_key: row.item.key, id: row.item.server_id ?? row.item.start?.id ?? null, accounts: sendable };
+      setMinimized(false);
       setCompose((prev) => ({ start, popped: pane === "off", key: (prev?.key ?? 0) + 1 }));
       return;
     }
@@ -366,6 +440,7 @@ function MailApp({ initial, initialList, locale }) {
       toast.add({ title: res.message, type: "danger" });
       return;
     }
+    setMinimized(false);
     setCompose((prev) => ({ start: res.data, popped: pane === "off", key: (prev?.key ?? 0) + 1 }));
   }
   function composeDone() {
@@ -380,6 +455,24 @@ function MailApp({ initial, initialList, locale }) {
       setOpenId(id);
       setSelected(new Set([id]));
       setMessageLoading(true);
+      // Kept on this PC: shown at once from here; the server only says what may have changed (read, flags, links) — no text, no mail server.
+      const local = images ? null : await readMessage(id);
+      if (local?.html) {
+        setMessage(local);
+        setMessageLoading(false);
+        setRows((prev) => prev.map((r) => (r.id === id ? { ...r, is_read: true } : r)));
+        const meta = await reach(() => mailMessage(id, { body: false }));
+        if (meta.status === "ok") {
+          const { html: _html, blocked_images: _blocked, has_body: _has, truncated: _truncated, ...fresh } = meta.data;
+          const merged = { ...local, ...fresh };
+          setMessage((cur) => (cur?.id === id ? merged : cur));
+          saveMessage(merged);
+          refreshWorkspace();
+        } else if (meta.status === "offline") {
+          setLost(true);
+        }
+        return;
+      }
       const res = await reach(() => mailMessage(id, { images }));
       if (res.status === "offline") {
         // A mail opened here before is kept whole; others wait for the connection.
@@ -421,23 +514,33 @@ function MailApp({ initial, initialList, locale }) {
     setKept((await keptFiles()).ids);
   }
   async function openFile(a, e) {
-    if (!offline) {
-      if (!kept.has(a.id) && a.size && a.size <= AUTO_FILE) keepFile(a, true);
-      return; // the link opens as usual
+    // Kept on this PC: opened from here, online too — no trip to the mail server.
+    if (!offline && !kept.has(a.id)) {
+      if (pcOn && a.size && a.size <= AUTO_FILE) keepFile(a, true);
+      return; // the link opens as usual, through the mail server
     }
     e.preventDefault();
     const row = await readFile(a.id);
-    if (!row) {
-      toast.add({ title: t("offline.file_not_kept", { name: a.filename }), type: "warning" });
+    if (!row?.blob) {
+      if (!offline) window.open(`/api/mail/attachments/${a.id}${/^(image\/(png|jpe?g|gif|webp)|application\/pdf)$/.test(a.mime ?? "") ? "?inline=1" : ""}`, "_blank", "noopener");
+      else toast.add({ title: row?.needsFolder ? t("pc.folder_allow", { name: folderInfo?.name ?? "" }) : t("offline.file_not_kept", { name: a.filename }), type: "warning" });
       return;
     }
     const url = URL.createObjectURL(row.blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = row.filename || "file";
+    if (/^(image\/(png|jpe?g|gif|webp)|application\/pdf)$/.test(row.mime ?? "")) link.target = "_blank";
+    else link.download = row.filename || "file";
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
+
+  // What is on screen now, for the channel below (subscribed once): a sync that ends reloads this view, not the
+  // one the page opened with — it used to put the Inbox's rows under Deleted Items (user, 2026-12-21).
+  const reloadView = useRef(() => {});
+  useEffect(() => {
+    reloadView.current = () => (isOutgoing ? loadOutgoing(view.type) : loadList());
+  });
 
   // The person's own channel: new mail (a toast) or a change (a refresh); and a minute's poll besides.
   useEffect(() => {
@@ -445,7 +548,7 @@ function MailApp({ initial, initialList, locale }) {
     const channel = echo && ws.me ? echo.private(`user.${ws.me}`) : null;
     channel?.listen(".mail.event", (payload) => {
       refreshWorkspace();
-      loadList();
+      reloadView.current();
       if (payload.kind === "sent") toast.add({ title: t("compose.sent", { subject: payload.data?.subject || "—" }), type: "success" });
       if (payload.kind === "failed") toast.add({ title: t("compose.failed", { subject: payload.data?.subject || "—", error: payload.data?.error ?? "" }), type: "danger" });
       if (payload.kind === "new" && payload.data?.count) {
@@ -478,14 +581,34 @@ function MailApp({ initial, initialList, locale }) {
     });
   }
 
-  function move(to, done) {
-    if (!ids.length || needNet()) return;
-    const gone = new Set(ids);
+  /**
+   * Adds Inbox mails to a level by hand (they stay in the Inbox), or with
+   * `remove` takes back what was added by hand; a mail the level's rules match
+   * stays in it. Nothing moves on the mail server.
+   */
+  function place(which, level, remove = false) {
+    setMoveOpen(false);
+    if (!which.length || !level || needNet()) return;
+    startTransition(async () => {
+      const res = await quiet(() => mailPlace(which, level.id, remove));
+      if (res.status !== "ok") {
+        toast.add({ title: Object.values(res.errors ?? {})[0]?.[0] ?? res.message, type: "danger" });
+        return;
+      }
+      toast.add({ title: t(remove ? "app.unplaced" : "app.placed", { name: level.name }), type: "success" });
+      refreshWorkspace();
+      loadList(); // the rows' levels (and a level's own list) as the server now sees them
+    });
+  }
+
+  function move(to, done, which = ids) {
+    if (!which.length || needNet()) return;
+    const gone = new Set(which);
     setRows((prev) => prev.filter((r) => !gone.has(r.id)));
     if (message && gone.has(message.id)) setMessage(null);
     setSelected(new Set());
     startTransition(async () => {
-      const res = await quiet(() => mailMove(ids, to));
+      const res = await quiet(() => mailMove(which, to));
       if (res.status !== "ok") {
         toast.add({ title: Object.values(res.errors ?? {})[0]?.[0] ?? res.message, type: "danger" });
         loadList();
@@ -503,7 +626,7 @@ function MailApp({ initial, initialList, locale }) {
       if (res.status === "ok") toast.add({ title: t("app.queued"), type: "info" });
       setTimeout(() => {
         refreshWorkspace();
-        loadList();
+        reloadView.current(); // the folder on screen 8 s from now
       }, 8000);
     });
   }
@@ -531,14 +654,10 @@ function MailApp({ initial, initialList, locale }) {
     }
   }
 
-  // Counts for the status bar: the folder's own, or the Inboxes of the level / of all mailboxes.
-  const inboxes = ws.mailboxes.flatMap((m) => m.folders.filter((f) => f.kind === "inbox").map((f) => ({ ...f, account: m.id })));
-  const scopeFolders =
-    view.type === "folder" ? [folders[view.id]].filter(Boolean) : view.type === "level" ? inboxes.filter((f) => ws.levels.find((l) => l.id === view.id)?.account_ids.includes(f.account)) : inboxes;
-  const totals =
-    view.type === "link"
-      ? { items: rows.length, unread: rows.filter((r) => !r.is_read).length }
-      : { items: scopeFolders.reduce((s, f) => s + (f.total ?? 0), 0), unread: scopeFolders.reduce((s, f) => s + (f.unread ?? 0), 0) };
+  const currentLevel = view.type === "level" ? ws.levels.find((l) => l.id === view.id) : null;
+  // Counts for the status bar: the folder's, the level's, or the Inbox's.
+  const scope = view.type === "folder" ? folders[view.id] : view.type === "level" ? ws.levels.find((l) => l.id === view.id) : ws.inbox;
+  const totals = view.type === "link" ? { items: rows.length, unread: rows.filter((r) => !r.is_read).length } : { items: scope?.total ?? 0, unread: scope?.unread ?? 0 };
   const syncing = ws.mailboxes.some((m) => m.sync_state === "QUEUED" || m.sync_state === "RUNNING");
   const failing = ws.mailboxes.some((m) => m.sync_state === "ERROR");
   const lastSync = ws.mailboxes.map((m) => m.last_sync_ok_at).filter(Boolean).sort().at(-1);
@@ -551,7 +670,7 @@ function MailApp({ initial, initialList, locale }) {
     home: [
       {
         label: t("app.groups.new"),
-        large: [{ icon: Mail, label: t("app.b.new_email"), onClick: () => startCompose("NEW"), disabled: !ws.can_send, title: ws.can_send ? undefined : t("send.none"), tone: "text-brand" }],
+        large: [{ icon: Mail, label: t("app.b.new_email"), onClick: () => startCompose("NEW"), tone: "text-brand" }],
         small: [{ icon: PenLine, label: t("sig.title"), onClick: () => setSigOpen(true), net: true }],
       },
       {
@@ -636,6 +755,16 @@ function MailApp({ initial, initialList, locale }) {
           { icon: Square, label: t("app.b.pane_off"), onClick: () => choosePane("off"), active: pane === "off", tone: "text-brand" },
         ],
       },
+      {
+        label: t("pc.group"),
+        large: [{ icon: HardDrive, label: t("pc.keep"), onClick: togglePc, active: pcOn, tone: "text-success" }],
+        small: folderSupported()
+          ? [
+              { icon: FolderOpen, label: folderInfo ? t("pc.folder_change", { name: folderInfo.name }) : t("pc.folder_choose"), onClick: pickFolder, disabled: !pcOn },
+              ...(folderInfo ? [{ icon: Trash2, label: t("pc.folder_stop"), onClick: dropFolder }] : []),
+            ]
+          : [{ icon: FolderOpen, label: t("pc.folder_browser"), disabled: true }],
+      },
     ],
   };
 
@@ -706,6 +835,12 @@ function MailApp({ initial, initialList, locale }) {
                 aria-selected={on}
                 tabIndex={0}
                 onClick={(e) => clickRow(e, r)}
+                draggable={!offline}
+                onDragStart={(e) => {
+                  // A dragged mail takes the others selected with it; alone, it goes by itself.
+                  e.dataTransfer.setData(DRAG_TYPE, JSON.stringify(on ? ids : [r.id]));
+                  e.dataTransfer.effectAllowed = "move";
+                }}
                 onKeyDown={(e) => e.key === "Enter" && open(r.id)}
                 className={`flex cursor-default gap-2 border-b border-border/60 px-2 py-1.5 text-xs outline-none ${on ? "bg-brand-subtle ring-1 ring-brand/40 ring-inset" : "hover:bg-surface-muted"}`}
               >
@@ -720,7 +855,7 @@ function MailApp({ initial, initialList, locale }) {
                     {r.has_attachments ? <Paperclip className="size-3 shrink-0 text-foreground-muted" aria-label="attachment" /> : null}
                   </div>
                   <div className="flex items-center gap-1 text-foreground-muted">
-                    {showMailbox ? <span className="shrink-0 rounded-sm bg-surface-muted px-1 font-mono text-[10px]">{r.mailbox?.split("@")[0]}</span> : null}
+                    {(r.levels ?? []).filter((id) => !(view.type === "level" && view.id === id)).map((id) => <LevelTag key={id} level={ws.levels.find((l) => l.id === id)} />)}
                     <span className="min-w-0 flex-1 truncate">{r.preview}</span>
                   </div>
                 </div>
@@ -824,7 +959,11 @@ function MailApp({ initial, initialList, locale }) {
         start={compose.start}
         accounts={compose.start.accounts ?? sendable}
         popped={popped}
-        onTogglePop={(snap) => setCompose((prev) => ({ start: snap, popped: pane === "off" ? true : !prev.popped, key: prev.key + 1 }))}
+        onSubject={setComposeSubject}
+        onTogglePop={(snap) => {
+          setMinimized(false);
+          setCompose((prev) => ({ start: snap, popped: pane === "off" ? true : !prev.popped, key: prev.key + 1 }));
+        }}
         onClose={() => {
           setCompose(null);
           if (isOutgoing) loadOutgoing(view.type);
@@ -835,7 +974,7 @@ function MailApp({ initial, initialList, locale }) {
     ) : null;
 
   return (
-    <div className="flex h-[calc(100vh-15rem)] min-h-[520px] flex-col border border-border bg-surface-muted text-sm" onKeyDown={onKeyDown}>
+    <div className="flex h-[calc(100vh-8rem)] min-h-[520px] flex-col border border-border bg-surface-muted text-sm" onKeyDown={onKeyDown}>
       {/* Ribbon tabs */}
       <div role="tablist" className="flex items-end gap-0.5 border-b border-border bg-surface-muted px-1.5 pt-1">
         <span className="rounded-t-sm bg-brand px-4 py-1 text-xs font-semibold text-brand-foreground">{t("screens.inbox")}</span>
@@ -898,7 +1037,10 @@ function MailApp({ initial, initialList, locale }) {
       <div className="flex min-h-0 flex-1 gap-1 p-1">
         {/* Folder tree */}
         <nav aria-label="Folders" className="flex w-56 shrink-0 flex-col overflow-y-auto border border-border bg-surface py-1 text-xs">
-          <TreeItem icon={Inbox} label={t("app.all_inboxes")} count={ws.inbox_unread} active={view.type === "inbox"} onClick={() => go({ type: "inbox", id: null })} bold />
+          <p className="truncate px-2 pt-1 pb-1.5 font-semibold text-foreground" title={account.email}>
+            {account.email}
+          </p>
+          <TreeItem icon={Inbox} label={t("app.all_inboxes")} count={ws.inbox.unread} active={view.type === "inbox"} onClick={() => go({ type: "inbox", id: null })} onDropMails={(dropped) => (viewKind !== "inbox" ? move("inbox", t("app.moved"), dropped) : view.type === "level" ? place(dropped, currentLevel, true) : undefined)} bold />
           {ws.levels.map((l) => (
             <TreeItem
               key={l.id}
@@ -908,48 +1050,24 @@ function MailApp({ initial, initialList, locale }) {
               count={l.unread}
               active={view.type === "level" && view.id === l.id}
               onClick={() => go({ type: "level", id: l.id })}
+              onDropMails={(dropped) => place(dropped, l)}
             />
           ))}
           <TreeItem icon={FileText} label={t("compose.drafts")} count={ws.drafts + localDrafts} square active={view.type === "drafts"} onClick={() => go({ type: "drafts", id: null })} />
           <TreeItem icon={Clock} label={t("compose.outbox")} count={ws.outbox + localSends} square active={view.type === "outbox"} onClick={() => go({ type: "outbox", id: null })} />
-          {ws.mailboxes.map((m) => {
-            const closed = collapsed.has(m.id);
-            return (
-              <div key={m.id} className="mt-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const next = new Set(collapsed);
-                    closed ? next.delete(m.id) : next.add(m.id);
-                    setCollapsed(next);
-                  }}
-                  aria-expanded={!closed}
-                  className="flex w-full items-center gap-1 px-1.5 py-1 text-left font-semibold text-foreground hover:bg-surface-muted"
-                >
-                  {closed ? <ChevronRight className="size-3.5" aria-hidden /> : <ChevronDown className="size-3.5" aria-hidden />}
-                  <span className="min-w-0 flex-1 truncate" title={m.email}>
-                    {m.display_name || m.email}
-                  </span>
-                </button>
-                {!closed
-                  ? m.folders
-                      .filter((f) => f.selectable)
-                      .map((f) => (
-                        <TreeItem
-                          key={f.id}
-                          depth={1 + Math.min(f.depth, 3)}
-                          icon={KIND_ICONS[f.kind] ?? Folder}
-                          label={f.kind !== "other" ? t(`app.kinds.${f.kind}`) : f.name}
-                          count={f.kind === "drafts" || f.kind === "junk" ? f.total : f.unread}
-                          square={f.kind === "drafts" || f.kind === "junk"}
-                          active={view.type === "folder" && view.id === f.id}
-                          onClick={() => go({ type: "folder", id: f.id })}
-                        />
-                      ))
-                  : null}
-              </div>
-            );
-          })}
+          {shownFolders.map((f) => (
+            <TreeItem
+              key={f.id}
+              depth={Math.min(f.depth, 3)}
+              icon={KIND_ICONS[f.kind] ?? Folder}
+              label={folderName(f)}
+              count={f.kind === "drafts" || f.kind === "junk" ? f.total : f.unread}
+              square={f.kind === "drafts" || f.kind === "junk"}
+              active={view.type === "folder" && view.id === f.id}
+              onClick={() => go({ type: "folder", id: f.id })}
+              onDropMails={(dropped) => move(f.kind === "trash" ? "trash" : f.id, t("app.moved"), dropped)}
+            />
+          ))}
           <button type="button" onClick={() => setLevelsOpen(true)} className="mt-auto flex items-center gap-1.5 px-2 pt-3 pb-1 text-left text-foreground-muted hover:text-brand">
             <ListTree className="size-3.5" aria-hidden /> {t("app.b.organize")}
           </button>
@@ -979,6 +1097,24 @@ function MailApp({ initial, initialList, locale }) {
                     />
                   }
                   onShowPictures={() => message && open(message.id, { images: true })}
+                  onTrust={
+                    offline
+                      ? undefined
+                      : async (domain) => {
+                          const res = await quiet(() => mailTrustSender(message.from_email, domain));
+                          if (res.status !== "ok") return;
+                          toast.add({ title: t("app.pictures_saved", { who: res.data.sender }), type: "success" });
+                          open(message.id);
+                        }
+                  }
+                  onUntrust={
+                    offline
+                      ? undefined
+                      : async () => {
+                          await quiet(() => mailUntrustSender(message.from_email));
+                          open(message.id);
+                        }
+                  }
                   onOpen={(id) => open(id)}
                 />
               )}
@@ -992,6 +1128,13 @@ function MailApp({ initial, initialList, locale }) {
         <span>{t("app.items", { n: totals.items })}</span>
         <span>{t("app.unread", { n: totals.unread })}</span>
         {localSends ? <span className="font-semibold text-warning">{t("offline.waiting_n", { n: localSends })}</span> : null}
+        {pcOn && pc?.running ? <span role="status">{t("pc.saving", { done: pc.done, total: pc.total })}</span> : null}
+        {pcOn && pc?.finished ? <span className="text-success">{t("pc.saved")}</span> : null}
+        {pcOn && folderInfo?.permission === "prompt" ? (
+          <button type="button" onClick={grantFolder} className="font-semibold text-brand underline underline-offset-2">
+            {t("pc.folder_allow", { name: folderInfo.name })}
+          </button>
+        ) : null}
         <span className="flex-1" />
         {offline ? (
           <span className="flex items-center gap-1 font-semibold text-warning" role="status">
@@ -1004,9 +1147,49 @@ function MailApp({ initial, initialList, locale }) {
       </footer>
 
       {compose && (compose.popped || pane === "off") ? (
-        <Modal open onOpenChange={(next) => !next && setCompose(null)} title={compose.start.subject || t("compose.new")} className="max-w-5xl">
-          {composer(true)}
-        </Modal>
+        // A window of its own, not a modal: the mails behind it can be read and copied from while it is open, and
+        // Minimize folds it into a bar at the bottom — the mail being written stays as it is (user, 2026-12-21:
+        // "মিনিমাইজ এর অপশন থাকতে হবে… অন্য মেইল থেকে বার্তা কপি বা দেখা লাগে"). A click outside or Escape closes nothing.
+        <div
+          role="dialog"
+          aria-label={composeSubject || t("compose.new")}
+          className={
+            minimized
+              ? "fixed bottom-0 right-6 z-40 w-80 rounded-t-md border border-b-0 border-border bg-surface shadow-lg"
+              : "fixed left-1/2 top-1/2 z-40 flex h-[86vh] w-[calc(100vw-2rem)] max-w-5xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-md border border-border bg-surface shadow-2xl"
+          }
+        >
+          <div className={`flex items-center gap-1 border-b border-border px-3 py-1.5 ${minimized ? "cursor-pointer bg-brand text-brand-foreground" : "bg-surface-muted"}`} onClick={minimized ? () => setMinimized(false) : undefined} title={minimized ? t("compose.minimized_hint") : undefined}>
+            <span className="min-w-0 flex-1 truncate text-sm font-semibold">{composeSubject || t("compose.new")}</span>
+            <button
+              type="button"
+              title={minimized ? t("compose.restore") : t("compose.minimize")}
+              aria-label={minimized ? t("compose.restore") : t("compose.minimize")}
+              onClick={(e) => {
+                e.stopPropagation();
+                setMinimized((m) => !m);
+              }}
+              className="rounded-sm p-1 hover:bg-black/10"
+            >
+              {minimized ? <ChevronUp className="size-4" aria-hidden /> : <Minus className="size-4" aria-hidden />}
+            </button>
+            <button
+              type="button"
+              title={t("compose.close_window")}
+              aria-label={t("compose.close_window")}
+              onClick={(e) => {
+                e.stopPropagation();
+                setMinimized(false);
+                setCompose(null);
+              }}
+              className="rounded-sm p-1 hover:bg-black/10"
+            >
+              <X className="size-4" aria-hidden />
+            </button>
+          </div>
+          {/* Hidden, not taken away, while minimized: what is written stays. */}
+          <div className={minimized ? "hidden" : "flex min-h-0 flex-1 flex-col"}>{composer(true)}</div>
+        </div>
       ) : null}
       {bookOpen ? <MailAddressBook onClose={() => setBookOpen(false)} /> : null}
       {sigOpen ? <MailSignatures onClose={() => setSigOpen(false)} /> : null}
@@ -1014,36 +1197,40 @@ function MailApp({ initial, initialList, locale }) {
       {levelsOpen ? (
         <MailLevels
           levels={ws.levels}
-          mailboxes={ws.mailboxes}
           onClose={() => setLevelsOpen(false)}
-          onChanged={() => {
+          onChanged={(removed) => {
             refreshWorkspace();
+            if (removed && view.type === "level" && view.id === removed) go({ type: "inbox", id: null });
+            else if (removed) loadList();
           }}
         />
       ) : null}
       {moveOpen && first ? (
         <Modal open onOpenChange={(next) => !next && setMoveOpen(false)} title={t("app.move_to")} className="max-w-md">
-          <div className="flex flex-col gap-3">
-            <Select
-              value={moveTarget}
-              onValueChange={setMoveTarget}
-              placeholder={t("app.pick_folder")}
-              options={(ws.mailboxes.find((m) => m.email === first.mailbox)?.folders ?? []).filter((f) => f.selectable).map((f) => ({ value: f.id, label: f.kind !== "other" ? t(`app.kinds.${f.kind}`) : f.name }))}
-            />
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setMoveOpen(false)}>
-                {t("cancel")}
-              </Button>
-              <Button
-                disabled={!moveTarget || busy}
-                onClick={() => {
-                  setMoveOpen(false);
-                  move(moveTarget, t("app.moved"));
-                  setMoveTarget("");
-                }}
-              >
-                <FolderInput /> {t("app.b.move")}
-              </Button>
+          <div className="flex max-h-[60vh] flex-col gap-3 overflow-y-auto text-sm">
+            {viewKind === "inbox" && view.type !== "link" ? (
+              <div className="flex flex-col">
+                <p className="pb-1 text-xs font-semibold text-foreground-muted">{t("app.move_levels")}</p>
+                {ws.levels.length === 0 ? <p className="px-2 py-1 text-foreground-muted">{t("app.level.none")}</p> : null}
+                {ws.levels.map((l) => (
+                  <MoveTarget key={l.id} swatch={LEVEL_COLORS[l.color] ?? LEVEL_COLORS.indigo} label={t("app.add_to", { name: l.name })} onClick={() => place(ids, l)} />
+                ))}
+                {currentLevel ? <MoveTarget icon={Inbox} label={t("app.remove_from", { name: currentLevel.name })} onClick={() => place(ids, currentLevel, true)} /> : null}
+              </div>
+            ) : null}
+            <div className="flex flex-col">
+              {moveFolders.length ? <p className="pb-1 text-xs font-semibold text-foreground-muted">{t("app.move_folders")}</p> : null}
+              {moveFolders.map((f) => (
+                  <MoveTarget
+                    key={f.id}
+                    icon={KIND_ICONS[f.kind] ?? Folder}
+                    label={folderName(f)}
+                    onClick={() => {
+                      setMoveOpen(false);
+                      move(f.id, t("app.moved"));
+                    }}
+                  />
+              ))}
             </div>
           </div>
         </Modal>
@@ -1052,14 +1239,49 @@ function MailApp({ initial, initialList, locale }) {
   );
 }
 
-/** One line of the folder tree: an icon or a level's colour, the name, and its count — (3) unread in blue, [3] in all for Drafts and Junk. */
-function TreeItem({ icon: Icon, swatch, label, count, active, onClick, depth = 0, bold = false, square = false }) {
+/** A level a mail is in: its colour and name. */
+function LevelTag({ level }) {
+  if (!level) return null;
+  return (
+    <span className="flex shrink-0 items-center gap-1 rounded-sm bg-surface-muted px-1 text-[10px]">
+      <span className="size-2" style={{ background: LEVEL_COLORS[level.color] ?? LEVEL_COLORS.indigo }} aria-hidden />
+      {level.name}
+    </span>
+  );
+}
+
+/** One place in the Move dialog: a click moves there. */
+function MoveTarget({ icon: Icon, swatch, label, onClick }) {
+  return (
+    <button type="button" onClick={onClick} className="flex items-center gap-2 rounded-sm px-2 py-1.5 text-left text-foreground hover:bg-brand-subtle">
+      {swatch ? <span className="size-3 shrink-0" style={{ background: swatch }} aria-hidden /> : <Icon className="size-4 shrink-0 text-foreground-muted" aria-hidden />}
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+    </button>
+  );
+}
+
+/** One line of the folder tree: an icon or a level's colour, the name, and its count — (3) unread in blue, [3] in all for Drafts and Junk. Mails can be dropped on it. */
+function TreeItem({ icon: Icon, swatch, label, count, active, onClick, onDropMails, depth = 0, bold = false, square = false }) {
+  const [over, setOver] = useState(false);
+  const takes = (e) => Boolean(onDropMails) && e.dataTransfer.types.includes(DRAG_TYPE);
   return (
     <button
       type="button"
       onClick={onClick}
+      onDragOver={(e) => {
+        if (!takes(e)) return;
+        e.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => {
+        setOver(false);
+        if (!takes(e)) return;
+        e.preventDefault();
+        onDropMails(JSON.parse(e.dataTransfer.getData(DRAG_TYPE)));
+      }}
       aria-current={active ? "true" : undefined}
-      className={`flex w-full items-center gap-1.5 border py-1 pr-2 text-left ${active ? "border-brand/40 bg-brand-subtle" : "border-transparent hover:bg-surface-muted"}`}
+      className={`flex w-full items-center gap-1.5 border py-1 pr-2 text-left ${over ? "border-brand bg-brand-subtle" : active ? "border-brand/40 bg-brand-subtle" : "border-transparent hover:bg-surface-muted"}`}
       style={{ paddingLeft: `${8 + depth * 14}px` }}
     >
       {swatch ? <span className="size-3 shrink-0" style={{ background: swatch }} aria-hidden /> : Icon ? <Icon className="size-3.5 shrink-0 text-foreground-muted" aria-hidden /> : null}

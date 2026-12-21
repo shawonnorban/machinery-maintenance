@@ -14,9 +14,20 @@ import { cn } from "@/lib/utils";
  *   className?: string,
  * }} props
  */
-function Modal({ open, onOpenChange, title, description, children, footer, className }) {
+/**
+ * `persistent`: a window one works in (a mail being written, popped out) — a click outside it or Escape does not
+ * close it, only its own buttons and X do (user, 2026-12-21: "Pop out করার পর বাইরে ক্লিক করলে উইন্ডো কেটে যায়").
+ */
+function Modal({ open, onOpenChange, title, description, children, footer, className, persistent = false }) {
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+    <Dialog.Root
+      open={open}
+      disablePointerDismissal={persistent}
+      onOpenChange={(next, details) => {
+        if (persistent && !next && details?.reason === "escape-key") return;
+        onOpenChange?.(next, details);
+      }}
+    >
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 z-50 bg-foreground/40 transition-opacity duration-150 ease-out data-[starting-style]:opacity-0 data-[ending-style]:opacity-0" />
         <Dialog.Popup

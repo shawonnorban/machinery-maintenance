@@ -25,7 +25,7 @@ const SECTION_LABEL = {
  * modules (admin, chat, HR) are always on. Off = the module leaves the
  * company's sidebar and its screens show "not enabled"; its data is kept.
  */
-function ModulesPanel({ modules: initial = [], setAction }) {
+function ModulesPanel({ modules: initial = [], setAction, mailStorage = null, setMailStorage }) {
   // Kept here and replaced by each switch's answer, so the rows change even when the page's refresh misses (tenant-tabs).
   const [modules, setModules] = useState(initial);
   const [pending, start] = useTransition();
@@ -74,7 +74,9 @@ function ModulesPanel({ modules: initial = [], setAction }) {
               {modules
                 .filter((m) => m.section === section)
                 .map((m) => (
-                  <ModuleRow key={m.code} module={m} pending={pending} onSwitch={(enabled) => ask([m.code], enabled, m.name)} />
+                  <ModuleRow key={m.code} module={m} pending={pending} onSwitch={(enabled) => ask([m.code], enabled, m.name)}>
+                    {m.code === "MAIL" && m.enabled && mailStorage && setMailStorage ? <MailStorageLimit storage={mailStorage} save={setMailStorage} /> : null}
+                  </ModuleRow>
                 ))}
             </div>
           </section>
@@ -93,7 +95,7 @@ function ModulesPanel({ modules: initial = [], setAction }) {
   );
 }
 
-function ModuleRow({ module: m, pending, onSwitch }) {
+function ModuleRow({ module: m, pending, onSwitch, children = null }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
       <div className="min-w-0">
@@ -117,6 +119,7 @@ function ModuleRow({ module: m, pending, onSwitch }) {
             {m.changed_by ? ` by ${m.changed_by}` : ""}
           </p>
         ) : null}
+        {children}
       </div>
       {m.core ? (
         <span className="text-xs text-foreground-muted">Always on</span>
@@ -134,6 +137,55 @@ function ModuleRow({ module: m, pending, onSwitch }) {
         </button>
       )}
     </div>
+  );
+}
+
+/**
+ * Mail's attachment space for this customer (plan 40/01 §1, Storage): at the
+ * limit their Mail stops keeping attachments by itself (they still open from
+ * the mail server) and their mail admins are told. Blank = no limit.
+ */
+function MailStorageLimit({ storage: initial, save }) {
+  const [storage, setStorage] = useState(initial);
+  const [gb, setGb] = useState(initial.limit_mb ? String(Math.round((initial.limit_mb / 1024) * 10) / 10) : "");
+  const [pending, start] = useTransition();
+  const toast = useToastManager();
+  const usedGb = (storage.used_mb / 1024).toFixed(1);
+  return (
+    <form
+      className="mt-2 flex flex-wrap items-center gap-2 text-xs"
+      onSubmit={(e) => {
+        e.preventDefault();
+        start(async () => {
+          const res = await save(gb.trim());
+          if (res?.status === "error") toast.add({ title: res.message, type: "danger" });
+          else {
+            if (res?.storage) setStorage(res.storage);
+            toast.add({ title: gb.trim() ? `Mail storage limit set to ${gb.trim()} GB` : "Mail storage limit lifted", type: "success" });
+          }
+        });
+      }}
+    >
+      <label htmlFor="mail-storage-gb" className="font-medium text-foreground">
+        Attachment space (GB)
+      </label>
+      <input
+        id="mail-storage-gb"
+        type="number"
+        min="0.1"
+        step="0.1"
+        value={gb}
+        onChange={(e) => setGb(e.target.value)}
+        placeholder="No limit"
+        className="h-8 w-24 rounded-md border border-border bg-surface px-2 text-sm"
+      />
+      <Button size="sm" variant="outline" type="submit" loading={pending}>
+        Save
+      </Button>
+      <span className={storage.full ? "font-semibold text-danger" : "text-foreground-muted"}>
+        {usedGb} GB kept{storage.limit_mb ? ` of ${(storage.limit_mb / 1024).toFixed(1)} GB${storage.full ? " — full" : ""}` : ""}
+      </span>
+    </form>
   );
 }
 

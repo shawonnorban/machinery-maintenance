@@ -6,7 +6,6 @@ namespace App\Modules\Mail\Http\Controllers\Api;
 
 use App\Modules\Mail\Jobs\SendMail;
 use App\Modules\Mail\Models\MailAccount;
-use App\Modules\Mail\Models\MailAccountUser;
 use App\Modules\Mail\Models\MailAttachment;
 use App\Modules\Mail\Models\MailContact;
 use App\Modules\Mail\Models\MailMessage;
@@ -14,6 +13,7 @@ use App\Modules\Mail\Models\MailOutgoing;
 use App\Modules\Mail\Models\MailSignature;
 use App\Modules\Mail\Models\MailUpload;
 use App\Modules\Mail\Support\MailAccess;
+use App\Modules\Mail\Support\MailBodies;
 use App\Modules\Mail\Support\MailHtml;
 use App\Shared\Http\Api\ApiController;
 use App\Shared\Http\Api\ApiException;
@@ -34,7 +34,7 @@ use Illuminate\Validation\ValidationException;
  * Forward and New start with; drafts saved as they are written; Send (the
  * mail queue does the sending); the person's drafts and Outbox; files
  * attached; addresses suggested while typed; the person's own address book
- * and signatures. Sending only from a mailbox where "May send" is ticked.
+ * and signatures. Sending only from one's own account.
  */
 class ComposeApiController extends ApiController
 {
@@ -261,7 +261,7 @@ class ComposeApiController extends ApiController
         $row = $id ? MailSignature::query()->where('user_id', $me)->findOrFail($id) : null;
         $data = $request->validate([
             'name' => [$row ? 'sometimes' : 'required', 'string', 'max:60', Rule::unique('mail_signatures', 'name')->where('user_id', $me)->ignore($row?->id)],
-            'html' => [$row ? 'sometimes' : 'required', 'string', 'max:20000'],
+            'html' => [$row ? 'sometimes' : 'required', 'string', 'max:600000'], // a logo or a photo goes in as a data: URI (mail-editor.jsx)
             'for_new' => ['sometimes', 'boolean'], 'for_reply' => ['sometimes', 'boolean'],
         ]);
         if (isset($data['html'])) {
@@ -365,9 +365,11 @@ class ComposeApiController extends ApiController
     /** The original below a reply or forward, Outlook's way: who, when, to whom, about what — then the mail. */
     private function quote(MailMessage $m): string
     {
-        $html = $m->html_file && Storage::disk('local')->exists($m->html_file)
-            ? MailHtml::clean((string) gzdecode((string) Storage::disk('local')->get($m->html_file)))['html']
-            : '<pre style="white-space:pre-wrap;font-family:inherit">'.e((string) MailMessage::query()->whereKey($m->id)->value('text_body')).'</pre>';
+        // From our disk, or (LIST) from the mail server now; not there just now, the quote carries what the list has.
+        $content = app(MailBodies::class)->contents(collect([$m->loadMissing('attachments')]))[$m->id] ?? ['html' => null, 'text' => (string) $m->preview, 'inline' => []];
+        $html = $content['html'] !== null && $content['html'] !== ''
+            ? MailHtml::clean($content['html'], $content['inline'])['html']
+            : '<pre style="white-space:pre-wrap;font-family:inherit">'.e($content['text']).'</pre>';
         $people = fn (?array $list): string => e(collect($list ?? [])->map(fn (array $a): string => $a['name'] ? "{$a['name']} <{$a['email']}>" : $a['email'])->implode('; '));
         $from = e($m->from_name ? "{$m->from_name} <{$m->from_email}>" : (string) $m->from_email);
         $when = e((string) ($m->sent_at ?? $m->received_at)?->timezone('Asia/Dhaka')->format('l, j F Y g:i A'));
@@ -397,11 +399,10 @@ class ComposeApiController extends ApiController
             ->unique('email')->values()->all();
     }
 
-    /** @return Collection<int, string> the mailboxes the person may send from */
+    /** @return Collection<int, string> the person's own account (one, or none) */
     private function sendable(string $me): Collection
     {
-        return MailAccountUser::query()->where('user_id', $me)->where('can_send', true)
-            ->whereHas('account', fn ($q) => $q->where('active', true))->pluck('mail_account_id');
+        return MailAccess::accountIds($me);
     }
 
     private function own(string $id): MailOutgoing

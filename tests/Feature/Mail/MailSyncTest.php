@@ -14,13 +14,16 @@ use App\Modules\Mail\Models\MailboxFolder;
 use App\Modules\Mail\Models\MailHost;
 use App\Modules\Mail\Models\MailMessage;
 use App\Modules\Mail\Support\MailServer;
+use App\Modules\Mail\Support\MailStorage;
 use App\Modules\Platform\Support\LicensedModules;
 use App\Modules\Tenancy\Models\Company;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Tests\Support\PlatformFixture;
 use Tests\Support\TenantFixture;
 use Tests\TestCase;
 
@@ -94,6 +97,129 @@ class MailSyncTest extends TestCase
         $reply = MailMessage::query()->where('message_id', '<def456@ca.test>')->firstOrFail();
         $this->assertSame($po->thread_key, $reply->thread_key);
         $this->assertSame('Confirmed, thanks.', $reply->preview);
+    }
+
+    public function test_a_mailbox_read_only_over_pop3_gets_its_sent_trash_junk_and_archive(): void
+    {
+        $box = $this->mailbox(); // GreenMail: INBOX and nothing else, like a mailbox Outlook only ever read over POP3
+        $imap = $this->imap($box->email);
+        $imap->command('CREATE "Deleted Items"'); // one there under Outlook's name already: used, not made twice
+        $imap->close();
+
+        $this->sync($box);
+
+        $kinds = MailboxFolder::query()->where('mail_account_id', $box->id)->pluck('kind', 'path')->all();
+        $this->assertEqualsCanonicalizing(['INBOX' => 'inbox', 'Sent' => 'sent', 'Deleted Items' => 'trash', 'Junk' => 'junk', 'Archive' => 'archive'], $kinds);
+
+        // Tried once a day an account, so a server that refuses CREATE is not asked every minute.
+        $this->assertTrue(Cache::has('mail-make-folders:'.$box->id));
+    }
+
+    public function test_at_the_storage_limit_attachments_stay_on_the_server_and_the_admins_are_told_once(): void
+    {
+        // The platform sets the company 1 GB; 1.2 GB is kept already.
+        $staff = PlatformFixture::staff();
+        $this->flushHeaders();
+        $this->withToken(PlatformFixture::token($staff))->putJson("/api/v1/platform/tenants/{$this->delta->id}/mail-storage", ['limit_gb' => 1])
+            ->assertOk()->assertJsonPath('data.limit_mb', 1024)->assertJsonPath('data.full', false);
+        $box = $this->mailbox();
+        $old = MailMessage::query()->forceCreate(['id' => strtolower((string) Str::ulid()), 'company_id' => $this->delta->id, 'mail_account_id' => $box->id,
+            'mail_folder_id' => MailboxFolder::query()->forceCreate(['id' => strtolower((string) Str::ulid()), 'company_id' => $this->delta->id, 'mail_account_id' => $box->id, 'path' => 'Old', 'name' => 'Old', 'kind' => 'other', 'sort' => 70])->id,
+            'uid' => 1, 'subject' => 'Old', 'thread_key' => 'x', 'received_at' => now()]);
+        MailAttachment::query()->create(['company_id' => $this->delta->id, 'mail_message_id' => $old->id, 'section' => '2', 'filename' => 'big.zip', 'mime' => 'application/zip',
+            'size' => 1, 'state' => 'STORED', 'stored_path' => 'mail/t/big', 'stored_size' => 1229 * 1048576, 'stored_at' => now()]);
+        Cache::flush();
+        $imap = $this->imap($box->email);
+        $imap->command('CREATE "Old"'); // the folder the kept attachment is in stays on the server, so sync keeps it
+        $imap->close();
+
+        $this->deliver($box->email, $this->multipart($box->email));
+        $this->sync($box);
+
+        $pdf = MailAttachment::query()->where('filename', 'PO 4512.pdf')->firstOrFail();
+        $this->assertSame('QUEUED', $pdf->state); // not brought in by itself; a click still fetches it
+        $this->assertTrue(MailStorage::full($this->delta->id));
+        $this->withToken(PlatformFixture::token($staff))->getJson("/api/v1/platform/tenants/{$this->delta->id}/mail-storage")->assertOk()->assertJsonPath('data.full', true);
+        $this->as($this->admin)->getJson('/api/v1/mail/monitor')->assertOk()->assertJsonPath('data.totals.storage.full', true);
+
+        // The admins hear once (the warning goes with a sync that kept something; here, the check itself).
+        MailStorage::check($this->delta->id);
+        MailStorage::check($this->delta->id);
+        $this->assertSame(1, DB::table('notifications')->where('event_type', 'MAIL_STORAGE_FULL')->where('user_id', $this->admin->id)->count());
+
+        // Lifted: nothing stops it.
+        $this->withToken(PlatformFixture::token($staff))->putJson("/api/v1/platform/tenants/{$this->delta->id}/mail-storage", ['limit_gb' => null])->assertOk()->assertJsonPath('data.full', false);
+        $this->flushHeaders();
+        $this->as($this->admin)->getJson('/api/v1/mail/messages')->assertForbidden(); // the admin has no account of their own
+    }
+
+    public function test_under_list_only_the_list_is_kept_and_the_rest_passes_through_from_the_mail_server(): void
+    {
+        $box = $this->mailbox(keep: 'LIST');
+        $this->deliver($box->email, $this->multipart($box->email));
+        $logo = base64_encode("\x89PNG-logo");
+        $this->deliver($box->email, "From: Nadia <nadia@ca.test>\r\nTo: {$box->email}\r\nSubject: Logo inside\r\nMessage-ID: <logo1@ca.test>\r\nMIME-Version: 1.0\r\n"
+            ."Content-Type: multipart/related; boundary=\"R1\"\r\n\r\n--R1\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<p>See <img src=\"cid:logo@ca\"></p>\r\n"
+            ."--R1\r\nContent-Type: image/png\r\nContent-ID: <logo@ca>\r\nContent-Disposition: inline\r\nContent-Transfer-Encoding: base64\r\n\r\n{$logo}\r\n--R1--\r\n");
+        $this->sync($box);
+        $box->forceFill(['user_id' => $this->admin->id])->save();
+
+        // The list only: sender, subject, preview, where the text is — no text, no files.
+        $po = MailMessage::query()->where('message_id', '<abc123@ca.test>')->firstOrFail();
+        $this->assertSame(['Dear team, qty — 21,600', null, null], [$po->preview, $po->getRawOriginal('text_body'), $po->html_file]);
+        $this->assertNotNull($po->body_parts['html']);
+        $pdf = MailAttachment::query()->where('mail_message_id', $po->id)->firstOrFail();
+        $this->assertSame('REMOTE', $pdf->state);
+        $this->assertSame([], Storage::disk('local')->allFiles('mail'));
+
+        // Opened: from the mail server, cleaned, with its own pictures; still nothing kept.
+        $shown = $this->as($this->admin)->getJson("/api/v1/mail/messages/{$po->id}")->assertOk();
+        $this->assertStringContainsString('<b>qty</b>', $shown->json('data.html'));
+        $this->assertTrue($shown->json('data.has_body'));
+        $logoMail = MailMessage::query()->where('message_id', '<logo1@ca.test>')->firstOrFail();
+        $this->assertStringContainsString('data:image/png;base64,'.$logo, $this->as($this->admin)->getJson("/api/v1/mail/messages/{$logoMail->id}")->json('data.html'));
+        $this->assertSame([], Storage::disk('local')->allFiles('mail'));
+
+        // body=0: the rest without asking the mail server.
+        $meta = $this->as($this->admin)->getJson("/api/v1/mail/messages/{$logoMail->id}?body=0")->assertOk();
+        $this->assertSame([false, null], [$meta->json('data.has_body'), $meta->json('data.html')]);
+
+        // Many at once for the PC, none marked read.
+        MailMessage::query()->whereKey($po->id)->update(['is_read' => false]);
+        $many = $this->as($this->admin)->postJson('/api/v1/mail/messages/bodies', ['ids' => [$po->id, $logoMail->id]])->assertOk()->json('data');
+        $this->assertEqualsCanonicalizing([$po->id, $logoMail->id], array_column($many, 'id'));
+        $this->assertFalse($po->fresh()->is_read);
+
+        // The attachment passes through and is not kept.
+        $this->as($this->admin)->get("/api/v1/mail/attachments/{$pdf->id}")->assertOk()->assertHeader('Content-Type', 'application/octet-stream');
+        $this->assertSame('REMOTE', $pdf->fresh()->state);
+        $this->assertSame([], Storage::disk('local')->allFiles('mail/'.$this->delta->id.'/att'));
+
+        // A page of up to 500 for the PC's list.
+        $this->assertCount(2, $this->as($this->admin)->getJson('/api/v1/mail/messages?per=500&folder='.$po->mail_folder_id)->assertOk()->json('data.rows'));
+    }
+
+    public function test_switched_to_list_what_was_kept_goes_from_the_erp_server(): void
+    {
+        $box = $this->mailbox();
+        $this->deliver($box->email, $this->multipart($box->email));
+        $this->sync($box);
+        $po = MailMessage::query()->where('message_id', '<abc123@ca.test>')->firstOrFail();
+        $this->assertNotNull($po->html_file);
+        $pdf = MailAttachment::query()->where('mail_message_id', $po->id)->firstOrFail();
+        $this->assertSame('STORED', $pdf->state);
+
+        $box->host->forceFill(['keep_mode' => 'LIST'])->save();
+        $this->travel(2)->days();
+        $this->artisan('mail:prune-attachments')->assertSuccessful();
+
+        $po->refresh();
+        $this->assertSame([null, null], [$po->html_file, $po->getRawOriginal('text_body')]);
+        $this->assertSame('REMOTE', $pdf->fresh()->state);
+        $this->assertSame([], Storage::disk('local')->allFiles('mail'));
+        // It still opens: from the mail server.
+        $box->forceFill(['user_id' => $this->admin->id])->save();
+        $this->assertStringContainsString('<b>qty</b>', $this->as($this->admin)->getJson("/api/v1/mail/messages/{$po->id}")->assertOk()->json('data.html'));
     }
 
     public function test_flags_and_removals_follow_the_server(): void
@@ -179,8 +305,12 @@ class MailSyncTest extends TestCase
         $later->forceFill(['next_sync_at' => now()->addMinutes(5)])->save();
         $unapproved = $this->mailbox(approved: false);
 
+        $nobodys = $this->mailbox();
+        $nobodys->forceFill(['user_id' => null])->save();
+
         $this->artisan('mail:dispatch')->assertSuccessful();
 
+        $this->assertNull($nobodys->fresh()->last_sync_at); // an account waiting for its person
         $this->assertNotNull($due->fresh()->last_sync_ok_at); // queued, and run (the test queue is synchronous)
         $this->assertNull($later->fresh()->last_sync_at);
         $this->assertNull($unapproved->fresh()->last_sync_at);
@@ -235,17 +365,20 @@ class MailSyncTest extends TestCase
 
     // ---- helpers ---------------------------------------------------------
 
-    private function mailbox(bool $approved = true): MailAccount
+    private function mailbox(bool $approved = true, string $keep = 'ALL'): MailAccount
     {
         $host = MailHost::query()->create([
             'company_id' => $this->delta->id, 'name' => 'GreenMail '.Str::random(6), 'imap_host' => 'mailtest', 'imap_port' => 3993, 'imap_encryption' => 'ssl',
             'smtp_host' => 'mailtest', 'smtp_port' => 3465, 'smtp_encryption' => 'ssl', 'auth_mode' => 'MAILBOX',
-            'imap_fingerprint' => $approved ? $this->fingerprint : null,
+            'imap_fingerprint' => $approved ? $this->fingerprint : null, 'keep_mode' => $keep,
         ]);
         $email = 'sync-'.strtolower(Str::random(10)).'@test.local';
 
+        $person = TenantFixture::user($this->delta, 'MERCHANDISER', $email);
+        TenantFixture::actingAsTenant($this->delta);
+
         return MailAccount::query()->create([
-            'company_id' => $this->delta->id, 'mail_host_id' => $host->id, 'email' => $email, 'login' => $email, 'password' => 'any',
+            'company_id' => $this->delta->id, 'user_id' => $person->id, 'mail_host_id' => $host->id, 'email' => $email, 'login' => $email, 'password' => 'any',
         ])->load('host');
     }
 

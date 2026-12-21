@@ -6,6 +6,8 @@ namespace App\Modules\Identity\Services;
 
 use App\Modules\Identity\Models\User;
 use App\Modules\Identity\Models\UserRole;
+use App\Modules\Mail\Support\MailAccess;
+use App\Modules\Platform\Support\LicensedModules;
 use App\Shared\Scopes\TenantScope;
 use Illuminate\Support\Facades\DB;
 
@@ -126,6 +128,13 @@ class PermissionResolver
 
         foreach ($permissions as $code => $scopes) {
             $permissions[$code] = array_values(array_unique($scopes, SORT_REGULAR));
+        }
+
+        // Mail (AnnotechERP 40; the user, 2026-12-20): the admin setting a person's mail account is
+        // what opens the module to them — no role does, and without one no role keeps it open.
+        unset($permissions['mail.use']);
+        if (LicensedModules::isEnabled($companyId, 'MAIL') && MailAccess::holds((string) $user->id, $companyId)) {
+            $permissions['mail.use'] = [null];
         }
 
         if ($hasCompanyWideRole) {

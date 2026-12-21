@@ -6,12 +6,13 @@ namespace App\Modules\Mail\Models;
 
 use App\Shared\Concerns\BelongsToTenant;
 use App\Shared\Models\BaseModel;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 /**
- * One person's own group of the mailboxes given to them (Mail, AnnotechERP
- * 40, step 3; Norban's Levels): shown under Inbox, its unread the sum of its
- * mailboxes' Inboxes. Someone else's levels are never seen.
+ * One person's own filter over their Inbox (Mail, AnnotechERP 40; Norban's
+ * Levels; the user 2026-12-21): a name, a colour and rules (MailLevels),
+ * shown under Inbox. Its mails stay in the Inbox too; more can be added by
+ * hand (mail_level_messages). Nothing moves on the mail server. Someone
+ * else's levels are never seen.
  */
 class MailLevel extends BaseModel
 {
@@ -21,17 +22,10 @@ class MailLevel extends BaseModel
 
     protected $table = 'mail_levels';
 
-    protected $fillable = ['company_id', 'user_id', 'name', 'color', 'sort'];
+    protected $fillable = ['company_id', 'user_id', 'name', 'color', 'sort', 'rules'];
 
     protected function casts(): array
     {
-        return ['sort' => 'integer'];
-    }
-
-    /** @return BelongsToMany<MailAccount, $this> */
-    public function accounts(): BelongsToMany
-    {
-        return $this->belongsToMany(MailAccount::class, 'mail_level_accounts', 'mail_level_id', 'mail_account_id')
-            ->withPivot(['id', 'company_id'])->withTimestamps();
+        return ['sort' => 'integer', 'rules' => 'array'];
     }
 }

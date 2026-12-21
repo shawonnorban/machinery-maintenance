@@ -31,17 +31,23 @@ const no = (value) => encodeURIComponent(value);
 async function mailWorkspace() {
   return call("GET", "/workspace");
 }
-async function mailMessages(query) {
-  return call("GET", `/messages${qs(query)}`);
-}
-async function mailMessage(id, { images = false, read = true } = {}) {
-  return call("GET", `/messages/${no(id)}${qs({ images: images ? 1 : undefined, read: read ? undefined : 0 })}`);
-}
+// A page of mails, one mail and many mails' text are read through /api/mail/messages (components/mail/mail-read.js): actions run one at a time.
 async function mailFlags(ids, flags) {
   return call("POST", "/messages/flags", { ids, ...flags });
 }
 async function mailMove(ids, to) {
   return call("POST", "/messages/move", { ids, to });
+}
+/** Adds Inbox mails to a level by hand, or (`remove`) takes back what was added by hand. */
+async function mailPlace(ids, level, remove = false) {
+  return call("POST", "/messages/level", { ids, level, remove });
+}
+/** "Always show pictures" from this sender, or (`domain`) anyone at their domain; and back. */
+async function mailTrustSender(email, domain = false) {
+  return call("POST", "/picture-senders", { email, domain });
+}
+async function mailUntrustSender(email) {
+  return call("DELETE", `/picture-senders${qs({ email })}`);
 }
 async function mailRefresh() {
   return call("POST", "/refresh", {});
@@ -115,7 +121,7 @@ async function mailAiImport(id) {
 }
 
 export {
-  mailWorkspace, mailMessages, mailMessage, mailFlags, mailMove, mailRefresh, mailSaveLevel, mailDeleteLevel,
+  mailWorkspace, mailFlags, mailMove, mailPlace, mailTrustSender, mailUntrustSender, mailRefresh, mailSaveLevel, mailDeleteLevel,
   mailComposeStart, mailOutgoingList, mailOutgoingShow, mailSaveDraft, mailSend, mailDeleteOutgoing, mailDropUpload, mailSuggest,
   mailContacts, mailSaveContact, mailDeleteContact, mailSignatures, mailSaveSignature, mailDeleteSignature,
   mailRecords, mailLink, mailUnlink, mailAiImport,

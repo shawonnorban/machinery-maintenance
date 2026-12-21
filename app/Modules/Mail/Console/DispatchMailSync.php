@@ -30,6 +30,7 @@ class DispatchMailSync extends Command
         $now = now();
         $rows = MailAccount::withoutGlobalScope(TenantScope::class)
             ->join('mail_hosts as h', 'h.id', '=', 'mail_accounts.mail_host_id')
+            ->whereNotNull('mail_accounts.user_id') // an account waiting for its person brings no mail in
             ->where('mail_accounts.active', true)->where('mail_accounts.sync_enabled', true)->where('h.active', true)
             ->where(fn ($q) => $q->whereNotNull('h.imap_fingerprint')->orWhereRaw("(h.imap_certificate->>'trusted')::boolean is true"))
             ->where(fn ($q) => $q->whereNull('mail_accounts.next_sync_at')->orWhere('mail_accounts.next_sync_at', '<=', $now))

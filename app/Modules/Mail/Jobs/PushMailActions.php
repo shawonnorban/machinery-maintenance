@@ -52,9 +52,11 @@ class PushMailActions implements ShouldQueue
             return; // a long sync is on; it sends these first when it next runs
         }
         $imap = new ImapConnection;
+        $moved = false;
         try {
             $imap->open($account->host->incomingFor($account));
             $folders = MailPendingAction::query()->where('mail_account_id', $account->id)->pluck('mail_folder_id')->unique();
+            $moved = MailPendingAction::query()->where('mail_account_id', $account->id)->whereIn('action', ['MOVE', 'DELETE'])->exists();
             $pusher->push($imap, $account);
             FolderCounts::recount($folders);
         } catch (Throwable) {
@@ -62,6 +64,9 @@ class PushMailActions implements ShouldQueue
         } finally {
             $imap->close();
             $lock->release();
+        }
+        if ($moved) {
+            SyncMailbox::soon($account); // the moved mail shows in its new folder (Deleted Items) now
         }
     }
 }

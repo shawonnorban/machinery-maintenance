@@ -35,7 +35,7 @@ final class LicensedModules
     public const DESCRIPTIONS = [
         'QUALITY_TALLY' => 'Piece-by-piece QC tally for cutting, sewing and quality lines: RFT, defect, rectify and reject taps, DHU, line targets and the hourly tally sheet.',
         'TRANSPORT' => 'Fleet and trips: vehicles with paper expiries, company and rental drivers, rental contracts, driver night bill and OT, fuel, maintenance and the driver app.',
-        'MAIL' => 'The company\'s own mailboxes inside the ERP, Outlook style: folders, levels, reading pane, reply and forward, attachments, kept in step with the mail server over IMAP.',
+        'MAIL' => 'Each person\'s own mail account inside the ERP, set by the admin, Outlook style: folders, levels, reading pane, reply and forward, attachments, kept in step with the mail server over IMAP.',
     ];
 
     /** @var array<string, array{0: float, 1: array<string, bool>}> */

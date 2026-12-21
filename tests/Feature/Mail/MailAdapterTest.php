@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Mail;
 
 use App\Modules\Mail\Adapters\ImapAdapter;
+use App\Modules\Mail\Imap\Mime;
 use App\Modules\Mail\Support\MailAdapters;
 use App\Modules\Mail\Support\MailConnectionFailed;
 use App\Modules\Mail\Support\MailFolder;
@@ -69,9 +70,9 @@ class MailAdapterTest extends TestCase
     {
         // "অ" is E0 A6 85; a line split without /u took 0x85 for a line end and broke the text (2026-12-06).
         $text = "প্রিয় সবাই,\r\n\r\nআগামী সোমবার অগ্নি মহড়া হবে।\r\n> আগের মেইল";
-        $this->assertSame('প্রিয় সবাই, আগামী সোমবার অগ্নি মহড়া হবে।', \App\Modules\Mail\Imap\Mime::preview($text));
-        $this->assertSame("প্রিয় সবাই,\nআগামী অগ্নি মহড়া", \App\Modules\Mail\Imap\Mime::textOf('<p>প্রিয় সবাই,</p><p>আগামী <b>অগ্নি মহড়া</b></p>'));
-        $this->assertSame('প্রশাসন বিভাগ', \App\Modules\Mail\Imap\Mime::words('=?UTF-8?B?'.base64_encode('প্রশাসন বিভাগ').'?='));
+        $this->assertSame('প্রিয় সবাই, আগামী সোমবার অগ্নি মহড়া হবে।', Mime::preview($text));
+        $this->assertSame("প্রিয় সবাই,\nআগামী অগ্নি মহড়া", Mime::textOf('<p>প্রিয় সবাই,</p><p>আগামী <b>অগ্নি মহড়া</b></p>'));
+        $this->assertSame('প্রশাসন বিভাগ', Mime::words('=?UTF-8?B?'.base64_encode('প্রশাসন বিভাগ').'?='));
     }
 
     public function test_imap_is_the_only_adapter_so_far(): void

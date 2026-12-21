@@ -14,6 +14,8 @@ use App\Modules\Mail\Support\FolderCounts;
 use App\Modules\Mail\Support\MailAdapters;
 use App\Modules\Mail\Support\MailFolder;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
@@ -53,7 +55,12 @@ class MailboxSync
             $imap = $adapter->connection();
             // What people did here goes first, so this run's flag look does not undo it.
             $report['pushed'] = $this->pusher->push($imap, $account);
-            $folders = $this->matchFolders($account, $adapter->folders());
+            $serverFolders = $adapter->folders();
+            // A mailbox only ever read over POP3 has no Sent or Trash: made once, then listed again.
+            if ($this->makesFolders($account) && $adapter->ensureFolders($serverFolders) !== []) {
+                $serverFolders = $adapter->folders();
+            }
+            $folders = $this->matchFolders($account, $serverFolders);
             $since = CarbonImmutable::now('UTC')->subMonths(max(1, (int) $account->history_months))->startOfDay();
 
             foreach ($folders as $folder) {
@@ -84,11 +91,17 @@ class MailboxSync
         return $report;
     }
 
+    /** Tried at most once a day an account, so a server that refuses CREATE is not asked every minute. */
+    private function makesFolders(MailAccount $account): bool
+    {
+        return Cache::add('mail-make-folders:'.$account->id, 1, now()->addDay());
+    }
+
     /**
      * @param  list<MailFolder>  $serverFolders
-     * @return \Illuminate\Support\Collection<int, MailboxFolder>
+     * @return Collection<int, MailboxFolder>
      */
-    private function matchFolders(MailAccount $account, array $serverFolders): \Illuminate\Support\Collection
+    private function matchFolders(MailAccount $account, array $serverFolders): Collection
     {
         $local = MailboxFolder::query()->where('mail_account_id', $account->id)->get()->keyBy('path');
         $seen = [];
@@ -262,5 +275,4 @@ class MailboxSync
         FolderCounts::recount([$folder->id]);
         $folder->refresh();
     }
-
 }

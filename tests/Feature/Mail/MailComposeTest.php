@@ -10,7 +10,7 @@ use App\Modules\Mail\Events\MailEvent;
 use App\Modules\Mail\Imap\ImapConnection;
 use App\Modules\Mail\Jobs\SendMail;
 use App\Modules\Mail\Models\MailAccount;
-use App\Modules\Mail\Models\MailAccountUser;
+use App\Modules\Mail\Models\MailboxFolder;
 use App\Modules\Mail\Models\MailHost;
 use App\Modules\Mail\Models\MailMessage;
 use App\Modules\Mail\Models\MailOutgoing;
@@ -72,6 +72,7 @@ class MailComposeTest extends TestCase
             'smtp_host' => 'mailtest', 'smtp_port' => 3465, 'smtp_encryption' => 'ssl', 'auth_mode' => 'MAILBOX',
             'imap_fingerprint' => $this->fingerprint, 'smtp_fingerprint' => $this->fingerprint]);
         $this->box = $this->mailbox('merch');
+        $this->box->forceFill(['user_id' => $this->rafiq->id])->save();
         $imap = $this->imap($this->box->email);
         $imap->command('CREATE "Sent"');
         $imap->close();
@@ -171,7 +172,7 @@ class MailComposeTest extends TestCase
         $this->get(preg_replace('/signature=[0-9a-f]+/', 'signature=00', $path))->assertForbidden();
     }
 
-    public function test_drafts_are_ones_own_and_a_mailbox_without_may_send_cannot_send(): void
+    public function test_drafts_are_ones_own_and_nobody_sends_from_another_s_account(): void
     {
         $draft = $this->as()->postJson('/api/v1/mail/outgoing', ['mail_account_id' => $this->box->id, 'mode' => 'NEW', 'subject' => 'Half written', 'to' => []])
             ->assertOk()->assertJsonPath('data.status', 'DRAFT')->json('data.id');
@@ -186,9 +187,13 @@ class MailComposeTest extends TestCase
 
         $nadia = TenantFixture::user($this->delta, 'MERCHANDISER', 'nadia@delta.test');
         TenantFixture::actingAsTenant($this->delta);
-        MailAccountUser::query()->create(['company_id' => $this->delta->id, 'mail_account_id' => $this->box->id, 'user_id' => $nadia->id, 'can_send' => false]);
+        $this->as($nadia)->getJson('/api/v1/mail/compose?mode=NEW')->assertForbidden(); // no account, no Mail
+
+        // With her own account: her own drafts, and only her own address to send from.
+        $own = $this->mailbox('nadia');
+        $own->forceFill(['user_id' => $nadia->id])->save();
         $this->as($nadia)->getJson("/api/v1/mail/outgoing/{$draft}")->assertNotFound();
-        $this->as($nadia)->getJson('/api/v1/mail/compose?mode=NEW')->assertForbidden();
+        $this->assertSame([$own->email], array_column($this->as($nadia)->getJson('/api/v1/mail/compose?mode=NEW')->assertOk()->json('data.accounts'), 'email'));
         $this->as($nadia)->postJson('/api/v1/mail/outgoing/send', ['mail_account_id' => $this->box->id, 'mode' => 'NEW', 'to' => [['email' => 'a@b.test']]])
             ->assertUnprocessable()->assertJsonValidationErrors('mail_account_id');
 
@@ -237,6 +242,44 @@ class MailComposeTest extends TestCase
         $this->assertContains('rafiq@delta.test', array_column($this->as()->getJson('/api/v1/mail/suggest?q=delta.test')->json('data'), 'email'));
     }
 
+    public function test_a_signature_with_a_logo_goes_as_an_inline_picture_and_the_sent_mail_shows_in_sent_items_at_once(): void
+    {
+        $this->as()->postJson('/api/v1/mail/refresh')->assertOk(); // the first sync makes the server's Sent folder
+        // A logo bigger than the old 20,000-character limit, as the editor (mail-editor.jsx) puts it in.
+        $image = imagecreatetruecolor(300, 120);
+        for ($i = 0; $i < 20000; $i++) {
+            imagesetpixel($image, random_int(0, 299), random_int(0, 119), random_int(0, 0xFFFFFF));
+        }
+        ob_start();
+        imagepng($image);
+        $png = (string) ob_get_clean();
+        $logo = 'data:image/png;base64,'.base64_encode($png);
+        $this->assertGreaterThan(20000, strlen($logo));
+        $html = '<p style="font-family:Georgia;font-size:14pt;color:#c00000"><b>Rafiq Hasan</b></p><p><img src="'.$logo.'" alt=""></p>';
+        $this->as()->postJson('/api/v1/mail/signatures', ['name' => 'With logo', 'html' => $html, 'for_new' => true])->assertCreated();
+        $start = $this->as()->getJson('/api/v1/mail/compose?mode=NEW')->assertOk()->json('data');
+        $this->assertStringContainsString('font-family:Georgia', $start['signature_html']);
+        $this->assertStringContainsString('data:image/png;base64,', $start['signature_html']);
+
+        $buyer = 'buyer-'.strtolower(Str::random(8)).'@test.local';
+        $this->as()->postJson('/api/v1/mail/outgoing/send', [
+            'mail_account_id' => $this->box->id, 'mode' => 'NEW', 'to' => [['email' => $buyer]], 'subject' => 'Logo check',
+            // The same picture twice (pasted again) goes once.
+            'html' => '<p>Hello</p>'.$start['signature_html'].'<p><img src="'.$logo.'"></p>',
+        ])->assertOk();
+
+        // At the buyer's: the picture as an inline part the mail points at, no data: URI left.
+        $raw = $this->fetchRaw($buyer, 'INBOX');
+        $this->assertSame(1, substr_count($raw, 'Content-ID:'));
+        $this->assertMatchesRegularExpression('/Content-Type: image\/png; name="?picture1\.png/', $raw);
+        $this->assertStringNotContainsString('data:image', quoted_printable_decode($raw));
+        $this->assertSame(2, substr_count(quoted_printable_decode($raw), 'src="cid:'));
+
+        // Sent Items has it now, not at the next minute's sync (user, 2026-12-21).
+        $sent = MailboxFolder::query()->where('mail_account_id', $this->box->id)->where('kind', 'sent')->firstOrFail();
+        $this->assertTrue(MailMessage::query()->where('mail_folder_id', $sent->id)->where('subject', 'Logo check')->exists());
+    }
+
     // ---- helpers ---------------------------------------------------------
 
     private function mailbox(string $name): MailAccount
@@ -244,7 +287,6 @@ class MailComposeTest extends TestCase
         $email = $name.'-'.strtolower(Str::random(8)).'@test.local';
         $box = MailAccount::query()->create(['company_id' => $this->delta->id, 'mail_host_id' => $this->host->id, 'email' => $email, 'login' => $email, 'password' => 'any',
             'display_name' => 'Merchandising']);
-        MailAccountUser::query()->create(['company_id' => $this->delta->id, 'mail_account_id' => $box->id, 'user_id' => $this->rafiq->id, 'can_send' => true]);
 
         return $box;
     }

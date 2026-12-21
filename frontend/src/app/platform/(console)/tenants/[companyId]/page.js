@@ -10,7 +10,7 @@ import * as actions from "./actions";
 export default async function TenantDetailPage({ params }) {
   const { companyId } = await params;
 
-  const [company, members, contracts, invoices, domains, grants, tickets, usage, modules] = await Promise.all([
+  const [company, members, contracts, invoices, domains, grants, tickets, usage, modules, mailStorage] = await Promise.all([
     platformApiFetch(`/tenants/${companyId}`),
     platformApiFetch(`/tenants/${companyId}/members`),
     platformApiFetch(`/tenants/${companyId}/contracts`),
@@ -20,6 +20,7 @@ export default async function TenantDetailPage({ params }) {
     platformApiFetch(`/tickets?company_id=${companyId}&per_page=50`),
     platformApiFetch(`/tenants/${companyId}/usage`),
     platformApiFetch(`/tenants/${companyId}/modules`),
+    platformApiFetch(`/tenants/${companyId}/mail-storage`).catch(() => null),
   ]);
 
   const bound = {
@@ -32,6 +33,7 @@ export default async function TenantDetailPage({ params }) {
     storeContract: actions.storeContract.bind(null, companyId),
     updateEntitlements: actions.updateEntitlements.bind(null, companyId),
     setModule: actions.setModule.bind(null, companyId),
+    setMailStorage: actions.setMailStorage.bind(null, companyId),
     draftInvoice: actions.draftInvoice.bind(null, companyId),
     issueInvoice: actions.issueInvoice.bind(null, companyId),
     payInvoice: actions.payInvoice.bind(null, companyId),
@@ -79,7 +81,7 @@ export default async function TenantDetailPage({ params }) {
       </div>
 
       <TenantTabs
-        data={{ company, members, contracts, invoices, domains, grants, tickets, usage, modules }}
+        data={{ company, members, contracts, invoices, domains, grants, tickets, usage, modules, mailStorage }}
         actions={bound}
       />
     </>

@@ -41,6 +41,7 @@ function MailSyncMonitor({ rows, totals }) {
 
   const columns = [
     { key: "email", label: t("f.email"), type: "mono" },
+    { key: "user_name", label: t("f.person") },
     { key: "sync_state", label: t("monitor.state"), type: "badge", labels: Object.fromEntries(Object.keys(SYNC_TONES).map((k) => [k, t(`sync.${k}`)])), tones: SYNC_TONES },
     { key: "last_sync_at", label: t("monitor.last"), type: "datetime" },
     { key: "mails", label: t("monitor.mails"), align: "right" },
@@ -77,8 +78,13 @@ function MailSyncMonitor({ rows, totals }) {
       <p className="text-sm text-foreground-muted">
         {t("monitor.totals", { mailboxes: totals.mailboxes, syncing: totals.syncing, errors: totals.errors, messages: totals.messages, stored: totals.stored_mb, open: totals.backfill_open })}
         <br />
+        {totals.storage?.limit_mb
+          ? t("monitor.storage", { used: (totals.storage.used_mb / 1024).toFixed(1), limit: (totals.storage.limit_mb / 1024).toFixed(1) })
+          : t("monitor.storage_none", { used: ((totals.storage?.used_mb ?? 0) / 1024).toFixed(1) })}
+        <br />
         {t("monitor.night")}
       </p>
+      {totals.storage?.full ? <p className="rounded-md bg-warning-subtle px-3 py-2 text-sm text-foreground">{t("monitor.storage_full")}</p> : null}
       <RecordsGrid
         exportName="mail-sync-monitor"
         rows={shown}

@@ -10,6 +10,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useToastManager } from "@/components/ui/toast";
 import { useT } from "@/lib/i18n";
 import { quiet } from "@/lib/busy";
+import { RichBox } from "./mail-editor";
 import { mailContacts, mailSaveContact, mailDeleteContact, mailSignatures, mailSaveSignature, mailDeleteSignature } from "@/app/(app)/mail/actions";
 
 const firstError = (res) => Object.values(res.errors ?? {})[0]?.[0] ?? res.message;
@@ -18,13 +19,13 @@ const firstError = (res) => Object.values(res.errors ?? {})[0]?.[0] ?? res.messa
  * A list on the left, the chosen entry's form on the right — the shape of
  * both the Address Book and Signatures (Mail, AnnotechERP 40, step 4).
  */
-function ListEditor({ title, hint, rows, empty, label, blank, fields, onSave, onDelete, onClose, t, newLabel }) {
+function ListEditor({ title, hint, rows, empty, label, blank, fields, onSave, onDelete, onClose, t, newLabel, wide = false }) {
   const [editing, setEditing] = useState(rows[0] ?? blank);
   const [busy, startTransition] = useTransition();
   const run = (fn) => startTransition(fn);
 
   return (
-    <Modal open onOpenChange={(next) => !next && onClose()} title={title} description={hint} className="max-w-3xl">
+    <Modal open onOpenChange={(next) => !next && onClose()} title={title} description={hint} className={wide ? "max-w-5xl" : "max-w-3xl"}>
       <div className="grid gap-4 md:grid-cols-[15rem_minmax(0,1fr)]">
         <div className="flex max-h-[60vh] flex-col gap-1 overflow-y-auto border-border md:border-r md:pr-3">
           {rows.length === 0 ? <p className="text-sm text-foreground-muted">{empty}</p> : null}
@@ -146,6 +147,7 @@ function MailSignatures({ onClose }) {
       t={t}
       title={t("sig.title")}
       hint={t("sig.hint")}
+      wide
       rows={rows}
       empty={t("sig.empty")}
       newLabel={t("sig.new")}
@@ -157,16 +159,12 @@ function MailSignatures({ onClose }) {
             {t("sig.name")} *
             <Input value={s.name} maxLength={60} onChange={(e) => set({ name: e.target.value })} />
           </label>
-          <label className="flex flex-col gap-1.5 font-semibold">
+          {/* A div, not a label: a click in the editor must not jump to the bar's first control. */}
+          <div className="flex flex-col gap-1.5 font-semibold">
             {t("sig.text")} *
-            {/* Written as plain lines; each line becomes a line of the signature. */}
-            <Textarea
-              rows={6}
-              value={(s.html ?? "").replace(/<br\s*\/?>/gi, "\n").replace(/<\/p>\s*<p>/gi, "\n").replace(/<[^>]+>/g, "")}
-              onChange={(e) => set({ html: `<p>${e.target.value.split("\n").map((l) => l.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c])).join("<br>")}</p>` })}
-              placeholder={"Rafiq Hasan\nMerchandising · Norban Group\n+880 1XXX-XXXXXX"}
-            />
-          </label>
+            {/* Designed as one likes, in Outlook's editor (user, 2026-12-21). */}
+            <RichBox id={s.id ?? "new"} html={s.html} onChange={(html) => set({ html })} t={t} placeholder="Rafiq Hasan · Merchandising · Norban Group" />
+          </div>
           <label className="flex items-center gap-2">
             <Checkbox checked={s.for_new} onCheckedChange={(v) => set({ for_new: Boolean(v) })} /> {t("sig.for_new")}
           </label>

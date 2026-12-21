@@ -26,8 +26,16 @@ class MailHost extends BaseModel
         'company_id', 'name', 'imap_host', 'imap_port', 'imap_encryption', 'smtp_host', 'smtp_port', 'smtp_encryption',
         'auth_mode', 'master_user', 'master_password', 'master_separator', 'imap_fingerprint', 'smtp_fingerprint',
         'imap_certificate', 'smtp_certificate', 'imap_capabilities', 'smtp_capabilities', 'smtp_size_limit',
-        'probed_at', 'trusted_at', 'trusted_by', 'active', 'remarks', 'created_by', 'footer_enabled', 'footer_text', 'link_over_mb',
+        'probed_at', 'trusted_at', 'trusted_by', 'active', 'remarks', 'created_by', 'footer_enabled', 'footer_text', 'link_over_mb', 'keep_mode',
     ];
+
+    /** LIST: the ERP server keeps only the mail list; text and files come from the mail server when opened and stay on the person's PC (user, 2026-12-21). ALL: kept here too. */
+    public const KEEP_MODES = ['LIST', 'ALL'];
+
+    public function keepsList(): bool
+    {
+        return $this->keep_mode !== 'ALL';
+    }
 
     protected $hidden = ['master_password'];
 

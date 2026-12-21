@@ -5,34 +5,31 @@ declare(strict_types=1);
 namespace App\Modules\Mail\Support;
 
 use App\Modules\Mail\Models\MailAccount;
-use App\Modules\Mail\Models\MailAccountUser;
 use App\Modules\Mail\Models\MailMessage;
 use App\Shared\Http\Api\ApiException;
 use App\Shared\Http\Api\ErrorCode;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
- * Who may see which mail (Mail, AnnotechERP 40, step 3): only the mailboxes
- * given to the person (Mailboxes → People), active, and for sending only
- * where "May send" is ticked. A mail of any other mailbox answers as not
- * found — not even its existence is told. An admin is no exception.
+ * Who may see which mail (Mail, AnnotechERP 40; the user, 2026-12-20): a
+ * person's own account and nothing else. The admin sets the account (Mail →
+ * Mail Accounts); having an active one is what opens the module — `mail.use`
+ * comes from it, never from a role (PermissionResolver). Anybody else's mail
+ * answers as not found, to an admin as well.
  */
 final class MailAccess
 {
-    /** @return Collection<int, string> the person's active mailbox ids */
-    public static function accountIds(string $userId): Collection
+    /** Whether the person has an active mail account in this company. */
+    public static function holds(string $userId, string $companyId): bool
     {
-        return MailAccountUser::query()->where('user_id', $userId)
-            ->whereHas('account', fn ($q) => $q->where('active', true))->pluck('mail_account_id');
+        return DB::table('mail_accounts')->where('company_id', $companyId)->where('user_id', $userId)->where('active', true)->exists();
     }
 
-    public static function account(string $userId, string $accountId): MailAccount
+    /** @return Collection<int, string> the person's active account: one id, or none */
+    public static function accountIds(string $userId): Collection
     {
-        if (! self::accountIds($userId)->contains($accountId)) {
-            throw ApiException::of(ErrorCode::RESOURCE_NOT_FOUND);
-        }
-
-        return MailAccount::query()->findOrFail($accountId);
+        return MailAccount::query()->where('user_id', $userId)->where('active', true)->pluck('id');
     }
 
     public static function message(string $userId, string $messageId): MailMessage
@@ -43,10 +40,5 @@ final class MailAccess
         }
 
         return $message;
-    }
-
-    public static function canSend(string $userId, string $accountId): bool
-    {
-        return MailAccountUser::query()->where('user_id', $userId)->where('mail_account_id', $accountId)->where('can_send', true)->exists();
     }
 }

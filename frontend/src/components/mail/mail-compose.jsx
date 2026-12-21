@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Bold, Eraser, Italic, Link2, List, ListOrdered, Maximize2, Minimize2, Paperclip, Save, Send, Trash2, Underline, X } from "lucide-react";
+import { Maximize2, Minimize2, Paperclip, Save, Send, Trash2, X } from "lucide-react";
+import { FormatBar, PictureSizer, pictureUri, PICTURE_TYPES } from "./mail-editor";
 import { Button } from "@/components/ui/button";
 import { useToastManager } from "@/components/ui/toast";
 import { useT } from "@/lib/i18n";
@@ -127,9 +128,10 @@ function AddressField({ label, people, onChange, t, autoFocus = false }) {
  * progress bar; past the server's limit they go as a link), the original's
  * attachments on a forward. Saved as a draft every 15 seconds while written.
  *
- * @param {{ start: object, accounts: object[], popped: boolean, onTogglePop: (snapshot: object) => void, onClose: () => void, onSent: () => void }} props
+ * @param {{ start: object, accounts: object[], popped: boolean, onTogglePop: (snapshot: object) => void, onClose: () => void, onSent: () => void, onSubject?: (subject: string) => void }} props
+ *   onSubject: the subject as it is typed, for the popped-out window's title and its minimized bar
  */
-function MailCompose({ start, accounts, popped, onTogglePop, onClose, onSent }) {
+function MailCompose({ start, accounts, popped, onTogglePop, onClose, onSent, onSubject }) {
   const t = useT("mail");
   const toast = useToastManager();
   const editor = useRef(null);
@@ -159,6 +161,9 @@ function MailCompose({ start, accounts, popped, onTogglePop, onClose, onSent }) 
     in_reply_to: start.in_reply_to ?? null,
     references: start.references ?? null,
   }));
+  useEffect(() => {
+    onSubject?.(draft.subject);
+  }, [draft.subject, onSubject]);
   const [showBcc, setShowBcc] = useState((start.bcc ?? []).length > 0);
   const [dirty, setDirty] = useState(false);
   const [savedAt, setSavedAt] = useState(null);
@@ -339,12 +344,6 @@ function MailCompose({ start, accounts, popped, onTogglePop, onClose, onSent }) 
     }
   }
 
-  function exec(command, value) {
-    editor.current?.focus();
-    document.execCommand(command, false, value);
-    setDirty(true);
-  }
-
   async function chooseSignature(id) {
     const list = signatures ?? (await reach(() => mailSignatures())).data ?? [];
     setSignatures(list);
@@ -359,7 +358,7 @@ function MailCompose({ start, accounts, popped, onTogglePop, onClose, onSent }) 
 
   return (
     <div
-      className={`relative flex min-h-0 flex-1 flex-col bg-surface ${popped ? "h-[78vh]" : ""}`}
+      className={`relative flex min-h-0 flex-1 flex-col bg-surface ${popped ? "h-full" : ""}`}
       onDragOver={(e) => {
         e.preventDefault();
         setDragging(true);
@@ -424,35 +423,8 @@ function MailCompose({ start, accounts, popped, onTogglePop, onClose, onSent }) 
         <input value={draft.subject} maxLength={998} onChange={(e) => set({ subject: e.target.value })} className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none" />
       </label>
 
-      {/* Toolbar */}
-      <div className="flex flex-wrap items-center gap-0.5 border-b border-border px-1.5 py-1">
-        {[
-          [Bold, "bold", t("compose.bold")],
-          [Italic, "italic", t("compose.italic")],
-          [Underline, "underline", t("compose.underline")],
-          [List, "insertUnorderedList", t("compose.bullets")],
-          [ListOrdered, "insertOrderedList", t("compose.numbers")],
-        ].map(([Icon, cmd, label]) => (
-          <button key={cmd} type="button" title={label} aria-label={label} onMouseDown={(e) => e.preventDefault()} onClick={() => exec(cmd)} className="rounded-sm p-1 text-foreground-muted hover:bg-brand-subtle hover:text-foreground">
-            <Icon className="size-4" aria-hidden />
-          </button>
-        ))}
-        <button
-          type="button"
-          title={t("compose.link")}
-          aria-label={t("compose.link")}
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => {
-            const url = window.prompt(t("compose.link_prompt"), "https://");
-            if (url && /^(https?:|mailto:)/i.test(url)) exec("createLink", url);
-          }}
-          className="rounded-sm p-1 text-foreground-muted hover:bg-brand-subtle hover:text-foreground"
-        >
-          <Link2 className="size-4" aria-hidden />
-        </button>
-        <button type="button" title={t("compose.clear")} aria-label={t("compose.clear")} onMouseDown={(e) => e.preventDefault()} onClick={() => exec("removeFormat")} className="rounded-sm p-1 text-foreground-muted hover:bg-brand-subtle hover:text-foreground">
-          <Eraser className="size-4" aria-hidden />
-        </button>
+      {/* Toolbar: Outlook's formatting bar (mail-editor.jsx), then the signature and Attach */}
+      <FormatBar editor={editor} onChange={() => setDirty(true)} t={t}>
         <span className="mx-1 h-5 w-px bg-border" aria-hidden />
         <select
           aria-label={t("compose.signature")}
@@ -482,7 +454,7 @@ function MailCompose({ start, accounts, popped, onTogglePop, onClose, onSent }) 
           <Paperclip className="size-3.5" aria-hidden /> {t("compose.attach")}
           <input type="file" multiple disabled={!online} className="sr-only" onChange={(e) => upload([...e.target.files])} />
         </label>
-      </div>
+      </FormatBar>
 
       {/* Files */}
       {draft.uploads.length || draft.forward.length || progress ? (
@@ -523,10 +495,23 @@ function MailCompose({ start, accounts, popped, onTogglePop, onClose, onSent }) 
         role="textbox"
         aria-multiline="true"
         aria-label={t("compose.new")}
+        spellCheck
         onInput={() => setDirty(true)}
-        className="min-h-40 flex-1 overflow-y-auto px-4 py-3 text-sm leading-relaxed text-foreground outline-none [&_a]:text-brand [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-3 [&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:list-disc [&_ul]:pl-6"
+        onPaste={(e) => {
+          // A copied picture (a screenshot) goes into the mail where the cursor is, as in Outlook.
+          const file = [...(e.clipboardData?.files ?? [])].find((f) => PICTURE_TYPES.test(f.type));
+          if (!file) return;
+          e.preventDefault();
+          pictureUri(file).then((uri) => {
+            editor.current?.focus();
+            document.execCommand("insertHTML", false, `<img src="${uri}" alt="" style="max-width:100%;height:auto">`);
+            setDirty(true);
+          });
+        }}
+        className="mail-edit min-h-40 flex-1 overflow-y-auto px-4 py-3 text-sm leading-relaxed text-foreground outline-none [&_a]:text-brand [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-3 [&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:list-disc [&_ul]:pl-6"
         style={{ fontFamily: "Calibri, 'Segoe UI', 'Anek Bangla', sans-serif" }}
       />
+      <PictureSizer editor={editor} onChange={() => setDirty(true)} t={t} />
       {dragging ? (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center border-2 border-dashed border-brand bg-brand-subtle/80 text-sm font-semibold text-brand-hover">{t("compose.drop")}</div>
       ) : null}

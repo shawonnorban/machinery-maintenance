@@ -34,7 +34,7 @@ function frameDoc(html) {
 
 /**
  * Mail (AnnotechERP 40, step 3): the reading pane, Outlook style — subject,
- * sender with initials, Sent / To / Cc, the mailbox it came to, notes
+ * sender with initials, Sent / To / Cc, notes
  * (flagged, replied, pictures held back), the attachments line and the
  * conversation, then the mail itself.
  *
@@ -44,7 +44,7 @@ function frameDoc(html) {
  * @param {{ message: object|null, loading: boolean, onShowPictures: () => void, onOpen: (id: string) => void,
  *   kept?: Set<string>, offline?: boolean, onFile?: (a: object, e: Event) => void, onKeep?: (a: object) => void, chips?: import("react").ReactNode }} props
  */
-function MailReader({ message, loading, onShowPictures, onOpen, kept = new Set(), offline = false, onFile, onKeep, chips = null }) {
+function MailReader({ message, loading, onShowPictures, onTrust, onUntrust, onOpen, kept = new Set(), offline = false, onFile, onKeep, chips = null }) {
   const t = useT("mail");
   if (!message) {
     return <div className="flex flex-1 items-center justify-center p-6 text-sm text-foreground-muted">{loading ? t("app.loading") : t("app.select")}</div>;
@@ -81,7 +81,6 @@ function MailReader({ message, loading, onShowPictures, onOpen, kept = new Set()
               </div>
             ) : null}
           </div>
-          <span className="self-start rounded-sm border border-border bg-surface-muted px-2 py-0.5 font-mono text-[11px] text-foreground-muted">{message.mailbox}</span>
         </div>
         <div className="mt-2 flex flex-col gap-1 text-xs">
           {message.is_flagged ? (
@@ -99,6 +98,26 @@ function MailReader({ message, loading, onShowPictures, onOpen, kept = new Set()
               <ImageOff className="size-3.5 text-warning" aria-hidden /> {t("app.pictures", { n: message.blocked_images })}
               <button type="button" onClick={onShowPictures} className="font-semibold text-brand underline underline-offset-2">
                 {t("app.show_pictures")}
+              </button>
+              {onTrust && message.from_email ? (
+                <>
+                  <span aria-hidden>·</span>
+                  <button type="button" onClick={() => onTrust(false)} className="text-brand underline underline-offset-2">
+                    {t("app.always_sender", { email: message.from_email })}
+                  </button>
+                  <span aria-hidden>·</span>
+                  <button type="button" onClick={() => onTrust(true)} className="text-brand underline underline-offset-2">
+                    {t("app.always_domain", { domain: message.from_email.split("@")[1] })}
+                  </button>
+                </>
+              ) : null}
+            </p>
+          ) : null}
+          {message.pictures_from && onUntrust ? (
+            <p className="flex flex-wrap items-center gap-2 bg-surface-muted px-2 py-1 text-foreground-muted">
+              {t("app.pictures_trusted", { who: message.pictures_from === "domain" ? message.from_email.split("@")[1] : message.from_email })}
+              <button type="button" onClick={onUntrust} className="text-brand underline underline-offset-2">
+                {t("app.pictures_stop")}
               </button>
             </p>
           ) : null}

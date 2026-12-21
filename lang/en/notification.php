@@ -193,6 +193,10 @@ return [
             'title' => 'Breakdown :no — :vehicle',
             'body' => 'Reported by :by: :problem',
         ],
+        'MAIL_STORAGE_FULL' => [
+            'title' => 'Mail storage is full (:used of :limit GB)',
+            'body' => 'Attachments are no longer kept here by themselves; they still open from the mail server when clicked. Ask your software provider for more space.',
+        ],
         'TMS_REQUEST_NEW' => [
             'title' => 'Transport request :no from :by',
             'body' => ':to · :when · :n passenger(s)',

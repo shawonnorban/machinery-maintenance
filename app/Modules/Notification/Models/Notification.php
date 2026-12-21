@@ -138,6 +138,8 @@ class Notification extends BaseModel
         'TMS_REQUEST_NEW',
         'TMS_REQUEST_ASSIGNED',
         'TMS_REQUEST_REJECTED',
+        // Mail (AnnotechERP 40): the company's attachment space is full.
+        'MAIL_STORAGE_FULL',
         'TMS_TRIP_ASSIGNED',
         'TMS_BREAKDOWN',
         'TMS_TRIP_ACCEPTED',

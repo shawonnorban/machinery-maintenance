@@ -86,7 +86,7 @@ function TenantTabs({ data, actions }) {
       </TabsPanel>
 
       <TabsPanel value="modules">
-        <ModulesPanel modules={data.modules} setAction={actions.setModule} />
+        <ModulesPanel modules={data.modules} setAction={actions.setModule} mailStorage={data.mailStorage} setMailStorage={actions.setMailStorage} />
       </TabsPanel>
 
       <TabsPanel value="domains">

@@ -23,9 +23,14 @@ const DB_NAME = "annotech-mail";
 const STORES = { meta: "key", lists: "key", messages: "id", files: "id", pending: "key" };
 export const LIST_DAYS = 30;
 export const LIST_MIN = 20;
-export const MESSAGE_CAP = 1000;
+/** Mail is kept on the person's PC for this long (the user, 2026-12-21: "১২ মাস"). */
+export const KEEP_MONTHS = 12;
+/** Without a sense of the browser's room, the most attachments kept in it. */
 export const FILE_CAP = 500 * 1048576;
 export const AUTO_FILE = 10 * 1048576;
+/** Bringing the mailbox to the PC fetches attachments up to this size by itself; larger ones when clicked. */
+export const PREFETCH_FILE_MAX = 25 * 1048576;
+export const keepSince = (now = Date.now()) => now - KEEP_MONTHS * 31 * 86400000;
 
 let dbPromise = null;
 
@@ -139,28 +144,102 @@ export function searchRows(rows, query) {
 
 // ---- messages ----------------------------------------------------------
 
+/** Keeps a mail on this PC (and, with a folder chosen, as a page in it). */
 export async function saveMessage(message) {
   await soft(async () => {
     await put("messages", { ...message, saved_at: new Date().toISOString() });
-    const rows = await all("messages");
-    if (rows.length <= MESSAGE_CAP) return;
-    rows.sort((a, b) => (a.saved_at < b.saved_at ? -1 : 1));
-    for (const r of rows.slice(0, rows.length - MESSAGE_CAP)) await del("messages", r.id);
+    if (message.html) await writeMailPage(message);
   });
 }
 export const readMessage = (id) => soft(async () => (await get("messages", id)) ?? null);
+/** The mails kept on this PC, by id. */
+export async function keptMessageIds() {
+  return soft(async () => new Set(await run("messages", "readonly", (s) => s.getAllKeys())), new Set());
+}
+/** Mails older than the 12 months go from the browser (a chosen folder keeps its files: they are the person's own, like a .pst). */
+export async function pruneOld() {
+  const since = keepSince();
+  await soft(async () => {
+    await gate;
+    const db = await openDb();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction("messages", "readwrite");
+      const cursor = tx.objectStore("messages").openCursor();
+      cursor.onsuccess = () => {
+        const c = cursor.result;
+        if (!c) return;
+        const at = Date.parse(c.value.received_at ?? c.value.sent_at ?? "");
+        if (at && at < since) c.delete();
+        c.continue();
+      };
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  });
+}
+
+// ---- each folder's list, 12 months -------------------------------------
+
+export const saveIndex = (folderId, rows) => soft(() => put("lists", { key: `index:${folderId}`, rows, saved_at: new Date().toISOString() }));
+export const readIndex = (folderId) => soft(async () => (await get("lists", `index:${folderId}`)) ?? null);
+/**
+ * The server's first page of a folder, laid over what this PC keeps of it: the newest mails as the server has them
+ * now (one deleted a minute ago gone, one just moved in there), the older ones as kept. A page that is the whole
+ * folder (no more after it) replaces the kept list. Kept lists are built whole by the PC copy (mail-pc.js); a folder
+ * it has not reached yet is left to it.
+ */
+export const mergeIndex = (folderId, page, whole) =>
+  soft(async () => {
+    const kept = (await get("lists", `index:${folderId}`)) ?? null;
+    if (!kept && !whole) return;
+    const ids = new Set(page.map((r) => r.id));
+    const oldest = page.at(-1)?.received_at ?? "";
+    const older = whole ? [] : (kept?.rows ?? []).filter((r) => !ids.has(r.id) && (r.received_at ?? "") <= oldest);
+    await put("lists", { key: `index:${folderId}`, rows: [...page, ...older], saved_at: new Date().toISOString() });
+  });
 
 // ---- attachments -------------------------------------------------------
 
-/** Keeps a file, then drops the least recently used ones until all fit under the cap. */
-export async function saveFile(meta, blob, cap = FILE_CAP) {
+/** The most the browser should hold in attachments: half its room for this site, else 500 MB. */
+export async function fileCap() {
+  try {
+    const { quota } = await navigator.storage.estimate();
+    return quota ? Math.max(FILE_CAP, Math.floor(quota * 0.5)) : FILE_CAP;
+  } catch {
+    return FILE_CAP;
+  }
+}
+
+/** Asks the browser not to clear this site's storage when the disk runs low (the mail is kept here). */
+export async function keepStorage() {
+  try {
+    return await navigator.storage.persist();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Keeps a file: in the chosen folder when there is one (the person's own disk,
+ * no cap), else in the browser, dropping the least recently used until all fit.
+ */
+export async function saveFile(meta, blob, cap) {
+  const dir = await folder();
+  if (dir) {
+    const path = await soft(() => writeAttachment(dir, meta, blob), null);
+    if (path) {
+      await soft(() => put("files", { id: meta.id, filename: meta.filename, mime: meta.mime ?? blob.type, size: blob.size, path, blob: null, used_at: new Date().toISOString() }));
+      return true;
+    }
+  }
+  cap ??= await fileCap();
   if (blob.size > cap) return false;
   return soft(async () => {
     await put("files", { id: meta.id, filename: meta.filename, mime: meta.mime ?? blob.type, size: blob.size, blob, used_at: new Date().toISOString() });
     const rows = (await all("files")).sort((a, b) => (a.used_at < b.used_at ? -1 : 1));
-    let total = rows.reduce((s, r) => s + r.size, 0);
+    let total = rows.reduce((s, r) => s + (r.blob ? r.size : 0), 0);
     for (const r of rows) {
-      if (total <= cap || r.id === meta.id) continue;
+      if (total <= cap || r.id === meta.id || !r.blob) continue;
       await del("files", r.id);
       total -= r.size;
     }
@@ -170,8 +249,12 @@ export async function saveFile(meta, blob, cap = FILE_CAP) {
 export async function readFile(id) {
   return soft(async () => {
     const row = await get("files", id);
-    if (row) await put("files", { ...row, used_at: new Date().toISOString() });
-    return row ?? null;
+    if (!row) return null;
+    await put("files", { ...row, used_at: new Date().toISOString() });
+    if (row.blob || !row.path) return row;
+    // Kept in the chosen folder: read from there (the browser asks once a visit for the folder).
+    const dir = await folder();
+    return dir ? { ...row, blob: await readPath(dir, row.path) } : { ...row, blob: null, needsFolder: true };
   });
 }
 export const dropFile = (id) => soft(() => del("files", id));
@@ -184,6 +267,79 @@ export async function keptFiles() {
     },
     { ids: new Set(), bytes: 0 },
   );
+}
+
+// ---- a folder the person chooses (Chrome and Edge) ---------------------
+
+/** Whether this browser lets a page keep files in a folder of the person's choosing. */
+export const folderSupported = () => typeof window !== "undefined" && "showDirectoryPicker" in window;
+
+/** Opens the folder picker (a click must start it) and keeps the choice. */
+export async function chooseFolder() {
+  const handle = await window.showDirectoryPicker({ id: "annotech-mail", mode: "readwrite" });
+  await put("meta", { key: "folder", value: handle });
+  return handle.name;
+}
+export const forgetFolder = () => soft(() => del("meta", "folder"));
+
+/** The chosen folder's name and whether the browser lets the page in now ("granted"), or must ask ("prompt"). */
+export async function folderState() {
+  return soft(async () => {
+    const handle = (await get("meta", "folder"))?.value;
+    if (!handle) return null;
+    return { name: handle.name, permission: await handle.queryPermission({ mode: "readwrite" }) };
+  }, null);
+}
+/** Asks again for the folder (after a restart the browser asks once a visit; a click must start it). */
+export async function allowFolder() {
+  const handle = (await get("meta", "folder"))?.value;
+  return handle ? (await handle.requestPermission({ mode: "readwrite" })) === "granted" : false;
+}
+
+async function folder() {
+  return soft(async () => {
+    const handle = (await get("meta", "folder"))?.value;
+    return handle && (await handle.queryPermission({ mode: "readwrite" })) === "granted" ? handle : null;
+  }, null);
+}
+
+const safeName = (text) => (String(text ?? "").replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80) || "mail");
+const month = (iso) => (iso ?? new Date().toISOString()).slice(0, 7);
+const esc = (text) => String(text ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+async function writeFile(dir, parts, name, data) {
+  let at = dir;
+  for (const part of parts) at = await at.getDirectoryHandle(part, { create: true });
+  const file = await at.getFileHandle(name, { create: true });
+  const out = await file.createWritable();
+  await out.write(data);
+  await out.close();
+}
+
+/** A mail as a page in the folder ("2026-12/2026-12-21 1042 PO 4512 [ab12cd].html"), readable without the ERP. */
+async function writeMailPage(m) {
+  const dir = await folder();
+  if (!dir) return;
+  const when = (m.received_at ?? m.sent_at ?? new Date().toISOString()).replace("T", " ").slice(0, 16).replace(":", "");
+  const people = (list) => (list ?? []).map((a) => (a.name ? `${a.name} <${a.email}>` : a.email)).join("; ");
+  const page = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(m.subject)}</title></head><body style="font-family:Segoe UI,sans-serif">
+<h2>${esc(m.subject)}</h2><p><b>From:</b> ${esc(m.from_name ? `${m.from_name} <${m.from_email}>` : m.from_email)}<br><b>Sent:</b> ${esc(when)}<br><b>To:</b> ${esc(people(m.to))}${m.cc?.length ? `<br><b>Cc:</b> ${esc(people(m.cc))}` : ""}${m.attachments?.length ? `<br><b>Attachments:</b> ${esc(m.attachments.map((a) => a.filename).join(", "))}` : ""}</p><hr>${m.html}</body></html>`;
+  await writeFile(dir, [month(m.received_at)], `${when} ${safeName(m.subject)} [${String(m.id).slice(-6)}].html`, new Blob([page], { type: "text/html" }));
+}
+
+/** An attachment in the folder's Attachments ("Attachments/2026-12/ab12cd PO 4512.pdf"); answers where. */
+async function writeAttachment(dir, meta, blob) {
+  const name = `${String(meta.id).slice(-6)} ${safeName(meta.filename)}`;
+  const at = month(meta.received_at);
+  await writeFile(dir, ["Attachments", at], name, blob);
+  return `Attachments/${at}/${name}`;
+}
+
+async function readPath(dir, path) {
+  const parts = path.split("/");
+  let at = dir;
+  for (const part of parts.slice(0, -1)) at = await at.getDirectoryHandle(part);
+  return (await at.getFileHandle(parts.at(-1))).getFile();
 }
 
 // ---- mails written offline ----------------------------------------------
