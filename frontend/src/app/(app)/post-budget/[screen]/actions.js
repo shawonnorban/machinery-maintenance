@@ -28,6 +28,7 @@ const CALLS = {
   // Accessories edited by hand (2026-12-08).
   accessoryOptions: () => ["/post-budget/accessory-options", { method: "GET" }],
   saveAccessories: (no, body) => [`/post-budget/budgets/${enc(no)}/accessories`, json("PUT", body)],
+  clearAccessories: (no, body) => [`/post-budget/budgets/${enc(no)}/accessories`, json("DELETE", body)],
   // Step 7: close when the contract is done, and reopen.
   closeBudget: (no, reason) => [`/post-budget/budgets/${enc(no)}/close`, json("POST", { reason })],
   reopenBudget: (no) => [`/post-budget/budgets/${enc(no)}/reopen`, json("POST", {})],

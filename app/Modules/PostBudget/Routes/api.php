@@ -45,6 +45,7 @@ Route::middleware(['api.auth', 'throttle:api'])->prefix('post-budget')->name('po
     Route::post('/import/upload', [ImportApiController::class, 'upload'])->name('import.upload');
     Route::post('/budgets/{no}/import/preview', [ImportApiController::class, 'preview'])->name('import.preview');
     Route::post('/budgets/{no}/import', [ImportApiController::class, 'commit'])->name('import.commit');
+    Route::delete('/budgets/{no}/accessories', [ImportApiController::class, 'clear'])->name('budgets.accessories.clear');
     // Issue (step 3): a contract laid out for issue, the suppliers, an issue, its cancel, and the Issue Log.
     Route::get('/issue/contracts', [IssueApiController::class, 'contracts'])->name('issue.contracts');
     Route::get('/issue/contract', [IssueApiController::class, 'contract'])->name('issue.contract');

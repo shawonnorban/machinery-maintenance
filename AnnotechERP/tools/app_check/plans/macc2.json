@@ -1,0 +1,17 @@
+[
+ {"goto": "/post-budget/budget?budget=PSB-CNA-1226-M0009"},
+ {"wait": 25000},
+ {"js": "[...document.querySelectorAll('h3')].find(h=>h.textContent.includes('Accessories'))?.scrollIntoView(); [...document.querySelectorAll('tbody tr.font-semibold')].map(r=>r.innerText.replace(/\\s+/g,' ').slice(0,80))", "as": "groups"},
+ {"wait": 800},
+ {"shot": "61-panel-after-delete"},
+ {"click": "button:has-text('Edit') >> nth=-1", "after": 3000},
+ {"wait": 20000},
+ {"shot": "62-editor"},
+ {"click": "button:has-text('Close all')", "after": 800},
+ {"shot": "63-editor-closed"},
+ {"click": "button:has-text('Cancel') >> nth=-1", "after": 3000},
+ {"click": "button:has-text('Save') >> nth=-1", "after": 3000},
+ {"wait": 25000},
+ {"js": "location.pathname", "as": "after_save"},
+ {"shot": "64-after-save"}
+]

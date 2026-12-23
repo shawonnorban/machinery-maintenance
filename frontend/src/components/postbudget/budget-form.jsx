@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { AlertTriangle, FileUp, GitBranch, Pencil, History, List, Loader2, Lock, LockOpen, PackageCheck, Plus, RefreshCw, Save, Scissors, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -120,7 +120,6 @@ function jobRowsOf(j, manual) {
 function BudgetForm({ meta, budget, missing, preBudgets, canCreate, today, act, startPre = null }) {
   const t = useT("postbudget");
   const router = useRouter();
-  const pathname = usePathname();
   const toast = useToastManager();
   const manualHeads = meta.manual;
   const editable = budget ? budget.editable : canCreate;
@@ -348,13 +347,9 @@ function BudgetForm({ meta, budget, missing, preBudgets, canCreate, today, act, 
         setDirty(false);
         // Saved all the same; a gap is only told (user, 2026-12-06: partial and extra issues happen).
         if (!totals.matched) toast.add({ title: t("f.matched_bad", { gap: money(totals.gap) }), type: "warning" });
-        if (budget) {
-          toast.add({ title: t("b.saved"), type: "success" });
-          router.refresh();
-        } else {
-          toast.add({ title: t("b.created", { no: res.data.budget_no }), type: "success" });
-          router.push(`${pathname}?budget=${encodeURIComponent(res.data.budget_no)}`);
-        }
+        // Saved: back to the Budget list (user, 2026-12-23).
+        toast.add({ title: budget ? `${t("b.saved")} · ${budget.budget_no}` : t("b.created", { no: res.data.budget_no }), type: "success" });
+        router.push("/post-budget/budget-list");
       } else toast.add({ title: Object.values(res?.errors ?? {})[0]?.[0] ?? res?.message ?? t("b.error"), type: "danger" });
     });
   };
@@ -736,7 +731,7 @@ function BudgetForm({ meta, budget, missing, preBudgets, canCreate, today, act, 
 
       {/* The accessories lines (from the cost sheet import), with what is issued and left. */}
       {budget && accEdit ? <AccessoriesEditor budget={budget} act={act} t={t} onClose={() => setAccEdit(false)} /> : null}
-      {budget && !accEdit ? <AccessoriesPanel budget={budget} t={t} canImport={budget.importable} canEdit={budget.can_edit_acc} dirty={dirty} onImport={() => setImportOpen(true)} onEdit={() => setAccEdit(true)} /> : null}
+      {budget && !accEdit ? <AccessoriesPanel budget={budget} t={t} act={act} canImport={budget.importable} canEdit={budget.can_edit_acc} dirty={dirty} onImport={() => setImportOpen(true)} onEdit={() => setAccEdit(true)} /> : null}
 
       {editable ? (
         <div className="sticky bottom-0 z-10 flex items-center justify-end gap-3 rounded-lg border border-border bg-surface/95 px-3 py-2 shadow-sm backdrop-blur">
@@ -778,11 +773,26 @@ function BudgetForm({ meta, budget, missing, preBudgets, canCreate, today, act, 
 }
 
 /** The budget's accessories lines, job by job: budget, issued (PI amounts so far) and balance. */
-function AccessoriesPanel({ budget, t, canImport, canEdit, dirty, onImport, onEdit }) {
+function AccessoriesPanel({ budget, t, act, canImport, canEdit, dirty, onImport, onEdit }) {
+  const router = useRouter();
+  const toast = useToastManager();
+  const [pending, start] = useTransition();
   const [shut, setShut] = useState(() => new Set());
+  const [ask, setAsk] = useState(null); // {job: job no | null (all)}
   const groups = budget.accessories ?? [];
   const sum = (lines, k) => lines.reduce((a, l) => a + Number(l[k] ?? 0), 0);
   const all = groups.flatMap((g) => g.lines);
+  // Delete the accessories (user, 2026-12-23): a job's or all, with the issues the import brought.
+  const clear = () =>
+    start(async () => {
+      const res = await act("clearAccessories", budget.budget_no, { version: budget.version, job_no: ask?.job ?? null });
+      setAsk(null);
+      if (res?.status === "success") {
+        toast.add({ title: t("acc.deleted", { lines: res.data.lines, usd: n(res.data.usd, 2) }), type: "success" });
+        if (res.data.kept?.length) toast.add({ title: t("acc.kept", { list: res.data.kept.join(", ") }), type: "warning" });
+        router.refresh();
+      } else toast.add({ title: Object.values(res?.errors ?? {})[0]?.[0] ?? res?.message ?? t("b.error"), type: "danger" });
+    });
   return (
     <section className="rounded-lg border border-border bg-surface p-3">
       <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -798,6 +808,11 @@ function AccessoriesPanel({ budget, t, canImport, canEdit, dirty, onImport, onEd
           {canEdit ? (
             <Button type="button" size="sm" variant="outline" onClick={onEdit} disabled={dirty} title={dirty ? t("b.unsaved") : undefined}>
               <Pencil /> {t("acc.edit")}
+            </Button>
+          ) : null}
+          {canImport && groups.some((g) => g.clearable) ? (
+            <Button type="button" size="sm" variant="outline" className="text-danger" onClick={() => setAsk({ job: null })} disabled={dirty || pending} title={dirty ? t("b.unsaved") : undefined}>
+              <Trash2 /> {t("acc.delete_all")}
             </Button>
           ) : null}
           {canImport ? (
@@ -823,6 +838,7 @@ function AccessoriesPanel({ budget, t, canImport, canEdit, dirty, onImport, onEd
                 <th className={`${th} text-right`}>{t("acc.usd")}</th>
                 <th className={`${th} text-right`}>{t("acc.issued")}</th>
                 <th className={`${th} text-right`}>{t("acc.balance")}</th>
+                {canImport ? <th className={`${th} w-8`} /> : null}
               </tr>
             </thead>
             <tbody>
@@ -832,11 +848,28 @@ function AccessoriesPanel({ budget, t, canImport, canEdit, dirty, onImport, onEd
                   <Fragment key={g.job_no}>
                     <tr className="cursor-pointer bg-[#f1f5f9] font-semibold" onClick={() => setShut((s) => { const x = new Set(s); x.has(g.job_no) ? x.delete(g.job_no) : x.add(g.job_no); return x; })}>
                       <td className={td} colSpan={6}>
-                        {open ? "▾" : "▸"} {g.job_no} <span className="font-normal text-foreground-muted">({g.lines.length})</span>
+                        {open ? "▾" : "▸"} {g.job_no}
+                        {g.styles?.length ? <span className="font-normal"> · {g.styles.join(", ")}</span> : null}
+                        <span className="font-normal text-foreground-muted"> ({g.lines.length})</span>
+                        {g.sheets?.length ? <span className="ml-2 text-[10.5px] font-normal text-foreground-subtle">{t("acc.from_sheet", { list: g.sheets.join(", ") })}</span> : null}
                       </td>
                       <td className={`${td} text-right tabular-nums`}>{money(sum(g.lines, "usd"))}</td>
                       <td className={`${td} text-right tabular-nums`}>{money(sum(g.lines, "issued"))}</td>
                       <td className={`${td} text-right tabular-nums`}>{money(sum(g.lines, "balance"))}</td>
+                      {canImport ? (
+                        <td className={`${td} w-8 text-center`} onClick={(e) => e.stopPropagation()}>
+                          <button
+                            type="button"
+                            disabled={!g.clearable || dirty || pending}
+                            onClick={() => setAsk({ job: g.job_no })}
+                            title={g.clearable ? t("acc.delete_job", { job: g.job_no }) : t("acc.issued_here")}
+                            aria-label={t("acc.delete_job", { job: g.job_no })}
+                            className="text-danger disabled:cursor-not-allowed disabled:text-foreground-subtle"
+                          >
+                            <Trash2 className="size-4" />
+                          </button>
+                        </td>
+                      ) : null}
                     </tr>
                     {open
                       ? g.lines.map((l) => (
@@ -853,6 +886,7 @@ function AccessoriesPanel({ budget, t, canImport, canEdit, dirty, onImport, onEd
                             <td className={`${td} text-right tabular-nums`}>{money(l.usd)}</td>
                             <td className={`${td} text-right tabular-nums`}>{l.issued ? money(l.issued) : "—"}</td>
                             <td className={cn(td, "text-right font-semibold tabular-nums", l.balance < 0 && "text-danger")}>{money(l.balance)}</td>
+                            {canImport ? <td className={td} /> : null}
                           </tr>
                         ))
                       : null}
@@ -863,6 +897,15 @@ function AccessoriesPanel({ budget, t, canImport, canEdit, dirty, onImport, onEd
           </table>
         </div>
       )}
+      <ConfirmDialog
+        open={ask !== null}
+        onOpenChange={(o) => !o && setAsk(null)}
+        title={ask?.job ? t("acc.confirm_job", { job: ask.job }) : t("acc.confirm_all", { no: budget.budget_no })}
+        description={t("acc.confirm_text")}
+        confirmLabel={t("acc.delete")}
+        loading={pending}
+        onConfirm={clear}
+      />
     </section>
   );
 }

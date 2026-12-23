@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Plus, Save, Trash2, X } from "lucide-react";
+import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Loader2, Plus, Save, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useToastManager } from "@/components/ui/toast";
@@ -19,6 +19,10 @@ import { SearchPick } from "./search-pick";
  * added to any job, and lines deleted. A line issued against cannot go below
  * what is issued, and cannot be deleted. Saved all at once; every change is
  * in the budget's history.
+ *
+ * 2026-12-23 (user): each job (with its styles) opens and closes on its
+ * heading; all open or shut at once; a job's lines deleted together (the
+ * ones issued against stay).
  */
 
 const NOMINATED = ["Nominated", "Non Nominated"];
@@ -31,6 +35,18 @@ function AccessoriesEditor({ budget, act, t, onClose }) {
   const [pending, start] = useTransition();
   const [opts, setOpts] = useState(null);
   const jobNos = useMemo(() => budget.jobs.map((j) => j.job_no), [budget.jobs]);
+  // A job's styles: its style rows (one job, several styles), else its style.
+  const stylesOf = useMemo(
+    () => Object.fromEntries(budget.jobs.map((j) => [j.job_no, [...new Set((j.rows?.length ? j.rows.map((r) => r.style) : [j.style]).filter(Boolean))]])),
+    [budget.jobs],
+  );
+  const [shut, setShut] = useState(() => new Set());
+  const toggle = (job) =>
+    setShut((s0) => {
+      const x = new Set(s0);
+      x.has(job) ? x.delete(job) : x.add(job);
+      return x;
+    });
   const [rows, setRows] = useState(() =>
     (budget.accessories ?? []).flatMap((g) =>
       g.lines.map((l) => ({
@@ -55,6 +71,7 @@ function AccessoriesEditor({ budget, act, t, onClose }) {
   const add = (job) =>
     setRows((rs) => [...rs, { key: `a${++seq}`, id: null, job_no: job, item: "", accessory_item_id: null, detail: "", supplier_id: null, supplier: "", nominated: "", unit: "", rate: "", cost_dz: "", usd: "", issued: 0, remarks: "" }]);
   const remove = (key) => setRows((rs) => rs.filter((r) => r.key !== key));
+  const removeJob = (job) => setRows((rs) => rs.filter((r) => r.job_no !== job || r.issued > 0));
 
   const bad = (r) => !r.item.trim() || amount(r.usd) === null || Number.isNaN(amount(r.usd)) || amount(r.usd) + 0.00005 < r.issued || Number.isNaN(amount(r.rate)) || Number.isNaN(amount(r.cost_dz));
   const anyBad = rows.some(bad);
@@ -85,6 +102,12 @@ function AccessoriesEditor({ budget, act, t, onClose }) {
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <h3 className="text-[13px] font-semibold">{t("acc.edit_title")}</h3>
         <span className="text-foreground-muted">{t("acc.edit_hint")}</span>
+        <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-[11px]" onClick={() => setShut(new Set())}>
+          <ChevronsUpDown /> {t("acc.open_all")}
+        </Button>
+        <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-[11px]" onClick={() => setShut(new Set(jobNos))}>
+          <ChevronsDownUp /> {t("acc.shut_all")}
+        </Button>
         <span className="ml-auto text-foreground-muted tabular-nums">
           {money(before)} → <b className="text-foreground">{money(total)}</b>
         </span>
@@ -118,20 +141,52 @@ function AccessoriesEditor({ budget, act, t, onClose }) {
             <tbody>
               {jobNos.map((job) => {
                 const mine = rows.filter((r) => r.job_no === job);
+                const open = !shut.has(job);
+                const loose = mine.filter((r) => !(r.issued > 0)).length;
                 return (
                   <Fragment key={job}>
-                    <tr className="bg-[#f1f5f9] font-semibold">
+                    <tr className="cursor-pointer bg-[#f1f5f9] font-semibold" onClick={() => toggle(job)}>
                       <td className={td} colSpan={7}>
-                        {job} <span className="font-normal text-foreground-muted">({mine.length})</span>
+                        <span className="inline-flex items-center gap-1">
+                          {open ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
+                          {job}
+                          {stylesOf[job]?.length ? <span className="font-normal"> · {stylesOf[job].join(", ")}</span> : null}
+                          <span className="font-normal text-foreground-muted">({mine.length})</span>
+                        </span>
                       </td>
                       <td className={`${td} text-right tabular-nums`}>{money(mine.reduce((a, r) => a + (amount(r.usd) || 0), 0))}</td>
-                      <td className={td} colSpan={3}>
-                        <Button type="button" size="sm" variant="outline" className="h-6 px-2 text-[11px]" onClick={() => add(job)}>
+                      <td className={td} colSpan={2} onClick={(e) => e.stopPropagation()}>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-6 px-2 text-[11px]"
+                          onClick={() => {
+                            add(job);
+                            setShut((s0) => {
+                              const x = new Set(s0);
+                              x.delete(job);
+                              return x;
+                            });
+                          }}
+                        >
                           <Plus /> {t("acc.add_line")}
                         </Button>
                       </td>
+                      <td className={`${td} text-center`} onClick={(e) => e.stopPropagation()}>
+                        <button
+                          type="button"
+                          disabled={!loose}
+                          onClick={() => removeJob(job)}
+                          title={t("acc.delete_job", { job })}
+                          aria-label={t("acc.delete_job", { job })}
+                          className="text-danger disabled:cursor-not-allowed disabled:text-foreground-subtle"
+                        >
+                          <Trash2 className="size-4" />
+                        </button>
+                      </td>
                     </tr>
-                    {mine.map((r) => {
+                    {(open ? mine : []).map((r) => {
                       const items = r.accessory_item_id || !r.item ? itemOptions : [{ value: `name:${r.item}`, label: r.item, hint: t("acc.new_item") }, ...itemOptions];
                       const below = amount(r.usd) !== null && amount(r.usd) + 0.00005 < r.issued;
                       return (

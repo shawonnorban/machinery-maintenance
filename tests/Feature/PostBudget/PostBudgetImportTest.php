@@ -178,12 +178,66 @@ class PostBudgetImportTest extends TestCase
             ->assertUnprocessable()->assertJsonValidationErrors('token');
     }
 
+    public function test_several_sheets_at_once_a_job_left_out_and_accessories_deleted(): void
+    {
+        $up = $this->upload(['J1'], true)->json('data');
+        $this->assertSame(['52000', '26000', 'Notes'], array_column($up['sheets'], 'name'));
+
+        // Two sheets ticked: their jobs listed together, each with its sheet; the sheets' Grand Totals added up.
+        $plan = $this->api()->postJson("/api/v1/post-budget/budgets/{$this->no}/import/preview", ['token' => $up['token'], 'sheets' => ['52000', '26000']])->assertOk()->json('data');
+        $this->assertSame(['0:J1', '0:ROW8', '1:J2'], array_column($plan['jobs'], 'key'));
+        $this->assertSame(['52000', '52000', '26000'], array_column($plan['jobs'], 'sheet'));
+        $this->assertSame(['52000', '26000'], array_column($plan['files'], 'sheet'));
+        $this->assertEqualsWithDelta(48.26, $plan['totals']['file_value'], 0.001);
+        $this->assertTrue($plan['totals']['value_ok']);
+
+        // The blank job into J2 as well: J2 is filled from both sheets — told on each.
+        $plan = $this->api()->postJson("/api/v1/post-budget/budgets/{$this->no}/import/preview", ['token' => $up['token'], 'sheets' => ['52000', '26000'], 'assign' => ['0:ROW8' => 'J2']])->json('data');
+        $this->assertSame(['26000'], $plan['jobs'][1]['also']);
+        $this->assertSame(['52000'], $plan['jobs'][2]['also']);
+        $this->assertSame([], $plan['jobs'][0]['also']);
+
+        $res = $this->api()->postJson("/api/v1/post-budget/budgets/{$this->no}/import", [
+            'token' => $up['token'], 'sheets' => ['52000', '26000'], 'assign' => ['0:ROW8' => 'J2'], 'version' => 1, 'options' => ['create_items' => true, 'issues' => true],
+        ])->assertOk()->json('data');
+        $this->assertSame(4, $res['lines']);
+        $j2 = PsbBudgetLine::query()->where('head', 'ACC')->whereHas('job', fn ($q) => $q->where('job_no', 'J2'))->orderBy('sort_order')->get();
+        $this->assertSame(['Main Label', 'Zipper'], $j2->pluck('item_name')->all()); // both sheets' lines kept, in order
+        $this->assertSame(['52000', '26000'], $j2->map(fn ($l) => $l->info['sheet'])->all());
+        $b = $this->api()->getJson("/api/v1/post-budget/budgets/{$this->no}")->json('data');
+        $this->assertSame(['ST2'], $b['accessories'][1]['styles']);
+        $this->assertSame(['52000', '26000'], $b['accessories'][1]['sheets']);
+        $this->assertTrue($b['accessories'][1]['clearable']);
+
+        // A job ticked out is left alone: J1 not re-imported, J2 replaced (not doubled).
+        $this->api()->postJson("/api/v1/post-budget/budgets/{$this->no}/import", [
+            'token' => $up['token'], 'sheets' => ['52000', '26000'], 'assign' => ['0:J1' => 'SKIP', '0:ROW8' => 'J2'], 'version' => 2, 'options' => ['issues' => true],
+        ])->assertOk();
+        $this->assertSame(4, PsbBudgetLine::query()->where('head', 'ACC')->count());
+
+        // J1's accessories deleted, with the issues the import brought for them.
+        $this->api()->deleteJson("/api/v1/post-budget/budgets/{$this->no}/accessories", ['version' => 3, 'job_no' => 'J1'])->assertOk()->assertJsonPath('data.lines', 2);
+        $this->assertSame(['J2'], PsbBudgetLine::query()->where('head', 'ACC')->with('job')->get()->pluck('job.job_no')->unique()->values()->all());
+        $this->assertFalse(PsbIssue::query()->where('ref_no', 'PI-55')->exists()); // only J1's care label was on PI-55
+        $this->assertTrue(PsbChange::query()->where('kind', 'ACC_CLEAR')->exists());
+
+        // An issue made here on J2: its lines are not deleted, alone or with all.
+        $issue = PsbIssue::query()->create(['issue_no' => 'ISS-999999', 'issue_seq' => 999999, 'contract_no' => 'NCL/TBH/028/AUG/26', 'issue_date' => '2026-12-05', 'source' => 'MANUAL']);
+        PsbIssueLine::query()->create(['issue_id' => $issue->id, 'budget_line_id' => PsbBudgetLine::query()->where('head', 'ACC')->value('id'), 'usd' => 1]);
+        $this->api()->deleteJson("/api/v1/post-budget/budgets/{$this->no}/accessories", ['version' => 4, 'job_no' => 'J2'])->assertUnprocessable()->assertJsonValidationErrors('job_no');
+        $this->api()->deleteJson("/api/v1/post-budget/budgets/{$this->no}/accessories", ['version' => 4])->assertUnprocessable()->assertJsonValidationErrors('job_no');
+        $this->assertFalse($this->api()->getJson("/api/v1/post-budget/budgets/{$this->no}")->json('data.accessories.0.clearable'));
+        $this->assertSame(2, PsbBudgetLine::query()->where('head', 'ACC')->count());
+    }
+
     /** A Norban-style lot sheet: row 4 headings; the second job's number blank; a sum row with no label; two PI columns. @param  list<string>  $jobs */
-    private function upload(array $jobs = ['J1']): \Illuminate\Testing\TestResponse
+    private function upload(array $jobs = ['J1'], bool $second = false): \Illuminate\Testing\TestResponse
     {
         $book = new Spreadsheet;
         $ws = $book->getActiveSheet()->setTitle('52000');
         $ws->setCellValue('A1', 'Norban Comtex Ltd.');
+        $heads = ['SL No.', 'JOB List', 'Style no.', 'Order Quantity', 'Order qty with (+3 %)', ' Price', ' Value', 'Acessories Item', 'Acc. Name', 'Supplier', 'Buyer Nominated/ Non Nominated',
+            'Cost per pc Garment', 'Cost per DOZ Garments', 'Rate for Accessories item', 'Unit', 'Total Value', 'NCL-26087', 'PI-55', 'Total Purchase', 'Diff.- USD'];
         $ws->fromArray(['SL No.', 'JOB List', 'Style no.', 'Order Quantity', 'Order qty with (+3 %)', ' Price', ' Value', 'Acessories Item', 'Acc. Name', 'Supplier', 'Buyer Nominated/ Non Nominated',
             'Cost per pc Garment', 'Cost per DOZ Garments', 'Rate for Accessories item', 'Unit', 'Total Value', 'NCL-26087', 'PI-55', 'Total Purchase', 'Diff.- USD'], null, 'A4');
         $ws->fromArray([1, $jobs[0], 'ST1', 1200, 1236, 2, 2400, 'Sewing Thread', '21 Tex', 'NRG', 'Non Nominated', 0.02, 0.24, 0.43, 'Cone', 24.72, 10, null, 10, 14.72], null, 'A5');
@@ -192,6 +246,14 @@ class PostBudgetImportTest extends TestCase
         $ws->fromArray([2, null, 'ST2', 600, 618, 2, 1200, 'Main Label', null, 'New Sup Co', 'Nominated', 0.01, 0.12, 0.12, 'DZN', 6.18, 3, null, 3, 3.18], null, 'A8');
         $ws->fromArray([null, null, null, 600, 618, null, null, null, null, null, null, null, null, null, null, 6.18, 3, null, 3, 3.18], null, 'A9');
         $ws->fromArray(['Grand Total Acessories Cost', null, null, 1800, 1854, null, 3600, null, null, null, null, null, null, null, null, 43.26, 13, 5, 18, 25.26], null, 'A10');
+        if ($second) {
+            // A second lot sheet: J2's zipper.
+            $two = $book->createSheet()->setTitle('26000');
+            $two->setCellValue('A1', 'Norban Comtex Ltd.');
+            $two->fromArray($heads, null, 'A4');
+            $two->fromArray([1, 'J2', 'ST2', 600, 618, 2, 1200, 'Zipper', null, 'NRG', 'Non Nominated', 0.1, 1.2, 0.5, 'PCS', 5, 2, null, 2, 3], null, 'A5');
+            $two->fromArray(['Grand Total Acessories Cost', null, null, 600, 618, null, 1200, null, null, null, null, null, null, null, null, 5, 2, null, 2, 3], null, 'A6');
+        }
         $book->createSheet()->setTitle('Notes')->setCellValue('A1', 'nothing here');
         $path = tempnam(sys_get_temp_dir(), 'psb').'.xlsx';
         (new Xlsx($book))->save($path);

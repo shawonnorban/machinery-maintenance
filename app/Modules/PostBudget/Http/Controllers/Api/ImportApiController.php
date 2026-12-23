@@ -117,6 +117,7 @@ class ImportApiController extends ApiController
             $usd = 0.0;
             $byRef = [];
             $added = [];
+            $cleared = []; // a job filled from two sheets (2026-12-23): its old lines go once, both sheets' lines stay
             foreach ($jobs as $j) {
                 $target = Contracts::jobKey($j['target'] === 'NEW' ? (string) $j['job_no'] : $j['target']);
                 $job = $existing->get($target);
@@ -135,11 +136,15 @@ class ImportApiController extends ApiController
                     $added[] = $job->job_no;
                 }
                 // The job's accessories, replaced as a whole (with their imported issues).
-                $old = PsbBudgetLine::query()->where('budget_job_id', $job->id)->where('head', Heads::ACC)->pluck('id');
-                if ($old->isNotEmpty()) {
-                    PsbBudgetLine::query()->whereKey($old)->delete();
+                if (! isset($cleared[$job->id])) {
+                    $old = PsbBudgetLine::query()->where('budget_job_id', $job->id)->where('head', Heads::ACC)->pluck('id');
+                    if ($old->isNotEmpty()) {
+                        PsbBudgetLine::query()->whereKey($old)->delete();
+                    }
+                    $cleared[$job->id] = 0;
                 }
-                foreach ($j['items'] as $n => $it) {
+                foreach ($j['items'] as $it) {
+                    $n = $cleared[$job->id]++;
                     $itemId = $items[AccSheet::squash($it['item'])] ?? null;
                     if (! $itemId && ! empty($options['create_items'])) {
                         $itemId = $this->newItem($it, $by);
@@ -156,7 +161,7 @@ class ImportApiController extends ApiController
                         'info' => array_filter([
                             'detail' => $it['detail'], 'supplier_name' => $it['supplier'], 'nominated' => $it['nominated'], 'unit' => $it['unit'], 'consumption' => $it['consumption'] ?? null, 'rate' => $it['rate'],
                             'cost_pc' => $it['cost_pc'], 'cost_dz' => $it['cost_dz'], 'acc_pct' => $it['acc_pct'], 'remarks' => $it['remarks'],
-                            'sheet' => $data['sheet'], 'row' => $it['row'], 'worked_out' => $it['worked_out'] ?: null,
+                            'sheet' => $j['sheet'], 'row' => $it['row'], 'worked_out' => $it['worked_out'] ?: null,
                         ], fn ($v) => $v !== null && $v !== ''),
                     ]);
                     $lineCount++;
@@ -173,23 +178,26 @@ class ImportApiController extends ApiController
             PsbIssue::query()->where('source', PsbIssue::IMPORT)->where('contract_no', $b->contract_no)->whereDoesntHave('lines')->delete();
 
             $issued = 0.0;
+            $sheetNames = implode(', ', array_values(array_unique(array_column($jobs, 'sheet'))));
             $seq = (int) PsbIssue::query()->max('issue_seq');
             foreach ($byRef as $ref => $g) {
                 $one = count($g['suppliers']) === 1 ? array_values($g['suppliers'])[0] : [null, null];
                 $issue = PsbIssue::query()->create([
                     'issue_no' => sprintf('ISS-%06d', ++$seq), 'issue_seq' => $seq, 'contract_no' => $b->contract_no, 'budget_id' => $b->id,
                     'issue_date' => now('Asia/Dhaka')->toDateString(), 'supplier_id' => $one[0], 'supplier_name' => $one[1], 'ref_no' => mb_substr((string) $ref, 0, 120),
-                    'source' => PsbIssue::IMPORT, 'remarks' => __('postbudget.import.issue_note', ['sheet' => $data['sheet']]), 'issued_by' => $by,
+                    'source' => PsbIssue::IMPORT, 'remarks' => mb_substr(__('postbudget.import.issue_note', ['sheet' => $sheetNames]), 0, 500), 'issued_by' => $by,
                 ]);
                 foreach ($g['lines'] as [$lineId, $v]) {
                     PsbIssueLine::query()->create(['issue_id' => $issue->id, 'budget_line_id' => $lineId, 'usd' => $v]);
                     $issued += $v;
                 }
             }
-            $this->remember($plan['file']['headings'], $data['map'] ?? []);
+            foreach ($plan['files'] as $i => $f) {
+                $this->remember($f['headings'], $data['maps'][$i] ?? []);
+            }
             $b->forceFill(['version' => $b->version + 1, 'updated_by' => $by])->save();
             $this->log($b, 'IMPORT', array_filter([
-                'sheet' => [null, $data['sheet']], 'acc_lines' => [null, $lineCount], 'acc_usd' => [null, round($usd, 2)],
+                'sheet' => [null, mb_substr($sheetNames, 0, 250)], 'acc_lines' => [null, $lineCount], 'acc_usd' => [null, round($usd, 2)],
                 'issues' => $byRef ? [null, count($byRef).' / '.round($issued, 2)] : null, 'jobs_added' => $added ? [null, implode(', ', $added)] : null,
             ]), $by);
 
@@ -201,13 +209,74 @@ class ImportApiController extends ApiController
         return ApiResponse::ok($result + ['version' => $b->fresh()->version]);
     }
 
+    /**
+     * Delete the accessories (user, 2026-12-23): a job's, or the whole
+     * budget's, lines with the issues the import brought (the PI columns). A
+     * job with an issue made in the app keeps its lines.
+     */
+    public function clear(Request $request, string $no): JsonResponse
+    {
+        $this->allow('postbudget.update');
+        $b = $this->find($no);
+        if (! $b->editable()) {
+            throw ValidationException::withMessages(['budget' => __('postbudget.v.locked')]);
+        }
+        $data = $request->validate(['version' => ['required', 'integer'], 'job_no' => ['nullable', 'string', 'max:60']]);
+        if ((int) $data['version'] !== $b->version) {
+            return ApiResponse::error(\App\Shared\Http\Api\ErrorCode::CONFLICT, __('postbudget.v.conflict'), status: 409);
+        }
+        $by = $this->caller()->auditUserId();
+        $result = DB::transaction(function () use ($b, $data, $by): array {
+            DB::table('companies')->where('id', $this->caller()->companyId)->lockForUpdate()->value('id');
+            $jobs = $b->jobs()->get();
+            if (! empty($data['job_no'])) {
+                $jobs = $jobs->filter(fn (PsbBudgetJob $j) => Contracts::jobKey($j->job_no) === Contracts::jobKey($data['job_no']))->values();
+                if ($jobs->isEmpty()) {
+                    throw ValidationException::withMessages(['job_no' => __('postbudget.v.acc_job_gone', ['job' => $data['job_no']])]);
+                }
+            }
+            $manual = $this->manualJobs($b);
+            $kept = $jobs->filter(fn (PsbBudgetJob $j) => isset($manual[$j->id]));
+            if ($kept->isNotEmpty() && ! empty($data['job_no'])) {
+                throw ValidationException::withMessages(['job_no' => __('postbudget.import.v.issued', ['job' => $kept->first()->job_no])]);
+            }
+            $lines = PsbBudgetLine::query()->where('budget_id', $b->id)->where('head', Heads::ACC)
+                ->whereIn('budget_job_id', $jobs->reject(fn (PsbBudgetJob $j) => isset($manual[$j->id]))->pluck('id'))->get(['id', 'budget_job_id', 'usd']);
+            if ($lines->isEmpty()) {
+                throw ValidationException::withMessages(['job_no' => __('postbudget.acc.none_to_delete')]);
+            }
+            $usd = (float) $lines->sum('usd');
+            PsbBudgetLine::query()->whereKey($lines->pluck('id'))->delete();
+            PsbIssue::query()->where('source', PsbIssue::IMPORT)->where('contract_no', $b->contract_no)->whereDoesntHave('lines')->delete();
+            $b->forceFill(['version' => $b->version + 1, 'updated_by' => $by])->save();
+            $names = $jobs->whereIn('id', $lines->pluck('budget_job_id')->unique())->pluck('job_no')->implode(', ');
+            $this->log($b, 'ACC_CLEAR', ['ACC '.mb_substr($names, 0, 200) => [count($lines).' / '.number_format($usd, 2, '.', ''), null]], $by);
+
+            return ['lines' => count($lines), 'usd' => round($usd, 2), 'kept' => $kept->pluck('job_no')->values()->all()];
+        });
+        StatementSheet::touch($b);
+
+        return ApiResponse::ok($result + ['version' => $b->fresh()->version]);
+    }
+
+    /** Jobs whose accessories carry an issue made in the app (not imported): never replaced or deleted. */
+    private function manualJobs(PsbBudget $b): \Illuminate\Support\Collection
+    {
+        return PsbIssueLine::query()->join('psb_issues as i', 'i.id', '=', 'psb_issue_lines.issue_id')->join('psb_budget_lines as l', 'l.id', '=', 'psb_issue_lines.budget_line_id')
+            ->where('l.budget_id', $b->id)->where('l.head', Heads::ACC)->where('i.source', PsbIssue::MANUAL)->whereNull('i.cancelled_at')
+            ->distinct()->pluck('l.budget_job_id')->flip();
+    }
+
     /* ── reading the sheet against the budget ─────────────────────── */
 
     /** @return array<string, mixed> */
     private function input(Request $request, bool $commit = false): array
     {
         $rules = [
-            'token' => ['required', 'string', 'regex:/^[0-9a-z]{26}$/'], 'sheet' => ['required', 'string', 'max:100'],
+            'token' => ['required', 'string', 'regex:/^[0-9a-z]{26}$/'], 'sheet' => ['required_without:sheets', 'string', 'max:100'],
+            // Several sheets at once (user, 2026-12-23); maps[i] = the column choices of sheets[i].
+            'sheets' => ['nullable', 'array', 'min:1', 'max:30'], 'sheets.*' => ['string', 'max:100', 'distinct'],
+            'maps' => ['nullable', 'array'], 'maps.*' => ['nullable', 'array'], 'maps.*.*' => ['string', Rule::in([...AccSheet::FIELDS, AccSheet::IGNORE])],
             'map' => ['nullable', 'array'], 'map.*' => ['string', Rule::in([...AccSheet::FIELDS, AccSheet::IGNORE])],
             'assign' => ['nullable', 'array'], 'assign.*' => ['string', 'max:60'],
         ];
@@ -215,11 +284,17 @@ class ImportApiController extends ApiController
             $rules += ['version' => ['required', 'integer'], 'options' => ['nullable', 'array'], 'options.create_items' => ['boolean'], 'options.create_suppliers' => ['boolean'], 'options.issues' => ['boolean']];
         }
         $data = $request->validate($rules);
-        foreach (array_keys($data['map'] ?? []) as $col) {
-            if (! preg_match('/^[A-Z]{1,3}$/', (string) $col)) {
-                throw ValidationException::withMessages(['map' => 'Bad column.']);
+        $data['sheets'] = array_values($data['sheets'] ?? [$data['sheet']]);
+        $maps = [];
+        foreach ($data['sheets'] as $i => $name) {
+            $maps[$i] = $data['maps'][$i] ?? ($data['map'] ?? []);
+            foreach (array_keys($maps[$i]) as $col) {
+                if (! preg_match('/^[A-Z]{1,3}$/', (string) $col)) {
+                    throw ValidationException::withMessages(['map' => 'Bad column.']);
+                }
             }
         }
+        $data['maps'] = $maps;
 
         return $data;
     }
@@ -245,22 +320,25 @@ class ImportApiController extends ApiController
     private function plan(PsbBudget $b, array $data): array
     {
         $remembered = PsbImportMap::query()->pluck('field', 'heading')->all();
-        try {
-            $read = AccSheet::read($this->path($data['token']), $data['sheet'], $remembered, $data['map'] ?? []);
-        } catch (\InvalidArgumentException) {
-            throw ValidationException::withMessages(['sheet' => __('postbudget.import.v.no_sheet')]);
+        $path = $this->path($data['token']);
+        $many = count($data['sheets']) > 1;
+        $reads = [];
+        foreach ($data['sheets'] as $i => $name) {
+            try {
+                $reads[$i] = AccSheet::read($path, $name, $remembered, $data['maps'][$i] ?? []);
+            } catch (\InvalidArgumentException) {
+                throw ValidationException::withMessages(['sheet' => __('postbudget.import.v.no_sheet')]);
+            }
         }
         // Jobs matched by their number as written now (NCL-26-00040 on an old sheet = 26NCL00040).
         $budgetJobs = $b->jobs()->get()->keyBy(fn (PsbBudgetJob $j) => Contracts::jobKey($j->job_no));
-        $fileNos = array_values(array_filter(array_column($read['jobs'], 'job_no')));
+        $fileNos = array_values(array_filter(array_merge(...array_map(fn ($r) => array_column($r['jobs'], 'job_no'), $reads))));
         $taken = [];
         foreach (Contracts::takenJobs([...$fileNos, ...array_map(Contracts::jobKey(...), $fileNos)], $b->id) as $no => $label) {
             $taken[Contracts::jobKey($no)] = $label;
         }
         // Jobs whose accessories carry an issue made in the app (not imported): never replaced.
-        $manual = PsbIssueLine::query()->join('psb_issues as i', 'i.id', '=', 'psb_issue_lines.issue_id')->join('psb_budget_lines as l', 'l.id', '=', 'psb_issue_lines.budget_line_id')
-            ->where('l.budget_id', $b->id)->where('l.head', Heads::ACC)->where('i.source', PsbIssue::MANUAL)->whereNull('i.cancelled_at')
-            ->distinct()->pluck('l.budget_job_id')->flip();
+        $manual = $this->manualJobs($b);
         $accCount = PsbBudgetLine::query()->where('budget_id', $b->id)->where('head', Heads::ACC)->selectRaw('budget_job_id, count(*) as n')->groupBy('budget_job_id')->pluck('n', 'budget_job_id');
         $items = $this->itemIndex();
         $suppliers = $this->supplierIndex();
@@ -269,65 +347,88 @@ class ImportApiController extends ApiController
         $jobs = [];
         $sumUsd = 0.0;
         $sumIssued = 0.0;
-        foreach ($read['jobs'] as $j) {
-            $key = $j['job_no'] !== null ? Contracts::jobKey($j['job_no']) : 'ROW'.$j['row'];
-            $default = $j['job_no'] !== null && $budgetJobs->has($key) ? $budgetJobs[$key]->job_no : ($j['job_no'] !== null && ! isset($taken[$key]) ? 'NEW' : 'SKIP');
-            $target = $data['assign'][$key] ?? $default;
-            if ($target !== 'NEW' && $target !== 'SKIP' && ! $budgetJobs->has(Contracts::jobKey($target))) {
-                $target = $default;
-            }
-            if ($target === 'NEW' && $j['job_no'] === null) {
-                $target = 'SKIP';
-            }
-            $targetJob = $target !== 'NEW' && $target !== 'SKIP' ? $budgetJobs[Contracts::jobKey($target)] : null;
-            $blocked = null;
-            if ($target === 'NEW' && isset($taken[$key])) {
-                $blocked = 'taken';
-            } elseif ($targetJob && isset($manual[$targetJob->id])) {
-                $blocked = 'issued';
-            }
-            $rows = [];
-            $jobUsd = 0.0;
-            $jobIssued = 0.0;
-            foreach ($j['items'] as $it) {
-                $issued = array_sum(array_column($it['issues'], 'usd'));
-                $known = isset($items[AccSheet::squash($it['item'])]);
-                $supKnown = $it['supplier'] === null || isset($suppliers[self::supplierKey($it['supplier'])]);
-                if (! $known) {
-                    $newItems[AccSheet::squash($it['item'])] = $it['item'];
+        $files = [];
+        $warnings = [];
+        foreach ($reads as $si => $read) {
+            $sheetName = $data['sheets'][$si];
+            foreach ($read['jobs'] as $j) {
+                $key = ($many ? "{$si}:" : '').($j['job_no'] !== null ? Contracts::jobKey($j['job_no']) : 'ROW'.$j['row']);
+                $noKey = $j['job_no'] !== null ? Contracts::jobKey($j['job_no']) : null;
+                $default = $noKey !== null && $budgetJobs->has($noKey) ? $budgetJobs[$noKey]->job_no : ($noKey !== null && ! isset($taken[$noKey]) ? 'NEW' : 'SKIP');
+                $target = $data['assign'][$key] ?? $default;
+                if ($target !== 'NEW' && $target !== 'SKIP' && ! $budgetJobs->has(Contracts::jobKey($target))) {
+                    $target = $default;
                 }
-                if (! $supKnown) {
-                    $newSuppliers[self::supplierKey($it['supplier'])] = $it['supplier'];
+                if ($target === 'NEW' && $j['job_no'] === null) {
+                    $target = 'SKIP';
                 }
-                $rows[] = $it + ['issued' => round($issued, 4), 'balance' => round((float) ($it['usd'] ?? 0) - $issued, 4), 'item_known' => $known, 'supplier_known' => $supKnown];
-                $jobUsd += (float) ($it['usd'] ?? 0);
-                $jobIssued += $issued;
+                $targetJob = $target !== 'NEW' && $target !== 'SKIP' ? $budgetJobs[Contracts::jobKey($target)] : null;
+                $blocked = null;
+                if ($target === 'NEW' && isset($taken[$noKey])) {
+                    $blocked = 'taken';
+                } elseif ($targetJob && isset($manual[$targetJob->id])) {
+                    $blocked = 'issued';
+                }
+                $rows = [];
+                $jobUsd = 0.0;
+                $jobIssued = 0.0;
+                foreach ($j['items'] as $it) {
+                    $issued = array_sum(array_column($it['issues'], 'usd'));
+                    $known = isset($items[AccSheet::squash($it['item'])]);
+                    $supKnown = $it['supplier'] === null || isset($suppliers[self::supplierKey($it['supplier'])]);
+                    if (! $known) {
+                        $newItems[AccSheet::squash($it['item'])] = $it['item'];
+                    }
+                    if (! $supKnown) {
+                        $newSuppliers[self::supplierKey($it['supplier'])] = $it['supplier'];
+                    }
+                    $rows[] = $it + ['issued' => round($issued, 4), 'balance' => round((float) ($it['usd'] ?? 0) - $issued, 4), 'item_known' => $known, 'supplier_known' => $supKnown];
+                    $jobUsd += (float) ($it['usd'] ?? 0);
+                    $jobIssued += $issued;
+                }
+                if ($target !== 'SKIP') {
+                    $sumUsd += $jobUsd;
+                    $sumIssued += $jobIssued;
+                }
+                $jobs[] = [
+                    'key' => $key, 'sheet' => $sheetName, 'label' => $j['job_no'] ?? ($j['style'] ?? __('postbudget.import.no_job')), 'job_no' => $noKey,
+                    'sheet_job_no' => $j['job_no'], 'style' => $j['style'],
+                    'order_qty' => $j['order_qty'], 'excess_qty' => $j['excess_qty'], 'fob_value' => $j['fob_value'], 'target' => $target, 'default' => $default,
+                    'taken_in' => $noKey !== null ? ($taken[$noKey] ?? null) : null, 'blocked' => $blocked, 'replaces' => $targetJob ? (int) ($accCount[$targetJob->id] ?? 0) : 0,
+                    'usd' => round($jobUsd, 4), 'issued' => round($jobIssued, 4), 'items' => $rows,
+                ];
             }
-            if ($target !== 'SKIP') {
-                $sumUsd += $jobUsd;
-                $sumIssued += $jobIssued;
+            $headings = [];
+            $fieldOf = array_flip($read['map']);
+            foreach ($read['headings'] as $col => $text) {
+                $headings[] = ['col' => $col, 'text' => $text, 'field' => $fieldOf[$col] ?? (isset($read['pi'][$col]) ? 'PI' : null)];
             }
-            $jobs[] = [
-                'key' => $key, 'label' => $j['job_no'] ?? ($j['style'] ?? __('postbudget.import.no_job')), 'job_no' => $j['job_no'] !== null ? Contracts::jobKey($j['job_no']) : null,
-                'sheet_job_no' => $j['job_no'], 'style' => $j['style'],
-                'order_qty' => $j['order_qty'], 'excess_qty' => $j['excess_qty'], 'fob_value' => $j['fob_value'], 'target' => $target, 'default' => $default,
-                'taken_in' => $taken[$key] ?? null, 'blocked' => $blocked, 'replaces' => $targetJob ? (int) ($accCount[$targetJob->id] ?? 0) : 0,
-                'usd' => round($jobUsd, 4), 'issued' => round($jobIssued, 4), 'items' => $rows,
-            ];
+            $files[] = ['sheet' => $sheetName, 'heading_row' => $read['heading_row'], 'headings' => $headings, 'pi' => array_values($read['pi']), 'excess_pct' => $read['excess_pct'] ?? null,
+                'file_value' => $read['totals']['file_value'] ?? null, 'file_purchase' => $read['totals']['file_purchase'] ?? null, 'warnings' => $read['warnings']];
+            $warnings = array_merge($warnings, $read['warnings']);
         }
-        $fileValue = $read['totals']['file_value'] ?? null;
-        $filePurchase = $read['totals']['file_purchase'] ?? null;
+        // One budget job filled from more than one sheet: both sheets' lines go in — told, so a lot is not counted twice.
+        $into = [];
+        foreach ($jobs as $j) {
+            if ($j['target'] !== 'SKIP') {
+                $into[$j['target'] === 'NEW' ? 'N:'.$j['job_no'] : Contracts::jobKey($j['target'])][] = $j['sheet'];
+            }
+        }
+        foreach ($jobs as &$j) {
+            $t = $j['target'] === 'SKIP' ? null : ($j['target'] === 'NEW' ? 'N:'.$j['job_no'] : Contracts::jobKey($j['target']));
+            $j['also'] = $t !== null ? array_values(array_diff(array_unique($into[$t]), [$j['sheet']])) : [];
+        }
+        unset($j);
+        $sumOf = fn (string $k) => collect($files)->every(fn ($f) => $f[$k] === null) ? null : round(collect($files)->sum(fn ($f) => (float) ($f[$k] ?? 0)), 2);
+        $fileValue = $sumOf('file_value');
+        $filePurchase = $sumOf('file_purchase');
         $allUsd = array_sum(array_column($jobs, 'usd'));
         $allIssued = array_sum(array_column($jobs, 'issued'));
-        $headings = [];
-        $fieldOf = array_flip($read['map']);
-        foreach ($read['headings'] as $col => $text) {
-            $headings[] = ['col' => $col, 'text' => $text, 'field' => $fieldOf[$col] ?? (isset($read['pi'][$col]) ? 'PI' : null)];
-        }
 
         return [
-            'file' => ['sheet' => $data['sheet'], 'heading_row' => $read['heading_row'], 'headings' => $headings, 'pi' => array_values($read['pi']), 'excess_pct' => $read['excess_pct'] ?? null],
-            'fields' => AccSheet::FIELDS, 'warnings' => $read['warnings'],
+            'file' => ['sheet' => $files[0]['sheet'], 'heading_row' => $files[0]['heading_row'], 'headings' => $files[0]['headings'], 'pi' => array_values(array_unique(array_merge(...array_column($files, 'pi')))), 'excess_pct' => $files[0]['excess_pct']],
+            'files' => $files,
+            'fields' => AccSheet::FIELDS, 'warnings' => array_values(array_unique($warnings)),
             'budget_jobs' => $budgetJobs->map(fn (PsbBudgetJob $j) => ['job_no' => $j->job_no, 'style' => $j->style])->values()->all(),
             'jobs' => $jobs,
             'totals' => [

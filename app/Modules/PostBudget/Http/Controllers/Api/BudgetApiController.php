@@ -567,9 +567,16 @@ class BudgetApiController extends ApiController
         $jobs = $this->jobRows($b);
         $issued = $this->issuedByLine($b);
         $supplierNames = DB::table('mp_suppliers')->whereIn('id', $b->jobs->flatMap->lines->pluck('supplier_id')->filter()->unique())->pluck('name', 'id');
+        // Jobs with an issue made in the app on their accessories: those lines are not deleted (2026-12-23).
+        $manualJobs = DB::table('psb_issue_lines')->join('psb_issues as i', 'i.id', '=', 'psb_issue_lines.issue_id')->join('psb_budget_lines as l', 'l.id', '=', 'psb_issue_lines.budget_line_id')
+            ->where('l.budget_id', $b->id)->where('l.head', Heads::ACC)->where('i.source', 'MANUAL')->whereNull('i.cancelled_at')->distinct()->pluck('l.budget_job_id')->flip();
         // The accessories lines (the import's), job by job, with what is issued and left.
         $acc = $b->jobs->map(fn (PsbBudgetJob $j) => [
             'job_no' => $j->job_no,
+            // The job's styles (one job, several styles — 2026-12-23) and the sheets its lines came from.
+            'styles' => array_values(array_filter(array_unique(array_map(fn ($r) => $r['style'] ?? null, $j->style_rows ?: [['style' => $j->style]])))),
+            'sheets' => $j->lines->where('head', Heads::ACC)->map(fn ($l) => $l->info['sheet'] ?? null)->filter()->unique()->values()->all(),
+            'clearable' => ! isset($manualJobs[$j->id]),
             'lines' => $j->lines->where('head', Heads::ACC)->sortBy('sort_order')->values()->map(fn (PsbBudgetLine $l) => [
                 'id' => $l->id, 'item' => $l->item_name, 'detail' => $l->info['detail'] ?? null, 'known' => $l->accessory_item_id !== null,
                 // For the editor (postbudget.accessories): the master links and the rest of what the line keeps.
