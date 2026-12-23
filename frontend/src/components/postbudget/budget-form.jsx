@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { AlertTriangle, FileUp, GitBranch, Pencil, History, List, Loader2, Lock, LockOpen, PackageCheck, Plus, RefreshCw, Save, Trash2, X } from "lucide-react";
+import { AlertTriangle, FileUp, GitBranch, Pencil, History, List, Loader2, Lock, LockOpen, PackageCheck, Plus, RefreshCw, Save, Scissors, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
@@ -48,7 +48,73 @@ function jobState(j, manual) {
     pre_keys: j.pre_keys ?? (j.pre_key ? [j.pre_key] : []),
     styles: j.styles ?? (j.style ? [j.style] : []),
     job_locked: Boolean(j.job_locked),
+    // A style split over jobs (user, 2026-12-23): { g, root, base } — base = the style's figures when split.
+    split: null,
   };
+}
+
+const fixed = (v, dp) => {
+  const r = Math.round(v * 10 ** dp) / 10 ** dp;
+  return String(Object.is(r, -0) ? 0 : r);
+};
+
+/**
+ * A split style's rows worked out again (user, 2026-12-23: "ভাগ বোতাম, পরিমাণ লিখলে বাকিটা নিজে"): each split row
+ * gets the Value and every head in the share its Qty has of the style; the row it was split from keeps the rest, so
+ * the style still adds up to what it was.
+ */
+function recalcSplit(js, g, manual) {
+  const group = js.filter((j) => j.split?.g === g);
+  const root = group.find((j) => j.split.root);
+  if (!root) return js;
+  const { base } = root.split;
+  const calc = new Map();
+  let q = 0;
+  let v = 0;
+  const hs = Object.fromEntries(manual.map((h) => [h, 0]));
+  for (const o of group.filter((j) => !j.split.root)) {
+    const oq = amount(o.qty);
+    const qn = oq === null || Number.isNaN(oq) ? 0 : oq;
+    const f = base.qty > 0 ? qn / base.qty : 0;
+    const fv = fixed(base.fob_value * f, 2);
+    const heads = Object.fromEntries(manual.map((h) => [h, base.heads[h] === null ? "" : fixed(base.heads[h] * f, 2)]));
+    q += qn;
+    v += Number(fv);
+    manual.forEach((h) => {
+      if (base.heads[h] !== null) hs[h] += Number(heads[h]);
+    });
+    calc.set(o.key, { fob_value: fv, heads });
+  }
+  calc.set(root.key, {
+    qty: fixed(base.qty - q, 3),
+    fob_value: fixed(base.fob_value - v, 2),
+    heads: Object.fromEntries(manual.map((h) => [h, base.heads[h] === null ? "" : fixed(base.heads[h] - hs[h], 2)])),
+  });
+  return js.map((j) => (calc.has(j.key) ? { ...j, ...calc.get(j.key) } : j));
+}
+
+/**
+ * A saved job as grid rows (user, 2026-12-23): a job holding several styles comes back as a row per style, each
+ * with its own Qty, Value and heads; its accessories (a job's, from the import) ride on its first row.
+ */
+function jobRowsOf(j, manual) {
+  if (!(j.rows?.length > 1)) return [jobState(j, manual)];
+  return j.rows.map((r, i) =>
+    jobState(
+      {
+        ...j,
+        style: r.style,
+        styles: r.styles,
+        pre_keys: r.pre_keys,
+        qty: r.qty,
+        fob_value: r.fob_value,
+        heads: { ...r.heads, ACC: i === 0 ? j.heads?.ACC : 0 },
+        typed: manual.filter((h) => r.heads?.[h] !== null && r.heads?.[h] !== undefined),
+        acc_lines: i === 0 ? j.acc_lines : 0,
+      },
+      manual,
+    ),
+  );
 }
 
 function BudgetForm({ meta, budget, missing, preBudgets, canCreate, today, act, startPre = null }) {
@@ -62,12 +128,14 @@ function BudgetForm({ meta, budget, missing, preBudgets, canCreate, today, act, 
   const [contract, setContract] = useState(budget?.contract_no ?? "");
   // From an approved Pre-Budget (user, 2026-12-07), or typed by hand (no pre-budget).
   const [preNo, setPreNo] = useState(budget?.pre_budget_no ?? "");
+  // The heads each pre-budget row (style) has a value on; the others take none (user, 2026-12-23).
+  const [preHeads, setPreHeads] = useState(budget?.pre_heads ?? null);
   const [manual, setManual] = useState(() => Boolean(budget && !budget.pre_budget_no));
   const [buyerLabel, setBuyerLabel] = useState(budget?.buyer ?? "");
   const [buyerId, setBuyerId] = useState(budget?.buyer_id ?? "");
   const [date, setDate] = useState(budget?.budget_date ?? today);
   const [remarks, setRemarks] = useState(budget?.remarks ?? "");
-  const [jobs, setJobs] = useState(() => (budget?.jobs ?? []).map((j) => jobState(j, manualHeads)));
+  const [jobs, setJobs] = useState(() => (budget?.jobs ?? []).flatMap((j) => jobRowsOf(j, manualHeads)));
   const [loading, setLoading] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [pending, start] = useTransition();
@@ -101,6 +169,7 @@ function BudgetForm({ meta, budget, missing, preBudgets, canCreate, today, act, 
     if (res?.status !== "success") return toast.add({ title: res?.message ?? t("b.error"), type: "danger" });
     const d = res.data;
     setPreNo(d.budget_no);
+    setPreHeads(Object.fromEntries(d.jobs.map((j) => [j.pre_key, manualHeads.filter((h) => j.heads[h] !== null)])));
     setContract(d.contract_no ?? "");
     setBuyerId(d.buyer_id ?? "");
     setBuyerLabel(d.buyer ?? "");
@@ -139,12 +208,45 @@ function BudgetForm({ meta, budget, missing, preBudgets, canCreate, today, act, 
   };
   const removeJob = (key) => {
     touch();
-    setJobs((js) => js.filter((j) => j.key !== key));
+    setJobs((js) => {
+      const g = js.find((j) => j.key === key)?.split?.g;
+      const left = js.filter((j) => j.key !== key);
+      return g ? recalcSplit(left, g, manualHeads) : left;
+    });
     setAskRemove(null);
   };
   const setCell = (key, field, value) => {
     touch();
-    setJobs((js) => js.map((j) => (j.key !== key ? j : field.startsWith("h:") ? { ...j, heads: { ...j.heads, [field.slice(2)]: value } } : { ...j, [field]: value })));
+    setJobs((js) => {
+      const next = js.map((j) => (j.key !== key ? j : field.startsWith("h:") ? { ...j, heads: { ...j.heads, [field.slice(2)]: value } } : { ...j, [field]: value }));
+      const g = field === "qty" ? next.find((j) => j.key === key)?.split?.g : null;
+      return g ? recalcSplit(next, g, manualHeads) : next;
+    });
+  };
+  // Split a style to another job: a row of the same style (and its pre-budget row) under the last of its split; type its Job No and Qty.
+  const splitRow = (key) => {
+    touch();
+    setJobs((js) => {
+      const at = js.findIndex((j) => j.key === key);
+      const row = js[at];
+      let out = js;
+      let g = row.split?.g;
+      if (!g) {
+        g = nextKey();
+        const num = (v) => {
+          const x = amount(v);
+          return x === null || Number.isNaN(x) ? 0 : x;
+        };
+        const base = { qty: num(row.qty), fob_value: num(row.fob_value), heads: Object.fromEntries(manualHeads.map((h) => [h, row.heads[h] === "" ? null : num(row.heads[h])])) };
+        out = js.map((j) => (j.key === key ? { ...j, split: { g, root: true, base } } : j));
+      }
+      const last = out.reduce((a, j, i) => (j.split?.g === g ? i : a), at);
+      const fresh = {
+        ...jobState({ style: row.style, styles: row.styles, pre_keys: row.pre_keys }, manualHeads),
+        split: { g, root: false },
+      };
+      return recalcSplit([...out.slice(0, last + 1), fresh, ...out.slice(last + 1)], g, manualHeads);
+    });
   };
 
   // Excel paste: a block of cells spreads right over the amount columns and down over the jobs.
@@ -176,11 +278,12 @@ function BudgetForm({ meta, budget, missing, preBudgets, canCreate, today, act, 
   // Figures as typed.
   const rows = jobs.map((j) => {
     const heads = Object.fromEntries(manualHeads.map((h) => [h, amount(j.heads[h])]));
-    const cost = manualHeads.reduce((a, h) => a + (heads[h] || 0), 0) + j.acc; // Total Cost: every head, CM in it (user, 2026-12-07)
+    const headsCost = manualHeads.reduce((a, h) => a + (heads[h] || 0), 0);
+    const cost = headsCost + j.acc; // Total Cost: every head, CM in it (user, 2026-12-07)
     const value = amount(j.fob_value) || 0;
     const sum = cost;
     // MATCHED (user, 2026-12-06): the Total Cost against the job's Value.
-    return { ...j, num: { qty: amount(j.qty), fob_value: amount(j.fob_value), heads, cost, matchedPct: value > 0 ? (sum / value) * 100 : null, matched: Math.abs(value - sum) < 1 } };
+    return { ...j, num: { qty: amount(j.qty), fob_value: amount(j.fob_value), heads, headsCost, cost, matchedPct: value > 0 ? (sum / value) * 100 : null, matched: Math.abs(value - sum) < 1 } };
   });
   // Rows sharing a Job No: one job when saved (user, 2026-12-07 — one job holds several styles).
   const sameJob = rows.reduce((m, r) => {
@@ -188,7 +291,18 @@ function BudgetForm({ meta, budget, missing, preBudgets, canCreate, today, act, 
     if (k) m[k] = [...(m[k] ?? []), r];
     return m;
   }, {});
+  // Rows of one style on several jobs (a split): the style's total under each.
+  const sameStyle = rows.reduce((m, r) => {
+    const k = r.pre_keys[0] ?? (r.style.trim() ? `T:${r.style.trim().toUpperCase()}` : "");
+    if (k) m[k] = [...(m[k] ?? []), r];
+    return m;
+  }, {});
+  const styleKey = (r) => r.pre_keys[0] ?? (r.style.trim() ? `T:${r.style.trim().toUpperCase()}` : "");
+  const negative = rows.findIndex((r) => r.num.qty < 0 || r.num.fob_value < 0 || manualHeads.some((h) => r.num.heads[h] < 0));
   const noJob = rows.some((r) => !r.job_no.trim());
+  // A head the row's pre-budget style has nothing on: locked (blank) — one typed before is shown red, to be cleared.
+  const headOpen = (r, h) => manual || !preHeads || !r.pre_keys.length || r.pre_keys.some((k) => preHeads[k]?.includes(h));
+  const shut = rows.findIndex((r) => manualHeads.some((h) => !headOpen(r, h) && r.num.heads[h] !== null && !Number.isNaN(r.num.heads[h]) && Math.abs(r.num.heads[h]) >= 0.005));
   const bad = rows.some((r) => Number.isNaN(r.num.qty) || Number.isNaN(r.num.fob_value) || manualHeads.some((h) => Number.isNaN(r.num.heads[h])));
   const totals = useMemo(() => {
     const sum = (f) => rows.reduce((a, r) => a + (Number.isNaN(f(r)) ? 0 : f(r) || 0), 0);
@@ -207,6 +321,8 @@ function BudgetForm({ meta, budget, missing, preBudgets, canCreate, today, act, 
     if (!contract.trim()) return toast.add({ title: t("f.contract_no"), type: "danger" });
     if (!jobs.length) return toast.add({ title: t("b.jobs_title"), type: "danger" });
     if (bad) return toast.add({ title: t("b.heads_hint"), type: "danger" });
+    if (negative >= 0) return toast.add({ title: t("b.negative", { n: negative + 1 }), type: "danger" });
+    if (shut >= 0) return toast.add({ title: t("b.head_shut", { n: shut + 1 }), type: "danger" });
     if (noJob) return toast.add({ title: t("b.job_needed"), type: "danger" });
     const body = {
       contract_no: contract.trim(),
@@ -271,7 +387,8 @@ function BudgetForm({ meta, budget, missing, preBudgets, canCreate, today, act, 
     hint: [o.buyer, o.contract_no, t("b.styles_n", { n: o.styles }), o.post_budget ? t("b.pre_used", { no: o.post_budget }) : null].filter(Boolean).join(" · "),
   }));
   const input = "h-8 rounded border border-border-strong bg-surface px-2 text-[12px] disabled:bg-surface-muted";
-  const cell = "h-7 w-full min-w-20 rounded border border-transparent bg-transparent px-1 text-right tabular-nums hover:border-border focus:border-brand focus:bg-white focus:outline-none disabled:hover:border-transparent";
+  // A cell to type in shows its box (user, 2026-12-23: borderless cells were confusing); a read-only one does not.
+  const cell = "h-7 w-full min-w-20 rounded border border-[#cbd5e1] bg-white px-1 text-right tabular-nums shadow-[inset_0_1px_1px_rgba(15,23,42,0.04)] hover:border-[#94a3b8] focus:border-brand focus:ring-1 focus:ring-brand/30 focus:outline-none disabled:border-transparent disabled:bg-transparent disabled:shadow-none";
 
   return (
     <div className="flex flex-col gap-3 pb-16 text-[12px]">
@@ -436,7 +553,7 @@ function BudgetForm({ meta, budget, missing, preBudgets, canCreate, today, act, 
                 </th>
                 <th className={`${th} text-right`}>{t("f.total_cost")}</th>
                 <th className={`${th} text-right`}>{t("f.matched")}</th>
-                {editable ? <th className={`${th} w-8`} /> : null}
+                {editable ? <th className={`${th} w-14`} /> : null}
               </tr>
             </thead>
             <tbody>
@@ -452,12 +569,23 @@ function BudgetForm({ meta, budget, missing, preBudgets, canCreate, today, act, 
                   const jobOpen = typed && !r.job_locked;
                   const styleOpen = typed && !r.pre_keys.length; // a pre-budget's style stays as it came
                   const mates = sameJob[r.job_no.trim().toUpperCase()] ?? [];
-                  const numCell = (field, value, parsed) => (
-                    <td className={`${td} p-0`}>
+                  // A job of several styles (user, 2026-12-23): a row per style with its own figures, the job's total under its last
+                  // style; accessories (a job's) and MATCHED are on the total.
+                  const multi = mates.length > 1;
+                  const lastOfJob = multi && mates[mates.length - 1].key === r.key;
+                  const jobSum = (f) => mates.reduce((a, m) => a + (Number.isNaN(f(m)) ? 0 : f(m) || 0), 0);
+                  const jobValue = lastOfJob ? jobSum((m) => m.num.fob_value) : 0;
+                  const jobCost = lastOfJob ? jobSum((m) => m.num.cost) : 0;
+                  const numCell = (field, value, parsed) => {
+                    // A head the pre-budget has nothing on for this style: locked while blank; one typed before shows red.
+                    const locked = field.startsWith("h:") && !headOpen(r, field.slice(2));
+                    const stray = locked && value !== "";
+                    return (
+                    <td className={cn(td, "p-0", locked && !stray && editable && "bg-[repeating-linear-gradient(135deg,#f1f5f9_0_6px,#e2e8f0_6px_7px)]")} title={locked ? t("b.head_locked") : undefined}>
                       <input
-                        className={cn(cell, Number.isNaN(parsed) && "border-danger bg-danger/10")}
+                        className={cn(cell, (Number.isNaN(parsed) || stray) && "border-danger bg-danger/10", locked && !stray && "cursor-not-allowed")}
                         value={value}
-                        disabled={!editable}
+                        disabled={!editable || (locked && !stray)}
                         inputMode="decimal"
                         onChange={(e) => setCell(r.key, field, e.target.value)}
                         onPaste={(e) => paste(e, i, field)}
@@ -465,9 +593,11 @@ function BudgetForm({ meta, budget, missing, preBudgets, canCreate, today, act, 
                         aria-label={`${r.job_no} ${field}`}
                       />
                     </td>
-                  );
+                    );
+                  };
                   return (
-                    <tr key={r.key} className="odd:bg-white even:bg-[#f8fafc]">
+                    <Fragment key={r.key}>
+                    <tr className={multi ? "bg-white" : "odd:bg-white even:bg-[#f8fafc]"}>
                       <td className={`${td} text-center tabular-nums`}>{i + 1}</td>
                       <td className={`${td} ${jobOpen ? "p-0" : "font-semibold"}`} title={r.job_locked ? t("b.job_from_pre") : undefined}>
                         {jobOpen ? (
@@ -489,29 +619,63 @@ function BudgetForm({ meta, budget, missing, preBudgets, canCreate, today, act, 
                           </span>
                         ) : null}
                       </td>
-                      <td className={`${td} ${styleOpen ? "p-0" : ""}`}>
-                        {styleOpen ? <input className={cn(cell, "min-w-32 text-left")} value={r.style} disabled={!editable} maxLength={255} onChange={(e) => setCell(r.key, "style", e.target.value)} aria-label={t("f.style")} /> : r.style}
+                      <td className={`${td} min-w-36 ${styleOpen ? "p-0" : ""}`}>
+                        {styleOpen ? <input className={cn(cell, "min-w-44 text-left")} value={r.style} disabled={!editable} maxLength={255} onChange={(e) => setCell(r.key, "style", e.target.value)} aria-label={t("f.style")} /> : r.style}
+                        {(() => {
+                          const sib = sameStyle[styleKey(r)] ?? [];
+                          if (sib.length < 2 || new Set(sib.map((x) => x.job_no.trim().toUpperCase())).size < 2) return null;
+                          const q = sib.reduce((a, x) => a + (Number.isNaN(x.num.qty) ? 0 : x.num.qty || 0), 0);
+                          return <span className={cn("block pb-0.5 text-[10.5px] font-normal text-[#b45309]", styleOpen && "px-1")}>{t("b.split_hint", { n: sib.length, qty: n(q) })}</span>;
+                        })()}
                       </td>
                       {numCell("qty", r.qty, r.num.qty)}
                       {numCell("fob_value", r.fob_value, r.num.fob_value)}
                       {manualHeads.map((h) => (
                         <Fragment key={h}>{numCell(`h:${h}`, r.heads[h], r.num.heads[h])}</Fragment>
                       ))}
-                      <td className={`${td} text-right text-foreground-muted tabular-nums`} title={t("b.acc_note")}>
-                        {r.acc ? money(r.acc) : "—"}
+                      <td className={`${td} text-right text-foreground-muted tabular-nums`} title={multi ? t("b.acc_per_job") : t("b.acc_note")}>
+                        {!multi && r.acc ? money(r.acc) : "—"}
                       </td>
-                      <td className={`${td} text-right font-semibold tabular-nums`}>{money(r.num.cost)}</td>
-                      <td className={cn(td, "text-right font-semibold tabular-nums", r.num.matchedPct === null ? "text-foreground-subtle" : r.num.matched ? "text-[#166534]" : "bg-danger/10 text-danger")}>
-                        {r.num.matchedPct === null ? "—" : pct(r.num.matchedPct)}
+                      <td className={`${td} text-right font-semibold tabular-nums`}>{money(multi ? r.num.headsCost : r.num.cost)}</td>
+                      <td className={cn(td, "text-right font-semibold tabular-nums", multi || r.num.matchedPct === null ? "text-foreground-subtle" : r.num.matched ? "text-[#166534]" : "bg-danger/10 text-danger")}>
+                        {multi || r.num.matchedPct === null ? "—" : pct(r.num.matchedPct)}
                       </td>
                       {editable ? (
-                        <td className={`${td} text-center`}>
+                        <td className={`${td} whitespace-nowrap text-center`}>
+                          {r.style.trim() ? (
+                            <button type="button" className="mr-1 text-foreground-muted hover:text-brand" onClick={() => splitRow(r.key)} title={t("b.split")} aria-label={`${t("b.split")} ${r.style}`}>
+                              <Scissors className="size-4" />
+                            </button>
+                          ) : null}
                           <button type="button" className="text-foreground-muted hover:text-danger" onClick={() => (Object.values(r.heads).some((v) => v !== "") || r.acc_lines ? setAskRemove(r.key) : removeJob(r.key))} title={t("b.remove_job")} aria-label={t("b.remove_job")}>
                             <X className="size-4" />
                           </button>
                         </td>
                       ) : null}
                     </tr>
+                    {lastOfJob ? (
+                      <tr className="bg-[#eef2ff] font-semibold">
+                        <td className={`${td} text-right`} colSpan={3}>
+                          {t("b.job_total", { job: r.job_no.trim(), n: mates.length })}
+                        </td>
+                        <td className={`${td} text-right tabular-nums`}>{n(jobSum((m) => m.num.qty))}</td>
+                        <td className={`${td} text-right tabular-nums`}>{money(jobValue)}</td>
+                        {manualHeads.map((h) => (
+                          <td key={h} className={`${td} text-right tabular-nums`}>
+                            {money(jobSum((m) => m.num.heads[h]))}
+                          </td>
+                        ))}
+                        <td className={`${td} text-right tabular-nums`} title={t("b.acc_note")}>
+                          {jobSum((m) => m.acc) ? money(jobSum((m) => m.acc)) : "—"}
+                        </td>
+                        <td className={`${td} text-right tabular-nums`}>{money(jobCost)}</td>
+                        <td className={cn(td, "text-right tabular-nums", jobValue <= 0 ? "text-foreground-subtle" : Math.abs(jobValue - jobCost) < 1 ? "text-[#166534]" : "bg-danger/10 text-danger")}>
+                          {jobValue > 0 ? pct((jobCost / jobValue) * 100) : "—"}
+                        </td>
+                        {editable ? <td className={td} /> : null}
+                      </tr>
+                    ) : null}
+                    </Fragment>
                   );
                 })
               )}

@@ -21,6 +21,7 @@ use App\Modules\PostBudget\Support\PostRevise;
 use App\Modules\PostBudget\Models\PsbRevision;
 use App\Modules\PreBudget\Models\PbBudget;
 use App\Modules\PostBudget\Support\StatementSheet;
+use App\Modules\PostBudget\Support\StyleRows;
 use App\Shared\Http\Api\ApiController;
 use App\Shared\Http\Api\ApiResponse;
 use App\Shared\Http\Api\ErrorCode;
@@ -466,7 +467,19 @@ class BudgetApiController extends ApiController
         $pre = $state['pre'];
         $snapshot = PreBudgetSource::snapshot($pre);
         $by = $this->caller()->auditUserId();
-        [$buyer, $jobs] = $this->resolve($data, $b, $snapshot);
+        [$buyer, $jobs] = $this->resolve($data, $b, $snapshot, false);
+        // A job's style rows follow too: each style its own change, the job as reviewed the total (2026-12-23).
+        $before = $b->jobs()->get()->keyBy(fn (PsbBudgetJob $j) => mb_strtoupper($j->job_no));
+        $shares = StyleRows::shares($before->mapWithKeys(fn (PsbBudgetJob $j) => [$j->id => ['keys' => $j->pre_keys ?? [], 'qty' => (float) $j->qty, 'rows' => $j->style_rows]])->all());
+        foreach ($jobs as &$jj) {
+            $was = $before->get(mb_strtoupper($jj['job_no']));
+            $had = $was?->style_rows;
+            if ($had && count($had) > 1) {
+                $rows = StyleRows::revise($had, $b->pre_snapshot['jobs'] ?? [], $snapshot['jobs'] ?? [], $jj, $jj['pre_keys'], $shares[$was->id] ?? []);
+                $jj['rows'] = count($rows) > 1 ? $rows : [$jj['rows'][0]];
+            }
+        }
+        unset($jj);
 
         DB::transaction(function () use ($b, $data, $buyer, $jobs, $by, $pre, $snapshot): void {
             DB::table('companies')->where('id', $this->caller()->companyId)->lockForUpdate()->value('id');
@@ -524,6 +537,8 @@ class BudgetApiController extends ApiController
                 'id' => $j->id, 'os_order_id' => $j->os_order_id, 'job_no' => $j->job_no, 'style' => $j->style, 'qty' => $j->qty, 'fob_value' => $j->fob_value,
                 // Step 5b: its styles, the pre rows it came from, and whether its Job No is the pre-budget's (then fixed).
                 'styles' => $j->styles ?: array_values(array_filter([$j->style])), 'pre_keys' => $j->pre_keys ?? [],
+                // A row per style, each with its own Qty, Value and heads (null: one style, the job is the row).
+                'rows' => $j->style_rows ?: null,
                 'job_locked' => collect($j->pre_keys ?? [])->contains(fn ($k) => ! empty($snap[$k]['job_no'])),
                 // A manual head with no line is blank on the screen, not 0.
                 'heads' => $heads, 'typed' => array_keys($set), 'acc_lines' => $j->lines->where('head', Heads::ACC)->count(),
@@ -575,6 +590,8 @@ class BudgetApiController extends ApiController
             'deletable' => $b->editable() && $this->caller()->can('postbudget.delete'),
             'contract_no' => $b->contract_no, 'buyer_id' => $b->buyer_id, 'buyer' => $b->buyer_name, 'budget_date' => $b->budget_date?->toDateString(), 'remarks' => $b->remarks,
             'pre_budget_no' => $b->pre_budget_no,
+            // The heads each pre-budget row has a value on; the others take none (2026-12-23).
+            'pre_heads' => $b->pre_snapshot ? PreBudgetSource::openHeads($b->pre_snapshot) : null,
             // Step 6: the pre-budget's newer revision (revising: issue held; ready: revise this), and how many revisions are kept.
             'pre_revision' => PreRevision::info($b), 'revisions' => PsbRevision::query()->where('budget_id', $b->id)->count(),
             // Step 7: close / reopen (postbudget.close).
@@ -638,13 +655,13 @@ class BudgetApiController extends ApiController
      * @param  array<string, mixed>  $data
      * @return array{0: Buyer, 1: list<array<string, mixed>>}
      */
-    private function resolve(array $data, ?PsbBudget $b, ?array $snapshot = null): array
+    private function resolve(array $data, ?PsbBudget $b, ?array $snapshot = null, bool $preHeadsOnly = true): array
     {
+        $open = $preHeadsOnly && $snapshot !== null ? PreBudgetSource::openHeads($snapshot) : null;
         $orderIds = array_values(array_filter(array_column($data['jobs'], 'os_order_id')));
         $orders = $orderIds === [] ? collect() : Contracts::orders($this->caller()->auditUserId(), $this->viewAll())->whereKey($orderIds)->get(['id', 'buyer_id', 'values'])->keyBy('id');
         $jobs = [];
         $seen = [];
-        $claimed = [];
         foreach ($data['jobs'] as $i => $j) {
             $order = null;
             if (! empty($j['os_order_id'])) {
@@ -668,12 +685,21 @@ class BudgetApiController extends ApiController
                 if ($given !== null && ! in_array(Contracts::jobKey($jobNo), array_map(fn ($x) => Contracts::jobKey(trim($x)), explode(',', (string) $given)), true)) {
                     throw ValidationException::withMessages(["jobs.{$i}.job_no" => __('postbudget.v.job_from_pre', ['style' => $snapshot['jobs'][$k]['style'] ?? $k, 'job' => $given])]);
                 }
-                if (isset($claimed[$k]) && $claimed[$k] !== $key) {
-                    throw ValidationException::withMessages(["jobs.{$i}.job_no" => __('postbudget.v.style_two_jobs', ['style' => $snapshot['jobs'][$k]['style'] ?? $k])]);
-                }
-                $claimed[$k] = $key;
+                // One style on several jobs is allowed (user, 2026-12-23: a style split over jobs); each job keeps its part.
             }
             $styles = array_values(array_filter(array_map(fn ($x) => $this->text($x), $j['styles'] ?? [$j['style'] ?? null])));
+            // A head the pre-budget has nothing on for this style takes no value (user, 2026-12-23). Not on a revise (it follows the pre-budget).
+            if ($open !== null && $preKeys !== []) {
+                $can = array_unique(array_merge(...array_map(fn ($k) => $open[$k] ?? [], $preKeys)));
+                foreach (Heads::MANUAL as $h) {
+                    if ($heads[$h] !== null && abs($heads[$h]) >= 0.005 && ! in_array($h, $can, true)) {
+                        throw ValidationException::withMessages(["jobs.{$i}.heads.{$h}" => __('postbudget.v.head_not_in_pre', ['row' => $i + 1, 'head' => __("postbudget.heads.{$h}"), 'style' => implode(', ', $styles)])]);
+                    }
+                }
+            }
+            // Each row as typed, a style each (user, 2026-12-23: which style has how much stays to be seen).
+            $styleRow = ['style' => $styles === [] ? null : mb_substr(implode(', ', $styles), 0, 255), 'styles' => $styles, 'pre_keys' => $preKeys,
+                'qty' => round((float) ($j['qty'] ?? 0), 3), 'fob_value' => round((float) ($j['fob_value'] ?? 0), 4), 'heads' => $heads];
             if (isset($seen[$key])) {
                 // The same Job No on several rows (one job, several styles — user, 2026-12-07): one job, everything added up.
                 $m = &$jobs[$seen[$key]];
@@ -684,6 +710,7 @@ class BudgetApiController extends ApiController
                 $m['buyer_id'] ??= $order?->buyer_id;
                 $m['styles'] = array_values(array_unique([...$m['styles'], ...$styles]));
                 $m['pre_keys'] = array_values(array_unique([...$m['pre_keys'], ...$preKeys]));
+                $m['rows'][] = $styleRow;
                 $m['qty'] = round($m['qty'] + (float) ($j['qty'] ?? 0), 3);
                 $m['fob_value'] = round($m['fob_value'] + (float) ($j['fob_value'] ?? 0), 4);
                 foreach (Heads::MANUAL as $h) {
@@ -696,12 +723,19 @@ class BudgetApiController extends ApiController
             $seen[$key] = count($jobs);
             $jobs[] = [
                 'os_order_id' => $order?->id, 'buyer_id' => $order?->buyer_id, 'job_no' => $jobNo, 'styles' => $styles, 'pre_keys' => $preKeys,
-                'qty' => round((float) ($j['qty'] ?? 0), 3), 'fob_value' => round((float) ($j['fob_value'] ?? 0), 4), 'heads' => $heads,
+                'qty' => round((float) ($j['qty'] ?? 0), 3), 'fob_value' => round((float) ($j['fob_value'] ?? 0), 4), 'heads' => $heads, 'rows' => [$styleRow],
             ];
         }
         foreach ($jobs as &$jj) {
             // `style` keeps the styles joined, for every screen that shows a job's style.
             $jj['style'] = $jj['styles'] === [] ? null : mb_substr(implode(', ', $jj['styles']), 0, 255);
+            // One row holding several pre-budget styles (a job saved before 2026-12-23, or a revise): split by the pre-budget's figures.
+            if (count($jj['rows']) === 1 && count($jj['rows'][0]['pre_keys']) > 1 && $snapshot !== null) {
+                $split = StyleRows::split($jj, $jj['rows'][0]['pre_keys'], $snapshot['jobs'] ?? []);
+                if (count($split) > 1) {
+                    $jj['rows'] = $split;
+                }
+            }
         }
         unset($jj);
         $buyerIds = array_values(array_unique(array_filter(array_column($jobs, 'buyer_id'))));
@@ -750,7 +784,8 @@ class BudgetApiController extends ApiController
             $key = mb_strtoupper($j['job_no']);
             $keep[$key] = true;
             $row = $existing->get($key);
-            $fields = ['os_order_id' => $j['os_order_id'], 'job_no' => $j['job_no'], 'style' => $j['style'], 'styles' => $j['styles'] ?: null, 'pre_keys' => $j['pre_keys'] ?: null, 'qty' => $j['qty'], 'fob_value' => $j['fob_value'], 'sort_order' => $order];
+            $fields = ['os_order_id' => $j['os_order_id'], 'job_no' => $j['job_no'], 'style' => $j['style'], 'styles' => $j['styles'] ?: null, 'pre_keys' => $j['pre_keys'] ?: null,
+                'style_rows' => count($j['rows'] ?? []) > 1 ? $j['rows'] : null, 'qty' => $j['qty'], 'fob_value' => $j['fob_value'], 'sort_order' => $order];
             if (! $row) {
                 $row = PsbBudgetJob::query()->create(['budget_id' => $b->id] + $fields);
                 $row->setRelation('lines', collect());

@@ -1,0 +1,63 @@
+[
+ {
+  "goto": "/post-budget/budget?pre=PB-CNA-1226-0009"
+ },
+ {
+  "wait": 15000
+ },
+ {
+  "fill": "x",
+  "sel": "input[aria-label='Job No 2265515']",
+  "text": "26NCL00901"
+ },
+ {
+  "fill": "x",
+  "sel": "input[aria-label='Job No 2265518']",
+  "text": "26NCL00902"
+ },
+ {
+  "fill": "x",
+  "sel": "input[aria-label='Job No 2271123']",
+  "text": "26NCL00903"
+ },
+ {
+  "fill": "x",
+  "sel": "input[aria-label='Job No 2271138']",
+  "text": "26NCL00904"
+ },
+ {
+  "fill": "x",
+  "sel": "input[aria-label='Job No 2269056']",
+  "text": "26NCL00905"
+ },
+ {
+  "click": "button:has-text('Add job')",
+  "after": 800
+ },
+ {
+  "fill": "x",
+  "sel": "table tbody tr:last-child input >> nth=0",
+  "text": "26NCL00911"
+ },
+ {
+  "fill": "x",
+  "sel": "table tbody tr:last-child input >> nth=1",
+  "text": "2265515"
+ },
+ {
+  "fill": "x",
+  "sel": "table tbody tr:last-child input >> nth=2",
+  "text": "1000"
+ },
+ {
+  "fill": "x",
+  "sel": "table tbody tr:last-child input >> nth=3",
+  "text": "4000"
+ },
+ {
+  "wait": 800
+ },
+ {
+  "shot": "21-pre-style-two-jobs"
+ }
+]

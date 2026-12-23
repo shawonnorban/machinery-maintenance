@@ -110,7 +110,7 @@ class PostBudgetJobStylesTest extends TestCase
 
         // Another Job No than the pre-budget's is refused.
         $this->as()->postJson('/api/v1/post-budget/budgets', $this->body($d, $pre, ['26NCL00600', '26NCL00999']))->assertUnprocessable()->assertJsonValidationErrors('jobs.1.job_no');
-        // One style on two jobs is refused.
+        // A split onto a Job No the pre-budget does not give is refused too (a split itself is allowed, 2026-12-23).
         $twice = $this->body($d, $pre, ['26NCL00600', '26NCL00600']);
         $twice['jobs'][] = ['job_no' => 'EXTRA-1', 'style' => '2261582', 'pre_key' => 'STYLE:2261582', 'qty' => 1, 'fob_value' => 1, 'heads' => []];
         $this->as()->postJson('/api/v1/post-budget/budgets', $twice)->assertUnprocessable()->assertJsonValidationErrors('jobs.2.job_no');

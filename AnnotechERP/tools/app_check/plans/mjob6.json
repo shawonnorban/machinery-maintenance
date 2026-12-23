@@ -1,0 +1,62 @@
+[
+ {
+  "goto": "/post-budget/budget?budget=PSB-CNA-1226-M0009"
+ },
+ {
+  "wait": 15000
+ },
+ {
+  "click": "button:has-text('Add job')",
+  "after": 800
+ },
+ {
+  "fill": "x",
+  "sel": "table tbody tr:last-child input >> nth=0",
+  "text": "26NCL00907"
+ },
+ {
+  "fill": "x",
+  "sel": "table tbody tr:last-child input >> nth=1",
+  "text": "DEMO-ST-03"
+ },
+ {
+  "fill": "x",
+  "sel": "table tbody tr:last-child input >> nth=2",
+  "text": "500"
+ },
+ {
+  "fill": "x",
+  "sel": "table tbody tr:last-child input >> nth=3",
+  "text": "2000"
+ },
+ {
+  "fill": "x",
+  "sel": "table tbody tr:last-child input >> nth=6",
+  "text": "100"
+ },
+ {
+  "fill": "x",
+  "sel": "table tbody tr:last-child input >> nth=10",
+  "text": "200"
+ },
+ {
+  "wait": 800
+ },
+ {
+  "click": "button:has-text('Save') >> nth=-1",
+  "after": 25000
+ },
+ {
+  "js": "[...document.querySelectorAll('[data-sonner-toast],[role=status],[role=alert],li[data-type]')].map(e=>e.innerText).join(' | ')",
+  "as": "toast"
+ },
+ {
+  "goto": "/post-budget/budget?budget=PSB-CNA-1226-M0009"
+ },
+ {
+  "wait": 15000
+ },
+ {
+  "shot": "23-manual-style-two-jobs"
+ }
+]

@@ -96,6 +96,23 @@ final class PreBudgetSource
     }
 
     /**
+     * The heads each pre-budget row has a value on (user, 2026-12-23: a head
+     * the pre-budget has nothing on takes no value in the post-budget).
+     *
+     * @param  array<string, mixed>|null  $snapshot
+     * @return array<string, list<string>> pre key => manual heads with a value
+     */
+    public static function openHeads(?array $snapshot): array
+    {
+        $out = [];
+        foreach ($snapshot['jobs'] ?? [] as $k => $r) {
+            $out[$k] = array_values(array_filter(Heads::MANUAL, fn ($h) => abs((float) ($r['heads'][$h] ?? 0)) >= 0.005));
+        }
+
+        return $out;
+    }
+
+    /**
      * The pre-budget's figures as a post-budget keeps them (Pre vs Post, the
      * revise that follows a pre-budget's): each job's Qty, Value and every
      * head's USD — Accessories too, its BOM shared to the jobs by Order Qty —

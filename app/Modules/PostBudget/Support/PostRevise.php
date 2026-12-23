@@ -32,16 +32,18 @@ final class PostRevise
         $issued = $lineIds === [] ? collect() : PsbIssueLine::query()->join('psb_issues as i', 'i.id', '=', 'psb_issue_lines.issue_id')->whereNull('i.cancelled_at')
             ->whereIn('psb_issue_lines.budget_line_id', $lineIds)->groupBy('psb_issue_lines.budget_line_id')
             ->selectRaw('psb_issue_lines.budget_line_id as line, sum(psb_issue_lines.usd) as usd')->pluck('usd', 'line')->map(fn ($v) => (float) $v);
-        $sum = function (array $rows, array $keys): array {
+        // `$part`: this job's share of each pre row — a style split over several jobs (2026-12-23) gives each its part of the change.
+        $sum = function (array $rows, array $keys, array $part): array {
             $out = ['qty' => 0.0, 'fob_value' => 0.0, 'heads' => array_fill_keys(Heads::ALL, 0.0)];
             foreach ($keys as $k) {
                 if (! isset($rows[$k])) {
                     continue;
                 }
-                $out['qty'] += (float) ($rows[$k]['qty'] ?? 0);
-                $out['fob_value'] += (float) ($rows[$k]['fob_value'] ?? 0);
+                $f = $part[$k] ?? 1.0;
+                $out['qty'] += $f * (float) ($rows[$k]['qty'] ?? 0);
+                $out['fob_value'] += $f * (float) ($rows[$k]['fob_value'] ?? 0);
                 foreach (Heads::ALL as $h) {
-                    $out['heads'][$h] += (float) ($rows[$k]['heads'][$h] ?? 0);
+                    $out['heads'][$h] += $f * (float) ($rows[$k]['heads'][$h] ?? 0);
                 }
             }
 
@@ -49,14 +51,19 @@ final class PostRevise
         };
         $claimed = [];
         $jobs = [];
+        $keysOf = [];
+        foreach ($b->jobs as $j) {
+            $keysOf[$j->id] = $j->pre_keys ?: PreBudgetSource::match($old, $j->job_no, $j->styles ?: array_values(array_filter([$j->style])));
+        }
+        $shares = StyleRows::shares(array_map(fn ($j) => ['keys' => $keysOf[$j->id], 'qty' => (float) $j->qty, 'rows' => $j->style_rows], $b->jobs->keyBy('id')->all()));
         foreach ($b->jobs as $j) {
             $styles = $j->styles ?: array_values(array_filter([$j->style]));
-            $keys = $j->pre_keys ?: PreBudgetSource::match($old, $j->job_no, $styles);
+            $keys = $keysOf[$j->id];
             foreach ($keys as $k) {
                 $claimed[$k] = true;
             }
-            $before = $sum($old['jobs'] ?? [], $keys);
-            $after = $sum($snap['jobs'], $keys);
+            $before = $sum($old['jobs'] ?? [], $keys, $shares[$j->id] ?? []);
+            $after = $sum($snap['jobs'], $keys, $shares[$j->id] ?? []);
             $now = array_fill_keys(Heads::MANUAL, null);
             $done = 0.0;
             foreach ($j->lines as $l) {

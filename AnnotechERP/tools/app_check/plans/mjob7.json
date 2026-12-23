@@ -1,0 +1,64 @@
+[
+ {
+  "goto": "/post-budget/budget?pre=PB-CNA-1226-0009"
+ },
+ {
+  "wait": 15000
+ },
+ {
+  "fill": "x",
+  "sel": "input[aria-label='Job No 2265515']",
+  "text": "26NCL00901"
+ },
+ {
+  "fill": "x",
+  "sel": "input[aria-label='Job No 2265518']",
+  "text": "26NCL00901"
+ },
+ {
+  "fill": "x",
+  "sel": "input[aria-label='Job No 2271123']",
+  "text": "26NCL00902"
+ },
+ {
+  "fill": "x",
+  "sel": "input[aria-label='Job No 2271138']",
+  "text": "26NCL00903"
+ },
+ {
+  "fill": "x",
+  "sel": "input[aria-label='Job No 2269056']",
+  "text": "26NCL00904"
+ },
+ {
+  "click": "button[aria-label='Split to another job 2265515']",
+  "after": 800
+ },
+ {
+  "fill": "x",
+  "sel": "input[aria-label='Job No 2265515'] >> nth=1",
+  "text": "26NCL00911"
+ },
+ {
+  "fill": "x",
+  "sel": "input[aria-label='26NCL00911 qty']",
+  "text": "1130"
+ },
+ {
+  "wait": 800
+ },
+ {
+  "click": "h3",
+  "after": 300
+ },
+ {
+  "js": "document.querySelectorAll('.overflow-x-auto').forEach(e=>e.scrollLeft=0); 1",
+  "as": "s"
+ },
+ {
+  "wait": 500
+ },
+ {
+  "shot": "31-split-style"
+ }
+]

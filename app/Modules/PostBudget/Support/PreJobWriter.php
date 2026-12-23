@@ -20,7 +20,9 @@ use Illuminate\Support\Str;
  * (its Job No is the order's), and so is one with a Job No of its own; one
  * this post-budget filled before follows when the job's number changes
  * (`job_writes` remembers which). Logged on the requisition (kind EDIT,
- * "from PSB-…"), without the sheet's team notice.
+ * "from PSB-…"), without the sheet's team notice. A style split over several
+ * jobs (user, 2026-12-23) gets every one of their numbers ("26NCL00901,
+ * 26NCL00911"; a requisition's Job No is a list).
  */
 final class PreJobWriter
 {
@@ -32,8 +34,8 @@ final class PreJobWriter
         $jobOf = [];
         foreach ($b->jobs()->get(['id', 'job_no', 'pre_keys']) as $j) {
             foreach ($j->pre_keys ?? [] as $k) {
-                if (str_starts_with($k, 'STYLE:')) {
-                    $jobOf[$k] = $j->job_no;
+                if (str_starts_with($k, 'STYLE:') && ! in_array($j->job_no, $jobOf[$k] ?? [], true)) {
+                    $jobOf[$k][] = $j->job_no;
                 }
             }
         }
@@ -47,17 +49,18 @@ final class PreJobWriter
             $reqs = $pb->requisitions()->whereNull('pb_requisitions.os_order_id')->lockForUpdate()->get();
             foreach ($reqs as $r) {
                 $key = PreBudgetSource::rowKey(Formula::text($r->values['style'] ?? ''), null);
-                $job = $jobOf[$key] ?? null;
-                if ($job === null) {
+                $list = $jobOf[$key] ?? null;
+                if ($list === null) {
                     continue;
                 }
+                $job = implode(', ', $list);
                 $now = trim(Formula::text($r->values['job_no'] ?? ''));
                 $mine = isset($writes[$r->id]) && $now === $writes[$r->id];
                 if (($now !== '' && ! $mine) || $now === $job) {
                     continue;
                 }
                 $values = $r->values ?? [];
-                $values['job_no'] = [$job];
+                $values['job_no'] = $list;
                 $r->forceFill(['values' => $values, 'version' => $r->version + 1])->saveQuietly();
                 PbChange::query()->insert([
                     'id' => (string) Str::ulid(), 'company_id' => $r->company_id, 'subject' => 'REQUISITION', 'subject_id' => $r->id, 'buyer_id' => $r->buyer_id,

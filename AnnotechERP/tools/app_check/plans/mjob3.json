@@ -1,0 +1,39 @@
+[
+ {
+  "goto": "/post-budget/budget?pre=PB-CNA-1226-0009"
+ },
+ {
+  "wait": 15000
+ },
+ {
+  "fill": "x",
+  "sel": "input[aria-label='Job No 2265515']",
+  "text": "26NCL00901"
+ },
+ {
+  "fill": "x",
+  "sel": "input[aria-label='Job No 2265518']",
+  "text": "26NCL00901"
+ },
+ {
+  "fill": "x",
+  "sel": "input[aria-label='Job No 2271123']",
+  "text": "26NCL00902"
+ },
+ {
+  "fill": "x",
+  "sel": "input[aria-label='Job No 2271138']",
+  "text": "26NCL00903"
+ },
+ {
+  "fill": "x",
+  "sel": "input[aria-label='Job No 2269056']",
+  "text": "26NCL00904"
+ },
+ {
+  "wait": 800
+ },
+ {
+  "shot": "11-pre-same-job"
+ }
+]

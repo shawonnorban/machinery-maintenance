@@ -54,17 +54,28 @@ final class PrePostCompare
         }
         // Each post job against the pre rows it came from (step 5b: a style each, several in one job), linked
         // when saved; a job of a budget made before that, by Job No or style.
+        // A style split over several jobs (user, 2026-12-23): each job its share of the pre row, by its Qty of the style.
+        $keysOf = [];
         $claimed = [];
         foreach ($b->jobs as $j) {
             $styles = $j->styles ?: array_values(array_filter([$j->style]));
             $keys = $j->pre_keys ?: ($rows ? PreBudgetSource::match($snap, $j->job_no, $styles) : []);
-            $keys = array_values(array_filter($keys, fn ($k) => isset($rows[$k]) && ! isset($claimed[$k])));
+            // A budget made before 2026-12-23 without links: a pre row goes to the first job that matches it.
+            $keysOf[$j->id] = array_values(array_filter($keys, fn ($k) => isset($rows[$k]) && ($j->pre_keys || ! isset($claimed[$k]))));
+            foreach ($keysOf[$j->id] as $k) {
+                $claimed[$k] = true;
+            }
+        }
+        $shares = StyleRows::shares(array_map(fn ($j) => ['keys' => $keysOf[$j->id], 'qty' => (float) $j->qty, 'rows' => $j->style_rows], $b->jobs->keyBy('id')->all()));
+        foreach ($b->jobs as $j) {
+            $styles = $j->styles ?: array_values(array_filter([$j->style]));
+            $keys = $keysOf[$j->id];
             $e = ['job_no' => $j->job_no, 'style' => implode(', ', $styles) ?: null, 'value_pre' => 0.0, 'value_post' => (float) $j->fob_value, 'in_pre' => $keys !== [], 'in_post' => true, 'h' => $blank()];
             foreach ($keys as $k) {
-                $claimed[$k] = true;
-                $e['value_pre'] += (float) ($rows[$k]['fob_value'] ?? 0);
+                $part = $shares[$j->id][$k] ?? 1.0;
+                $e['value_pre'] += $part * (float) ($rows[$k]['fob_value'] ?? 0);
                 foreach (Heads::ALL as $h) {
-                    $e['h'][$h]['pre'] += (float) ($rows[$k]['heads'][$h] ?? 0);
+                    $e['h'][$h]['pre'] += $part * (float) ($rows[$k]['heads'][$h] ?? 0);
                 }
             }
             foreach ($j->lines as $l) {

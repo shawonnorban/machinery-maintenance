@@ -1,0 +1,86 @@
+[
+ {
+  "goto": "/post-budget/budget?budget=PSB-CNA-1226-M0009"
+ },
+ {
+  "wait": 15000
+ },
+ {
+  "fill": "x",
+  "sel": "table tbody tr:nth-child(1) input >> nth=1",
+  "text": "DEMO-ST-01"
+ },
+ {
+  "fill": "x",
+  "sel": "table tbody tr:nth-child(1) input >> nth=2",
+  "text": "1000"
+ },
+ {
+  "fill": "x",
+  "sel": "table tbody tr:nth-child(1) input >> nth=3",
+  "text": "5000"
+ },
+ {
+  "fill": "x",
+  "sel": "table tbody tr:nth-child(1) input >> nth=6",
+  "text": "300"
+ },
+ {
+  "fill": "x",
+  "sel": "table tbody tr:nth-child(1) input >> nth=10",
+  "text": "500"
+ },
+ {
+  "click": "button:has-text('Add job')",
+  "after": 800
+ },
+ {
+  "fill": "x",
+  "sel": "table tbody tr:nth-child(3) input >> nth=0",
+  "text": "26NCL00905"
+ },
+ {
+  "fill": "x",
+  "sel": "table tbody tr:nth-child(3) input >> nth=1",
+  "text": "DEMO-ST-02"
+ },
+ {
+  "fill": "x",
+  "sel": "table tbody tr:nth-child(3) input >> nth=2",
+  "text": "2000"
+ },
+ {
+  "fill": "x",
+  "sel": "table tbody tr:nth-child(3) input >> nth=3",
+  "text": "9000"
+ },
+ {
+  "fill": "x",
+  "sel": "table tbody tr:nth-child(3) input >> nth=6",
+  "text": "600"
+ },
+ {
+  "fill": "x",
+  "sel": "table tbody tr:nth-child(3) input >> nth=10",
+  "text": "900"
+ },
+ {
+  "wait": 800
+ },
+ {
+  "shot": "12-manual-edit-before-save"
+ },
+ {
+  "click": "button:has-text('Save') >> nth=-1",
+  "after": 25000
+ },
+ {
+  "goto": "/post-budget/budget?budget=PSB-CNA-1226-M0009"
+ },
+ {
+  "wait": 15000
+ },
+ {
+  "shot": "13-manual-after-reload"
+ }
+]

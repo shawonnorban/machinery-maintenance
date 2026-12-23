@@ -1,0 +1,40 @@
+[
+ {
+  "goto": "/post-budget/budget?pre=PB-CNA-1226-0009"
+ },
+ {
+  "wait": 20000
+ },
+ {
+  "click": "button[aria-label='Split to another job 2269056']",
+  "after": 800
+ },
+ {
+  "fill": "x",
+  "sel": "input[aria-label='Job No 2269056'] >> nth=1",
+  "text": "26NCL00912"
+ },
+ {
+  "fill": "x",
+  "sel": "input[aria-label='26NCL00912 qty']",
+  "text": "10000"
+ },
+ {
+  "js": "[...document.querySelectorAll(\"input[aria-label='26NCL00912 h:YARN'], input[aria-label='26NCL00912 h:CM']\")].map(e=>e.getAttribute('aria-label')+'='+e.disabled)",
+  "as": "disabled"
+ },
+ {
+  "click": "h3",
+  "after": 300
+ },
+ {
+  "js": "document.querySelectorAll('.overflow-x-auto').forEach(e=>e.scrollLeft=0); 1",
+  "as": "s"
+ },
+ {
+  "wait": 500
+ },
+ {
+  "shot": "41-borders-locked"
+ }
+]

@@ -20,11 +20,11 @@ class PsbBudgetJob extends BaseModel
 
     protected $table = 'psb_budget_jobs';
 
-    protected $fillable = ['company_id', 'budget_id', 'os_order_id', 'job_no', 'style', 'styles', 'pre_keys', 'qty', 'fob_value', 'sort_order'];
+    protected $fillable = ['company_id', 'budget_id', 'os_order_id', 'job_no', 'style', 'styles', 'pre_keys', 'style_rows', 'qty', 'fob_value', 'sort_order'];
 
     protected function casts(): array
     {
-        return ['styles' => 'array', 'pre_keys' => 'array', 'qty' => 'float', 'fob_value' => 'float', 'sort_order' => 'integer'];
+        return ['styles' => 'array', 'pre_keys' => 'array', 'style_rows' => 'array', 'qty' => 'float', 'fob_value' => 'float', 'sort_order' => 'integer'];
     }
 
     public function budget(): BelongsTo
