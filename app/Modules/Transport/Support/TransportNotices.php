@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Modules\Transport\Support;
 
 use App\Modules\Erp\Support\SheetNotices;
+use App\Modules\Transport\Models\TmsMaintenanceBill;
 use App\Modules\Transport\Models\TmsRequest;
 use App\Modules\Transport\Models\TmsTrip;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -20,7 +22,7 @@ final class TransportNotices
     public static function newRequest(TmsRequest $request, ?string $actor): void
     {
         $where = self::where($request);
-        SheetNotices::send(SheetNotices::holders('transport.manage'), 'TMS_REQUEST_NEW', fn () => [
+        SheetNotices::send(SheetNotices::workers('transport.manage'), 'TMS_REQUEST_NEW', fn () => [
             'no' => $request->request_no, 'by' => SheetNotices::name($actor), 'to' => $where,
             'when' => TransportTime::local($request->depart_at)->format('d/m/Y h:i A'), 'n' => $request->passengers,
         ], '/transport/requests?notice={notice}', 'INFO', $actor, 'tms_request', $request->id);
@@ -66,9 +68,9 @@ final class TransportNotices
     }
 
     /** A breakdown reported (from a driver's phone, or opened as one): the Transport admins hear at once. */
-    public static function breakdown(\App\Modules\Transport\Models\TmsMaintenanceBill $job, string $reg, ?string $actor): void
+    public static function breakdown(TmsMaintenanceBill $job, string $reg, ?string $actor): void
     {
-        SheetNotices::send(SheetNotices::holders('transport.manage'), 'TMS_BREAKDOWN', fn () => [
+        SheetNotices::send(SheetNotices::workers('transport.manage'), 'TMS_BREAKDOWN', fn () => [
             'no' => $job->job_no, 'vehicle' => $reg, 'problem' => mb_substr((string) $job->problem, 0, 120), 'by' => SheetNotices::name($actor),
         ], '/transport/maintenance?notice={notice}', 'WARNING', $actor, 'tms_maintenance', $job->id);
     }
@@ -83,7 +85,7 @@ final class TransportNotices
     /**
      * Where a trip goes: its requests' destinations, each once — "NCL / HAL".
      *
-     * @param  \Illuminate\Support\Collection<int, TmsRequest>  $requests
+     * @param  Collection<int, TmsRequest>  $requests
      */
     public static function destinations($requests): string
     {

@@ -10,7 +10,6 @@ use App\Modules\AiImport\Http\Controllers\Api\AiImportApiController;
 use App\Modules\AiImport\Jobs\ReadIntakeFile;
 use App\Modules\AiImport\Models\IntakeFile;
 use App\Modules\AiImport\Support\ImportBook;
-use App\Modules\Mail\Imap\ImapConnection;
 use App\Modules\Mail\Models\MailAccount;
 use App\Modules\Mail\Models\MailboxFolder;
 use App\Modules\Mail\Models\MailLink;
@@ -77,7 +76,7 @@ final class MailToIntake
         $folder = MailboxFolder::query()->findOrFail($m->mail_folder_id);
         $path = (string) tempnam(sys_get_temp_dir(), 'maileml');
         $out = fopen($path, 'wb');
-        $imap = new ImapConnection;
+        $imap = MailConnections::for($account);
         try {
             $imap->open($account->host->incomingFor($account));
             $imap->command('EXAMINE '.$imap->quote($folder->path));

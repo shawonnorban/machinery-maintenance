@@ -110,6 +110,19 @@ class SyncMailbox implements ShouldQueue
         self::dispatch($account->id, (string) $account->company_id, false, true);
     }
 
+    /** Tells an open mail screen that something moved or went, so it shows it now (a POP3 mailbox's move is made here, with no run). */
+    public static function changed(MailAccount $account): void
+    {
+        if ($account->user_id === null) {
+            return;
+        }
+        try {
+            event(new MailEvent((string) $account->user_id, 'changed', ['account_id' => $account->id, 'email' => $account->email, 'count' => 0, 'from' => null, 'subject' => null]));
+        } catch (Throwable) {
+            // The screen also polls.
+        }
+    }
+
     /**
      * One event to the person whose account it is, per run (plan 40/01 §3.5):
      * "new" with the count and the newest mail for the toast, or "changed"

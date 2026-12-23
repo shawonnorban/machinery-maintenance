@@ -81,7 +81,8 @@ class SendMail implements ShouldQueue
         $account = $out->account()->with('host')->first();
         if ($account !== null) {
             if (SentCopy::append($account, $raw)) {
-                SyncMailbox::soon($account); // Sent Items shows it now, not at the next run
+                // Sent Items shows it now, not at the next run (POP3: the copy is already in, only the screen is told).
+                $account->host?->isPop3() ? SyncMailbox::changed($account) : SyncMailbox::soon($account);
             }
         }
     }

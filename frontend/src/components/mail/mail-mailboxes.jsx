@@ -20,6 +20,9 @@ const STATUS_TONES = { NEW: "muted", OK: "success", LOGIN: "danger", CERTIFICATE
 
 const firstError = (result) => Object.values(result.errors ?? {})[0]?.[0] ?? result.message;
 
+/** Outlook's "User Name" for an address: what comes before @ (shawon.mis for shawon.mis@norbangroup.com). */
+const userName = (email) => String(email ?? "").split("@")[0].trim();
+
 /**
  * Mail → Setup → Mail Accounts (AnnotechERP 40; the user, 2026-12-20). The
  * admin sets each person's own mail account — one a person — one at a time or
@@ -44,9 +47,17 @@ function MailMailboxes({ rows, servers, users }) {
   const fieldsFor = (accountId) => [
     { name: "user_id", label: t("f.person"), type: "select", required: true, options: userOptions(accountId), help: t("hint.person") },
     { name: "mail_host_id", label: t("f.server"), type: "select", required: true, options: serverOptions, default: serverOptions.length === 1 ? serverOptions[0].value : undefined },
-    { name: "email", label: t("f.email"), type: "email", required: true, placeholder: "shawon.mis@norbangroup.com" },
+    {
+      name: "email",
+      label: t("f.email"),
+      type: "email",
+      required: true,
+      placeholder: "shawon.mis@norbangroup.com",
+      // As Outlook fills "User Name": the part before @ follows the address, unless something else was written there.
+      sets: (value, values) => (!values.login || values.login === userName(values.email) || values.login === values.email ? { login: userName(value) } : {}),
+    },
     { name: "display_name", label: t("f.display_name"), help: t("hint.display_name") },
-    { name: "login", label: t("f.login"), help: t("hint.login") },
+    { name: "login", label: t("f.login"), help: t("hint.login"), placeholderFrom: (values) => userName(values.email) },
     { name: "password", label: t("f.password"), type: "password", help: t("hint.password") },
     { name: "history_months", label: t("f.history_months"), type: "number", default: 12, help: t("hint.history_months") },
     { name: "auto_download_mb", label: t("f.auto_download_mb"), type: "number", default: 10, help: t("hint.auto_download_mb") },

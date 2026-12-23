@@ -122,8 +122,14 @@ class MailAccountResource extends ResourceDefinition
         if (array_key_exists('login', $data) && blank($data['login'])) {
             unset($data['login']);
         }
+        // Outlook's "User Name" (user, 2026-12-23): the part before @, as staff type it there — shawon.mis, not the whole address.
+        $userName = static fn (string $email): string => strstr($email, '@', true) ?: $email;
         if (! $row && empty($data['login'])) {
-            $data['login'] = strstr((string) $data['email'], '@', true) ?: (string) $data['email'];
+            $data['login'] = $userName((string) $data['email']);
+        }
+        if ($row !== null && ! isset($data['login']) && isset($data['email']) && $data['email'] !== $row->email
+            && in_array((string) $row->login, [$userName((string) $row->email), (string) $row->email], true)) {
+            $data['login'] = $userName($data['email']); // a new address brings its own user name
         }
         if (array_key_exists('password', $data) && blank($data['password'])) {
             unset($data['password']); // blank on an edit keeps the stored one

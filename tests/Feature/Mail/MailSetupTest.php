@@ -68,9 +68,11 @@ class MailSetupTest extends TestCase
         $this->as($this->admin)->patchJson("/api/v1/erp/mail-servers/{$row['id']}", ['name' => 'Norban Mail', 'master_password' => ''])->assertOk();
         $this->assertSame('dovecot-master-secret', MailHost::query()->find($row['id'])->master_password);
 
-        // Never an unencrypted connection.
+        // Security "None", as Outlook has it (user, 2026-12-23): allowed, and shown as such — nothing to approve.
         $this->as($this->admin)->patchJson("/api/v1/erp/mail-servers/{$row['id']}", ['imap_encryption' => 'none'])
-            ->assertUnprocessable()->assertJsonValidationErrors('imap_encryption');
+            ->assertOk()->assertJsonPath('data.certificate_state', 'PLAIN');
+        $this->as($this->admin)->patchJson("/api/v1/erp/mail-servers/{$row['id']}", ['imap_encryption' => 'tls13', 'incoming_protocol' => 'nntp'])
+            ->assertUnprocessable()->assertJsonValidationErrors(['imap_encryption', 'incoming_protocol']);
     }
 
     public function test_only_the_certificate_the_server_showed_can_be_approved_and_a_moved_end_forgets_it(): void

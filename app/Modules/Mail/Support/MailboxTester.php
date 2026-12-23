@@ -22,7 +22,7 @@ class MailboxTester
     {
         $host = $account->host;
         $result = ['status' => 'OK', 'error' => null, 'capabilities' => [], 'folders' => [], 'inbox' => null];
-        $adapter = $this->adapters->for('imap');
+        $adapter = $this->adapters->for($host->isPop3() ? 'pop3' : 'imap');
         try {
             $adapter->connect($host->incomingFor($account));
             $result['capabilities'] = $adapter->capabilities();

@@ -1,0 +1,9 @@
+[
+  {"goto": "/mail/servers"},
+  {"see": "POP3 mailtest:3110 None", "as": "row_incoming"},
+  {"see": "No security (None)", "as": "badge_plain"},
+  {"click": "role=row[name=/GreenMail POP3/] >> role=button[name='Test connection']"},
+  {"wait": 15000},
+  {"see": "Reached, security None", "as": "plain_ok"},
+  {"shot": "05-test-connection"}
+]

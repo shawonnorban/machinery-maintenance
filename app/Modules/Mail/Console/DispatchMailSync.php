@@ -15,7 +15,8 @@ use Illuminate\Console\Command;
 /**
  * Every minute (Mail, AnnotechERP 40, step 2): puts each mailbox whose sync is
  * due on the mail queue. Due = active, sync on, its company has Mail, its
- * server's certificate is approved or trusted (300 refused logins a minute
+ * server's certificate is approved or trusted, or it has none (security
+ * "None", as Outlook has it) (300 refused logins a minute
  * help nobody), and its next time has come. A run stuck for 20 minutes counts
  * as ended.
  */
@@ -32,7 +33,7 @@ class DispatchMailSync extends Command
             ->join('mail_hosts as h', 'h.id', '=', 'mail_accounts.mail_host_id')
             ->whereNotNull('mail_accounts.user_id') // an account waiting for its person brings no mail in
             ->where('mail_accounts.active', true)->where('mail_accounts.sync_enabled', true)->where('h.active', true)
-            ->where(fn ($q) => $q->whereNotNull('h.imap_fingerprint')->orWhereRaw("(h.imap_certificate->>'trusted')::boolean is true"))
+            ->where(fn ($q) => $q->whereNotNull('h.imap_fingerprint')->orWhereRaw("(h.imap_certificate->>'trusted')::boolean is true")->orWhere('h.imap_encryption', 'none'))
             ->where(fn ($q) => $q->whereNull('mail_accounts.next_sync_at')->orWhere('mail_accounts.next_sync_at', '<=', $now))
             ->where(fn ($q) => $q->whereNotIn('mail_accounts.sync_state', ['QUEUED', 'RUNNING'])
                 ->orWhere('mail_accounts.updated_at', '<', $now->copy()->subMinutes(20)))

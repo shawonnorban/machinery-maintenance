@@ -48,7 +48,7 @@ class MailSetupApiController extends ApiController
     {
         $this->allow('mail.accounts.manage');
         $host = MailHost::query()->findOrFail($id);
-        $imap = $probe->imap($host->imap_host, $host->imap_port, $host->imap_encryption);
+        $imap = $probe->incoming($host->imap_host, $host->imap_port, $host->imap_encryption, (string) $host->incoming_protocol);
         $smtp = $probe->smtp($host->smtp_host, $host->smtp_port, $host->smtp_encryption);
 
         $host->forceFill([

@@ -34,10 +34,13 @@ class MessageStore
     private const DISK = 'local';
 
     /**
+     * `$keep`: kept here whatever the server's keep mode — a copy made here
+     * (a POP3 mailbox's sent mail) is on no mail server to come from later.
+     *
      * @param  list<int>  $uids
      * @return int how many were new
      */
-    public function import(ImapConnection $imap, MailAccount $account, MailboxFolder $folder, array $uids): int
+    public function import(ImapConnection $imap, MailAccount $account, MailboxFolder $folder, array $uids, bool $keep = false): int
     {
         $known = MailMessage::query()->where('mail_folder_id', $folder->id)->whereIn('uid', $uids)->pluck('uid')->flip();
         $todo = array_values(array_filter($uids, static fn (int $u): bool => ! $known->has($u)));
@@ -49,7 +52,7 @@ class MessageStore
                 if ($data === null || ! isset($data['UID'])) {
                     continue;
                 }
-                $this->store($imap, $account, $folder, $data);
+                $this->store($imap, $account, $folder, $data, $keep);
                 $new++;
             }
         }
@@ -172,7 +175,7 @@ class MessageStore
     }
 
     /** @param array<string, mixed> $data one FETCH answer */
-    private function store(ImapConnection $imap, MailAccount $account, MailboxFolder $folder, array $data): void
+    private function store(ImapConnection $imap, MailAccount $account, MailboxFolder $folder, array $data, bool $keep = false): void
     {
         $uid = (int) $data['UID'];
         $env = is_array($data['ENVELOPE'] ?? null) ? $data['ENVELOPE'] : [];
@@ -186,7 +189,7 @@ class MessageStore
         $threadRoot = self::ids($references)[0] ?? ($inReplyTo ?: null) ?? $messageId;
 
         // Under LIST (user, 2026-12-21) only the start of the text is read, for the preview; nothing of it is kept.
-        $listOnly = $account->host?->keepsList() ?? false;
+        $listOnly = ! $keep && ($account->host?->keepsList() ?? false);
         [$text, $html, $truncated] = $this->bodies($imap, $uid, $parts, $listOnly ? 8192 : null);
 
         $id = (string) Str::ulid();
@@ -202,7 +205,7 @@ class MessageStore
         }
         $text ??= $html !== null ? Mime::textOf($html) : '';
 
-        $limitBytes = $listOnly ? 0 : max(0, (int) $account->auto_download_mb) * 1024 * 1024;
+        $limitBytes = $keep ? PHP_INT_MAX : ($listOnly ? 0 : max(0, (int) $account->auto_download_mb) * 1024 * 1024);
         $where = fn (?array $p): ?array => $p === null ? null : ['section' => $p['section'], 'encoding' => $p['encoding'], 'charset' => $p['charset'], 'size' => $p['size']];
         $bodyParts = ['text' => $where($parts['text']), 'html' => $where($parts['html'])];
         DB::transaction(function () use ($id, $account, $folder, $uid, $env, $from, $messageId, $inReplyTo, $references, $threadRoot, $data, $seen, $flagged, $answered, $draft, $parts, $text, $htmlFile, $truncated, $limitBytes, $listOnly, $bodyParts): void {

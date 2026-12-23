@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Modules\Mail\Http\Controllers\Api;
 
-use App\Modules\Mail\Imap\ImapConnection;
 use App\Modules\Mail\Jobs\PushMailActions;
 use App\Modules\Mail\Jobs\SyncMailbox;
 use App\Modules\Mail\Models\MailAccount;
@@ -18,6 +17,7 @@ use App\Modules\Mail\Models\MailPendingAction;
 use App\Modules\Mail\Support\FolderCounts;
 use App\Modules\Mail\Support\MailAccess;
 use App\Modules\Mail\Support\MailBodies;
+use App\Modules\Mail\Support\MailConnections;
 use App\Modules\Mail\Support\MailHtml;
 use App\Modules\Mail\Support\MailLevels;
 use App\Modules\Mail\Support\MailRecords;
@@ -592,7 +592,7 @@ class MailboxApiController extends ApiController
         $message = $attachment->message;
         $account = MailAccount::query()->with('host')->findOrFail($message->mail_account_id);
         $folder = MailboxFolder::query()->findOrFail($message->mail_folder_id);
-        $imap = new ImapConnection;
+        $imap = MailConnections::for($account);
         try {
             $imap->open($account->host->incomingFor($account));
             $imap->command('EXAMINE '.$imap->quote($folder->path));

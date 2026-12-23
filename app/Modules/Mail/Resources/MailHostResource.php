@@ -5,17 +5,27 @@ declare(strict_types=1);
 namespace App\Modules\Mail\Resources;
 
 use App\Modules\Erp\Support\ResourceDefinition;
+use App\Modules\Mail\Models\MailboxFolder;
 use App\Modules\Mail\Models\MailHost;
+use App\Modules\Mail\Models\MailMessage;
+use App\Modules\Mail\Models\MailPendingAction;
+use App\Modules\Mail\Sync\MessageStore;
 use App\Modules\Mail\Support\MailServer;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
  * Mail → Setup → Mail Server (AnnotechERP 40, step 1): the company's server,
- * its IMAP and SMTP ends and the Dovecot master user. The master password is
+ * its incoming (POP3 or IMAP, Outlook's "Account Type") and SMTP ends and
+ * the Dovecot master user. The New form starts as Norban's Outlook is set
+ * (user, 2026-12-23): POP3 110 and SMTP 25, security None, which is
+ * allowed now and shown as PLAIN. Changing POP3 ↔ IMAP starts its
+ * mailboxes again from the server. The master password is
  * written, never read back; left blank on an edit it stays. Moving an end to
  * another host, port or encryption forgets that end's approved certificate —
  * the new one is approved again on Test connection.
@@ -41,7 +51,7 @@ class MailHostResource extends ResourceDefinition
     {
         return ['name', 'imap_host', 'imap_port', 'imap_encryption', 'smtp_host', 'smtp_port', 'smtp_encryption', 'auth_mode', 'master_user', 'master_separator',
             'imap_fingerprint', 'smtp_fingerprint', 'imap_certificate', 'smtp_certificate', 'imap_capabilities', 'smtp_capabilities', 'smtp_size_limit', 'active', 'remarks',
-            'footer_enabled', 'footer_text', 'link_over_mb', 'keep_mode'];
+            'footer_enabled', 'footer_text', 'link_over_mb', 'keep_mode', 'incoming_protocol'];
     }
 
     public function booleans(): array
@@ -51,7 +61,7 @@ class MailHostResource extends ResourceDefinition
 
     public function defaults(): array
     {
-        return ['imap_port' => 993, 'imap_encryption' => 'ssl', 'smtp_port' => 587, 'smtp_encryption' => 'starttls', 'auth_mode' => 'MASTER', 'master_separator' => '*', 'active' => true, 'footer_enabled' => true, 'link_over_mb' => 20, 'keep_mode' => 'LIST'];
+        return ['incoming_protocol' => 'imap', 'imap_port' => 993, 'imap_encryption' => 'ssl', 'smtp_port' => 587, 'smtp_encryption' => 'starttls', 'auth_mode' => 'MASTER', 'master_separator' => '*', 'active' => true, 'footer_enabled' => true, 'link_over_mb' => 20, 'keep_mode' => 'LIST'];
     }
 
     public function query(): Builder
@@ -73,9 +83,12 @@ class MailHostResource extends ResourceDefinition
         ];
     }
 
-    /** APPROVED (pinned), TRUSTED (signed properly, no pin needed), PENDING (seen, not approved) or UNKNOWN (not tested yet). */
+    /** APPROVED (pinned), TRUSTED (signed properly, no pin needed), PENDING (seen, not approved), UNKNOWN (not tested yet) or PLAIN (security None). */
     public static function certificateState(MailHost $host): string
     {
+        if ($host->imap_encryption === 'none') {
+            return 'PLAIN'; // "None", as Outlook has it: no certificate to approve
+        }
         $cert = $host->imap_certificate;
         if ($cert === null) {
             return 'UNKNOWN';
@@ -93,6 +106,7 @@ class MailHostResource extends ResourceDefinition
         $company = app(TenantContext::class)->companyId();
 
         return [
+            'incoming_protocol' => ['sometimes', Rule::in(MailHost::PROTOCOLS)], // left out: IMAP, as before
             'name' => [$req, 'string', 'max:120', Rule::unique('mail_hosts', 'name')->where('company_id', $company)->ignore($row?->getKey())],
             'imap_host' => [$req, 'string', 'max:255', 'regex:/^[A-Za-z0-9.\-]+$/'],
             'imap_port' => [$req, 'integer', 'between:1,65535'],
@@ -149,11 +163,34 @@ class MailHostResource extends ResourceDefinition
                 $data['trusted_at'] = null;
             }
         }
+        // POP3 ↔ IMAP: the mailboxes start again from the server; what was brought in the other way does not fit.
+        $this->restart = $row !== null && isset($data['incoming_protocol']) && $data['incoming_protocol'] !== ($row->incoming_protocol ?? 'imap');
         if ($row === null) {
             $data['created_by'] = $this->actingUserId();
         }
 
         return $data;
+    }
+
+    private bool $restart = false;
+
+    public function afterSave(Model $row, bool $created): void
+    {
+        /** @var MailHost $row */
+        if (! $this->restart) {
+            return;
+        }
+        $this->restart = false;
+        $store = app(MessageStore::class);
+        foreach ($row->accounts()->get() as $account) {
+            MailMessage::query()->where('mail_account_id', $account->id)->select(['id', 'html_file'])
+                ->chunkById(500, fn ($messages) => $store->forget($messages));
+            MailPendingAction::query()->where('mail_account_id', $account->id)->delete();
+            MailboxFolder::query()->where('mail_account_id', $account->id)->delete();
+            DB::table('mail_pop_uidls')->where('mail_account_id', $account->id)->delete();
+            Cache::forget('mail-pop:'.$account->id);
+            $account->forceFill(['inbox_messages' => null, 'next_sync_at' => now(), 'status' => 'NEW', 'last_error' => null])->save();
+        }
     }
 
     public function beforeDelete(Model $row): void

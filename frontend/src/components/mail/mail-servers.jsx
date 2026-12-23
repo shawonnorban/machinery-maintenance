@@ -15,7 +15,11 @@ import { createResource, updateResource, probeServer, trustServer } from "@/app/
 
 const RESOURCE = "mail-servers";
 const BOOLEANS = ["active", "footer_enabled"];
-const CERT_TONES = { APPROVED: "success", TRUSTED: "success", PENDING: "warning", UNKNOWN: "muted" };
+const CERT_TONES = { APPROVED: "success", TRUSTED: "success", PENDING: "warning", UNKNOWN: "muted", PLAIN: "warning" };
+
+/** Outlook's "Use Defaults": the port that goes with the account type and security picked. */
+const INCOMING_PORTS = { pop3: { none: 110, starttls: 110, ssl: 995 }, imap: { none: 143, starttls: 143, ssl: 993 } };
+const OUTGOING_PORTS = { none: 25, starttls: 587, ssl: 465 };
 
 /** "0c07d89e…" → "0C:07:D8:9E:…", the way `openssl x509 -fingerprint` prints it, to read out loud and compare. */
 const colons = (hex) => (hex ?? "").toUpperCase().match(/.{1,2}/g)?.join(":") ?? "";
@@ -36,19 +40,48 @@ function MailServers({ rows }) {
   const [testing, setTesting] = useState(null); // { server, result }
   const [busy, startTransition] = useTransition();
 
-  const enc = ["ssl", "starttls"].map((v) => ({ value: v, label: t(`enc.${v}`) }));
+  // Outlook's order and words: "None" first, as Norban's Outlook has it (user, 2026-12-23).
+  const enc = ["none", "ssl", "starttls"].map((v) => ({ value: v, label: t(`enc.${v}`) }));
   const fields = [
     { name: "name", label: t("f.name"), required: true, placeholder: "Norban Mail" },
-    { name: "auth_mode", label: t("f.auth_mode"), type: "select", required: true, default: "MASTER", options: ["MASTER", "MAILBOX"].map((v) => ({ value: v, label: t(`auth.${v}`) })) },
+    {
+      name: "incoming_protocol",
+      label: t("f.incoming_protocol"),
+      type: "select",
+      required: true,
+      default: "pop3",
+      options: ["pop3", "imap"].map((v) => ({ value: v, label: t(`proto.${v}`) })),
+      helpWhen: { pop3: t("hint.proto_pop3"), imap: t("hint.proto_imap") },
+      sets: (value, values) => ({ imap_port: INCOMING_PORTS[value]?.[values.imap_encryption] ?? values.imap_port }),
+    },
     { name: "imap_host", label: t("f.imap_host"), required: true, placeholder: "mail.norbangroup.com", help: t("hint.imap_host") },
     { name: "smtp_host", label: t("f.smtp_host"), required: true, placeholder: "mail.norbangroup.com" },
-    { name: "imap_port", label: t("f.imap_port"), type: "number", required: true, default: 993, help: t("hint.imap_port") },
-    { name: "smtp_port", label: t("f.smtp_port"), type: "number", required: true, default: 587, help: t("hint.smtp_port") },
-    { name: "imap_encryption", label: t("f.imap_encryption"), type: "select", required: true, default: "ssl", options: enc },
-    { name: "smtp_encryption", label: t("f.smtp_encryption"), type: "select", required: true, default: "starttls", options: enc },
-    { name: "master_user", label: t("f.master_user"), help: t("hint.master_user") },
-    { name: "master_password", label: t("f.master_password"), type: "password", help: t("hint.master_password") },
-    { name: "master_separator", label: t("f.master_separator"), default: "*", help: t("hint.master_separator") },
+    { name: "imap_port", label: t("f.imap_port"), type: "number", required: true, default: 110, help: t("hint.imap_port") },
+    { name: "smtp_port", label: t("f.smtp_port"), type: "number", required: true, default: 25, help: t("hint.smtp_port") },
+    {
+      name: "imap_encryption",
+      label: t("f.imap_encryption"),
+      type: "select",
+      required: true,
+      default: "none",
+      options: enc,
+      warnWhen: { none: t("hint.enc_none") },
+      sets: (value, values) => ({ imap_port: INCOMING_PORTS[values.incoming_protocol]?.[value] ?? values.imap_port }),
+    },
+    {
+      name: "smtp_encryption",
+      label: t("f.smtp_encryption"),
+      type: "select",
+      required: true,
+      default: "none",
+      options: enc,
+      warnWhen: { none: t("hint.enc_none_smtp") },
+      sets: (value, values) => ({ smtp_port: OUTGOING_PORTS[value] ?? values.smtp_port }),
+    },
+    { name: "auth_mode", label: t("f.auth_mode"), type: "select", required: true, default: "MASTER", options: ["MASTER", "MAILBOX"].map((v) => ({ value: v, label: t(`auth.${v}`) })) },
+    { name: "master_user", label: t("f.master_user"), help: t("hint.master_user"), showWhen: { field: "auth_mode", value: "MASTER" } },
+    { name: "master_password", label: t("f.master_password"), type: "password", help: t("hint.master_password"), showWhen: { field: "auth_mode", value: "MASTER" } },
+    { name: "master_separator", label: t("f.master_separator"), default: "*", help: t("hint.master_separator"), showWhen: { field: "auth_mode", value: "MASTER" } },
     { name: "footer_text", label: t("f.footer_text"), help: t("hint.footer_text") },
     { name: "link_over_mb", label: t("f.link_over_mb"), type: "number", default: 20, help: t("hint.link_over_mb") },
     { name: "keep_mode", label: t("f.keep_mode"), type: "select", default: "LIST", options: ["LIST", "ALL"].map((k) => ({ value: k, label: t(`keep.${k}`) })), help: t("hint.keep_mode") },
@@ -67,8 +100,8 @@ function MailServers({ rows }) {
   ];
   const shown = rows.map((r) => ({
     ...r,
-    imap: `${r.imap_host}:${r.imap_port} ${r.imap_encryption.toUpperCase()}`,
-    smtp: `${r.smtp_host}:${r.smtp_port} ${r.smtp_encryption.toUpperCase()}`,
+    imap: `${(r.incoming_protocol ?? "imap").toUpperCase()} ${r.imap_host}:${r.imap_port} ${t(`enc_short.${r.imap_encryption}`)}`,
+    smtp: `SMTP ${r.smtp_host}:${r.smtp_port} ${t(`enc_short.${r.smtp_encryption}`)}`,
     auth: r.auth_mode === "MASTER" ? `${t("f.master_user")}: ${r.master_user ?? ""}` : t("auth.MAILBOX"),
   }));
 
@@ -132,7 +165,7 @@ function MailServers({ rows }) {
           ) : (
             <div className="flex flex-col gap-4">
               <div className="grid gap-4 md:grid-cols-2">
-                <EndCard t={t} title={t("f.imap")} end={testing.result.imap} pinned={testing.server.imap_fingerprint} />
+                <EndCard t={t} title={t(`f.incoming_${testing.server.incoming_protocol ?? "imap"}`)} end={testing.result.imap} pinned={testing.server.imap_fingerprint} />
                 <EndCard t={t} title={t("f.smtp")} end={testing.result.smtp} pinned={testing.server.smtp_fingerprint} smtp />
               </div>
               {needsApproval ? (
@@ -169,6 +202,13 @@ function EndCard({ t, title, end, pinned, smtp = false }) {
     <section className="flex flex-col gap-2 rounded-md border border-border p-3 text-sm">
       <h3 className="font-semibold text-foreground">{title}</h3>
       {end.error && !cert ? <p className="text-danger">{t("server.unreachable", { error: end.error })}</p> : null}
+      {end.plain && !end.error ? (
+        <>
+          <p className="text-success">{t("server.plain_ok", { greeting: end.greeting ?? "" })}</p>
+          {smtp ? <p className="text-foreground-muted">{t("server.auth_methods")}: {end.auth?.length ? end.auth.join(", ") : t("server.plain_no_auth")}</p> : null}
+          <p className="rounded-md bg-warning-subtle p-2 text-foreground">{t("server.plain_warn")}</p>
+        </>
+      ) : null}
       {cert ? (
         <dl className="grid grid-cols-[8rem_minmax(0,1fr)] gap-x-3 gap-y-1">
           <dt className="text-foreground-muted">{t("server.subject")}</dt>

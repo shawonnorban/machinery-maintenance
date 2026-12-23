@@ -121,6 +121,12 @@ class TransportTripsTest extends TestCase
         $this->as()->postJson("/api/v1/transport/requests/{$no}/reject", [])->assertUnprocessable()->assertJsonValidationErrors('reason');
         $this->as()->postJson("/api/v1/transport/requests/{$no}/reject", ['reason' => 'No vehicle that day'])->assertOk()->assertJsonPath('data.status', 'REJECTED');
         $this->as()->postJson("/api/v1/transport/requests/{$no}/cancel")->assertUnprocessable();
+
+        // Once someone's own role runs Transport (HR here), a new request is theirs to hear of — not every admin's (user, 2026-12-23).
+        $hr = TenantFixture::user($this->delta, 'HR_HEAD', 'hr@delta.test');
+        $this->withToken($this->token($viewer))->postJson('/api/v1/transport/requests', ['from_place' => 'Azimpur', 'to_place' => 'Bank', 'trip_kind' => 'ONE_WAY', 'depart_date' => $day, 'depart_time' => '15:00', 'purpose' => 'Bank work again'])->assertCreated();
+        $this->assertSame(1, DB::table('notifications')->where('event_type', 'TMS_REQUEST_NEW')->where('user_id', $hr->id)->count());
+        $this->assertSame(1, DB::table('notifications')->where('event_type', 'TMS_REQUEST_NEW')->where('user_id', $admin->id)->count()); // still only the first one
     }
 
     public function test_a_vehicle_goes_with_its_own_driver_and_carries_the_days_requests(): void

@@ -381,7 +381,7 @@ class ImapConnection
     }
 
     /** @param list<string> $warnings */
-    private static function failure(array $warnings, string $message): MailConnectionFailed
+    protected static function failure(array $warnings, string $message): MailConnectionFailed
     {
         $text = strtolower(implode(' | ', [...$warnings, $message]));
         $reason = str_contains($text, 'peer_fingerprint') || str_contains($text, 'certificate') || str_contains($text, 'ssl routines')

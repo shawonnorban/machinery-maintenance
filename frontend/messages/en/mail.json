@@ -9,7 +9,7 @@
         "sync-monitor": "Sync Monitor"
     },
     "descriptions": {
-        "servers": "The company's mail server: where mail comes in (IMAP) and goes out (SMTP), the master user that opens every account, and the approved certificates.",
+        "servers": "The company's mail server: where mail comes in (POP3 or IMAP, as Outlook's Account Type) and goes out (SMTP), the master user that opens every account, and the approved certificates.",
         "mailboxes": "Each person's own mail account. Setting one opens the Mail module to that person; without one they do not see it.",
         "sync-monitor": "How each account's mail is coming in from the server: the last and next sync, how much of the history is in, and what failed."
     },
@@ -27,7 +27,10 @@
     "no": "No",
     "f": {
         "name": "Name",
-        "imap": "Incoming (IMAP)",
+        "imap": "Incoming",
+        "incoming_protocol": "Account type",
+        "incoming_pop3": "Incoming (POP3)",
+        "incoming_imap": "Incoming (IMAP)",
         "smtp": "Outgoing (SMTP)",
         "imap_host": "Incoming server",
         "imap_port": "Incoming port",
@@ -47,7 +50,7 @@
         "server": "Mail server",
         "email": "Email address",
         "display_name": "Name on sent mail",
-        "login": "Server login",
+        "login": "User name",
         "password": "Mail password",
         "history_months": "Mail history (months)",
         "auto_download_mb": "Download attachments up to (MB)",
@@ -68,12 +71,16 @@
         "display_name": "Blank: the person's name.",
         "active": "Switched off, the person no longer sees the Mail module and no mail is brought in. Nothing is deleted.",
         "imap_host": "Norban: mail.norbangroup.com",
-        "imap_port": "993 with SSL/TLS, 143 with STARTTLS.",
-        "smtp_port": "587 with STARTTLS (Norban's 465 also needs STARTTLS until its SSL is fixed).",
+        "imap_port": "Filled in when the type or security changes, as Outlook's \"Use Defaults\": POP3 110 (995 with SSL/TLS), IMAP 143 (993 with SSL/TLS).",
+        "smtp_port": "Filled in when the security changes: 25 with None, 587 with STARTTLS, 465 with SSL/TLS.",
+        "proto_pop3": "As Outlook's POP3: mail comes from the server's Inbox and its copy stays there (\"Leave a copy on the server\"). Sent, Deleted Items, Junk and Archive are kept here; read marks and deletes here do not change Outlook.",
+        "proto_imap": "IMAP: every folder, read mark and delete is the same here and in Outlook (when Outlook also uses IMAP).",
+        "enc_none": "None, as in Outlook: the password and the mail go over the internet unencrypted. Use SSL/TLS once the server's certificate is fixed.",
+        "enc_none_smtp": "None, as in Outlook: mail goes unencrypted. Port 25 is often closed from outside the office; if sending fails, ask for 587 with login.",
         "master_user": "Dovecot's master user: one login that opens every account, so no staff password is kept.",
         "master_password": "Left blank on an edit, the saved password stays.",
         "master_separator": "Dovecot's auth_master_user_separator — usually *.",
-        "login": "Blank: the part before @ (shawon.mis for shawon.mis@norbangroup.com).",
+        "login": "As Outlook's \"User Name\": shawon.mis, not the whole address. Filled in from the email address.",
         "password": "Only for a server without the master user. Left blank on an edit, the saved one stays.",
         "footer_text": "Blank: the company's name.",
         "link_over_mb": "Norban's server takes 30 MB a mail; 20 leaves room for the text.",
@@ -86,8 +93,18 @@
         "ALL": "Everything (text 12 months, small attachments 90 days)"
     },
     "enc": {
+        "none": "None",
         "ssl": "SSL/TLS (from the start)",
         "starttls": "STARTTLS"
+    },
+    "enc_short": {
+        "none": "None",
+        "ssl": "SSL/TLS",
+        "starttls": "STARTTLS"
+    },
+    "proto": {
+        "pop3": "POP3",
+        "imap": "IMAP"
     },
     "auth": {
         "MASTER": "Master user (one login opens every account)",
@@ -97,7 +114,8 @@
         "APPROVED": "Approved",
         "TRUSTED": "Trusted",
         "PENDING": "Waiting for approval",
-        "UNKNOWN": "Not tested"
+        "UNKNOWN": "Not tested",
+        "PLAIN": "No security (None)"
     },
     "status": {
         "NEW": "Not tested",
@@ -116,6 +134,9 @@
         "test_title": "Test connection — :name",
         "test_hint": "This looks at the server without logging in: the certificate each end shows, and what the outgoing server allows.",
         "unreachable": "Could not reach this end: :error",
+        "plain_ok": "Reached, security None: :greeting",
+        "plain_no_auth": "none offered (the server sends without a login, by address)",
+        "plain_warn": "No certificate to approve: with None the password and mail go unencrypted, as in Outlook now.",
         "subject": "Issued to",
         "issuer": "Issued by",
         "valid_to": "Valid until",

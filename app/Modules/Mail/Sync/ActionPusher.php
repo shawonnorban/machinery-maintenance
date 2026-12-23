@@ -7,6 +7,7 @@ namespace App\Modules\Mail\Sync;
 use App\Modules\Mail\Imap\ImapCommandFailed;
 use App\Modules\Mail\Imap\ImapConnection;
 use App\Modules\Mail\Models\MailAccount;
+use App\Modules\Mail\Models\MailboxFolder;
 use App\Modules\Mail\Models\MailMessage;
 use App\Modules\Mail\Models\MailPendingAction;
 use Illuminate\Support\Collection;
@@ -64,6 +65,44 @@ class ActionPusher
         }
 
         return $done;
+    }
+
+    /**
+     * A POP3 mailbox (user, 2026-12-23): nothing goes to the server, whose
+     * copy stays as Outlook's "Leave a copy" wants. A move changes the
+     * mail's folder here, a delete from Deleted Items removes it here (its
+     * UIDL stays written down, so it does not come back), and a read mark
+     * or flag was already set here.
+     *
+     * @return array{done: int, folders: list<string>}
+     */
+    public function pushLocal(MailAccount $account): array
+    {
+        $actions = MailPendingAction::query()->where('mail_account_id', $account->id)->orderBy('created_at')->get();
+        if ($actions->isEmpty()) {
+            return ['done' => 0, 'folders' => []];
+        }
+        $targets = MailboxFolder::query()->where('mail_account_id', $account->id)->pluck('id', 'path');
+        $touched = [];
+        foreach ($actions as $action) {
+            $touched[$action->mail_folder_id] = true;
+            $message = $action->mail_message_id ? MailMessage::query()->find($action->mail_message_id) : null;
+            if ($message !== null && $action->action === 'MOVE') {
+                $target = $targets->get((string) $action->target_path);
+                if ($target !== null) {
+                    $message->forceFill(['mail_folder_id' => $target, 'hidden_at' => null])->save();
+                    $touched[$target] = true;
+                } else {
+                    $message->forceFill(['hidden_at' => null])->save(); // the folder is gone: the mail shows where it was
+                }
+            }
+            if ($message !== null && $action->action === 'DELETE') {
+                $this->store->forget(collect([$message]));
+            }
+            $action->delete();
+        }
+
+        return ['done' => $actions->count(), 'folders' => array_keys($touched)];
     }
 
     /** @param Collection<int, MailPendingAction> $group one kind of action, one folder */

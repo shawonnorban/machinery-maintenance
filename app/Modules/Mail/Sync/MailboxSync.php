@@ -40,11 +40,15 @@ use Throwable;
  */
 class MailboxSync
 {
-    public function __construct(private readonly MailAdapters $adapters, private readonly MessageStore $store, private readonly ActionPusher $pusher) {}
+    public function __construct(private readonly MailAdapters $adapters, private readonly MessageStore $store, private readonly ActionPusher $pusher, private readonly Pop3Sync $pop3) {}
 
     /** @return array{new: int, inbox_new: int, removed: int, backfilled: int, downloaded: int, folders: int, pushed: int, errors: array<string, string>, latest: ?MailMessage} */
     public function run(MailAccount $account, bool $backfill, ?float $deadline = null): array
     {
+        $account->loadMissing('host');
+        if ($account->host?->isPop3()) {
+            return $this->pop3->run($account, $backfill, $deadline); // the Inbox only; folders are the ERP's own
+        }
         $deadline ??= microtime(true) + (int) config('webmail.run_budget', 240);
         $report = ['new' => 0, 'inbox_new' => 0, 'removed' => 0, 'backfilled' => 0, 'downloaded' => 0, 'folders' => 0, 'pushed' => 0, 'errors' => [], 'latest' => null];
         $account->loadMissing('host');

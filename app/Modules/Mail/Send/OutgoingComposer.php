@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Modules\Mail\Send;
 
-use App\Modules\Mail\Imap\ImapConnection;
 use App\Modules\Mail\Imap\Mime;
 use App\Modules\Mail\Models\MailAccount;
 use App\Modules\Mail\Models\MailAttachment;
@@ -12,6 +11,7 @@ use App\Modules\Mail\Models\MailboxFolder;
 use App\Modules\Mail\Models\MailOutgoing;
 use App\Modules\Mail\Models\MailSharedFile;
 use App\Modules\Mail\Models\MailUpload;
+use App\Modules\Mail\Support\MailConnections;
 use App\Modules\Mail\Support\MailHtml;
 use App\Modules\Mail\Sync\MessageStore;
 use App\Modules\Tenancy\Models\Company;
@@ -160,7 +160,7 @@ class OutgoingComposer
             $source = $missing->first()->message;
             $folder = MailboxFolder::query()->find($source->mail_folder_id);
             $sourceAccount = MailAccount::query()->with('host')->find($source->mail_account_id);
-            $imap = new ImapConnection;
+            $imap = MailConnections::for($sourceAccount);
             try {
                 $imap->open($sourceAccount->host->incomingFor($sourceAccount));
                 $imap->command('EXAMINE '.$imap->quote((string) $folder?->path));

@@ -25,6 +25,16 @@ class ServerProbe
         return $this->run($host, $port, $encryption, $timeout, 'imap');
     }
 
+    /**
+     * The incoming end, IMAP or POP3 (user, 2026-12-23: Outlook's POP3 110).
+     *
+     * @return array{certificate: ?array<string, mixed>, greeting: ?string, error: ?string, plain?: bool}
+     */
+    public function incoming(string $host, int $port, string $encryption, string $protocol, int $timeout = 10): array
+    {
+        return $this->run($host, $port, $encryption, $timeout, $protocol === 'pop3' ? 'pop3' : 'imap');
+    }
+
     /** @return array{certificate: ?array<string, mixed>, greeting: ?string, error: ?string, capabilities: list<string>, size: ?int, auth: list<string>} */
     public function smtp(string $host, int $port, string $encryption, int $timeout = 10): array
     {
@@ -46,6 +56,9 @@ class ServerProbe
             return true;
         });
         try {
+            if ($encryption === 'none') {
+                return $this->plain($host, $port, $timeout, $protocol, $out, $warnings);
+            }
             $socket = $this->open($host, $port, $encryption, $timeout, $protocol, false, $out);
             if ($socket === null) {
                 $out['error'] = $out['error'] ?? ('Could not reach '.$host.':'.$port.($warnings ? ' — '.end($warnings) : ''));
@@ -59,7 +72,7 @@ class ServerProbe
                 $out = array_merge($out, $this->ehlo($lines));
                 $this->say($socket, 'QUIT');
             } else {
-                $this->say($socket, 'z9 LOGOUT');
+                $this->say($socket, $protocol === 'pop3' ? 'QUIT' : 'z9 LOGOUT');
             }
             fclose($socket);
             if ($cert === null) {
@@ -115,6 +128,8 @@ class ServerProbe
         if ($protocol === 'smtp') {
             $this->command($socket, 'EHLO '.self::HELLO, '250');
             $ok = $this->command($socket, 'STARTTLS', '220') !== null;
+        } elseif ($protocol === 'pop3') {
+            $ok = $this->command($socket, 'STLS', '+OK') !== null;
         } else {
             $ok = $this->command($socket, 'a1 STARTTLS', 'a1 OK') !== null;
         }
@@ -133,6 +148,44 @@ class ServerProbe
         }
 
         return $socket;
+    }
+
+    /**
+     * Security "None" (as Outlook has it): the greeting, and for SMTP what
+     * EHLO offers; there is no certificate to see or approve.
+     *
+     * @param  array<string, mixed>  $out
+     * @param  list<string>  $warnings
+     * @return array<string, mixed>
+     */
+    private function plain(string $host, int $port, int $timeout, string $protocol, array $out, array $warnings): array
+    {
+        $out['plain'] = true;
+        $socket = stream_socket_client("tcp://{$host}:{$port}", $no, $text, $timeout);
+        if ($socket === false) {
+            $out['error'] = 'Could not reach '.$host.':'.$port.' — '.($text ?: (end($warnings) ?: 'no answer'));
+
+            return $out;
+        }
+        stream_set_timeout($socket, $timeout);
+        $greeting = $this->reply($socket);
+        $out['greeting'] = $greeting[0] ?? null;
+        $expected = match ($protocol) {
+            'smtp' => str_starts_with((string) $out['greeting'], '220'),
+            'pop3' => str_starts_with((string) $out['greeting'], '+OK'),
+            default => str_starts_with((string) $out['greeting'], '* OK'),
+        };
+        if (! $expected) {
+            $out['error'] = 'The server on '.$host.':'.$port.' did not answer as '.strtoupper($protocol).': '.($out['greeting'] ?? 'nothing');
+        } elseif ($protocol === 'smtp') {
+            $out = array_merge($out, $this->ehlo($this->command($socket, 'EHLO '.self::HELLO, '250')));
+            $this->say($socket, 'QUIT');
+        } else {
+            $this->say($socket, $protocol === 'pop3' ? 'QUIT' : 'z9 LOGOUT');
+        }
+        fclose($socket);
+
+        return $out;
     }
 
     /**
@@ -168,7 +221,7 @@ class ServerProbe
         for ($i = 0; $i < 60 && ($line = fgets($socket)) !== false; $i++) {
             $line = rtrim($line, "\r\n");
             $lines[] = $line;
-            if ($tag !== null ? str_starts_with($line, $tag.' ') : (preg_match('/^\d{3} /', $line) === 1 || str_starts_with($line, '* '))) {
+            if ($tag !== null ? str_starts_with($line, $tag.' ') : (preg_match('/^\d{3} /', $line) === 1 || str_starts_with($line, '* ') || str_starts_with($line, '+OK') || str_starts_with($line, '-ERR'))) {
                 break;
             }
         }

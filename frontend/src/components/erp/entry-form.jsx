@@ -75,6 +75,12 @@ function spanOf(from, to) {
  * out of the post otherwise). `monthsFrom: "<date field>"` turns a select's
  * options into the month of that date and the months either side of it, as
  * YYYY-MM ("Pick the date first" until there is one).
+ *
+ * `sets: (value, values) => ({...})` fills other fields when this one
+ * changes (the port that goes with the security picked). `helpWhen` and
+ * `warnWhen` ({value: text}) show a help line, or a warning, for the value
+ * held. `placeholderFrom: (values) => text` writes the placeholder from the
+ * other fields (the user name from the mail address).
  */
 function EntryForm({ fields, action, initial = null, title, description, submitLabel, note, columns = 2, successHref, onDone, dialog = false, secondaryLabel, cancelHref, cancelLabel, onCancel, inline = false }) {
   const t = useT("erp");
@@ -109,7 +115,12 @@ function EntryForm({ fields, action, initial = null, title, description, submitL
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state]);
 
-  const set = (name) => (value) => setValues((current) => ({ ...current, [name]: value }));
+  // `sets(value, values)` — a change that fills others too (Outlook's "Use Defaults": the port follows the security picked).
+  const set = (name) => (value) =>
+    setValues((current) => {
+      const field = fields.find((f) => f.name === name);
+      return { ...current, [name]: value, ...(field?.sets?.(value, current) ?? {}) };
+    });
   // `showWhen: {field, value}` — or `{field, in: [...]}` for any of several values.
   const shown = (field) =>
     !field.showWhen || (field.showWhen.in ? field.showWhen.in.includes(values[field.showWhen.field]) : values[field.showWhen.field] === field.showWhen.value);
@@ -205,10 +216,15 @@ function EntryForm({ fields, action, initial = null, title, description, submitL
                   value={field.type === "derived" ? (field.values?.[values[field.from]] ?? "") : field.type === "count" ? spanOf(values[field.range[0]], values[field.range[1]]) : values[field.name]}
                   onChange={set(field.name)}
                   invalid={Boolean(error(field.name))}
-                  placeholder={field.placeholder ?? (field.type === "select" ? t("select") : undefined)}
+                  placeholder={field.placeholderFrom?.(values) || (field.placeholder ?? (field.type === "select" ? t("select") : undefined))}
                   onBusy={onBusy}
                 />
-                {error(field.name) ? <p className="text-xs text-danger">{error(field.name)}</p> : field.help ? <p className="text-xs text-foreground-muted">{field.help}</p> : null}
+                {error(field.name) ? (
+                  <p className="text-xs text-danger">{error(field.name)}</p>
+                ) : field.helpWhen?.[values[field.name]] || field.help ? (
+                  <p className="text-xs text-foreground-muted">{field.helpWhen?.[values[field.name]] ?? field.help}</p>
+                ) : null}
+                {field.warnWhen?.[values[field.name]] ? <p className="rounded-md bg-warning-subtle px-2 py-1.5 text-xs text-foreground">{field.warnWhen[values[field.name]]}</p> : null}
               </div>
             );
           })}

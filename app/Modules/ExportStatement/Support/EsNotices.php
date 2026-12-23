@@ -8,6 +8,7 @@ use App\Modules\Erp\Support\SheetNotices;
 use App\Modules\ExportStatement\Models\EsChange;
 use App\Modules\ExportStatement\Models\ExportStatement;
 use Carbon\Carbon;
+use Illuminate\Support\Collection;
 
 /**
  * Export Statement's notifications (user, 2026-11-22). Edits waiting for
@@ -17,8 +18,9 @@ use Carbon\Carbon;
  *  - ES_STATEMENTS_CHANGED: statements added, changed (saved at once) or
  *    deleted — told to the commercial heads (`exportstatement.approve`) and
  *    to each statement's author, one notification per save.
- *  - ES_PENDING_WORK: each morning, to those who keep the statements
- *    (`exportstatement.update`) — shipped invoices whose documents are still
+ *  - ES_PENDING_WORK: each morning, to each author for their own
+ *    statements and to the commercial heads for all (user, 2026-12-23: it went
+ *    to everyone with `exportstatement.update`) — shipped invoices whose documents are still
  *    to submit with the 10-day limit passed or within 2 days, and realized
  *    invoices whose cash incentive is still unclaimed with 30 days or less
  *    of the claim window left (critical when documents are late).
@@ -43,7 +45,7 @@ final class EsNotices
         $kinds = $changes->pluck('kind')->unique();
         $kind = $kinds->contains('DELETE') ? 'DELETE' : ($kinds->contains('CREATE') ? 'CREATE' : 'EDIT');
         $statements = ExportStatement::withTrashed()->whereKey($changes->pluck('statement_id')->unique())->orderBy('serial_no')->get(['id', 'serial_no', 'created_by', 'values']);
-        $heads = SheetNotices::holders('exportstatement.approve');
+        $heads = SheetNotices::workers('exportstatement.approve');
         $view = SheetNotices::holders('exportstatement.view')->flip();
 
         $mine = [];
@@ -77,11 +79,11 @@ final class EsNotices
      *
      * @return array{docs_overdue: list<string>, docs_soon: list<string>, claim_soon: list<string>, ids: list<string>}
      */
-    public static function due(): array
+    public static function due(?Collection $statements = null): array
     {
         $today = Carbon::parse(EsSheet::today())->startOfDay();
         $out = ['docs_overdue' => [], 'docs_soon' => [], 'claim_soon' => [], 'ids' => []];
-        foreach (ExportStatement::query()->orderBy('serial_no')->get(['id', 'serial_no', 'values']) as $s) {
+        foreach ($statements ?? ExportStatement::query()->orderBy('serial_no')->get(['id', 'serial_no', 'values']) as $s) {
             $v = $s->values ?? [];
             $invoice = (string) ($v['invoice_no'] ?? '#'.$s->serial_no);
             if (($bl = self::date($v['bl_date'] ?? null)) && self::date($v['docs_submission_date'] ?? null) === null) {
@@ -109,16 +111,32 @@ final class EsNotices
     /** The morning's notice for one company (its context set). */
     public static function pendingWork(): int
     {
-        $due = self::due();
-        if ($due['docs_overdue'] === [] && $due['docs_soon'] === [] && $due['claim_soon'] === []) {
-            return 0;
+        $all = ExportStatement::query()->orderBy('serial_no')->get(['id', 'serial_no', 'created_by', 'values']);
+        $view = SheetNotices::holders('exportstatement.view')->flip();
+        // The heads look after every statement; anyone else after the ones they entered.
+        $plan = [];
+        foreach (SheetNotices::workers('exportstatement.approve') as $u) {
+            $plan[$u] = $all;
+        }
+        foreach ($all->groupBy('created_by') as $author => $mine) {
+            if ($author !== '' && isset($view[$author]) && ! isset($plan[$author])) {
+                $plan[$author] = $mine;
+            }
+        }
+        $sent = 0;
+        foreach ($plan as $u => $list) {
+            $due = self::due($list);
+            if ($due['docs_overdue'] === [] && $due['docs_soon'] === [] && $due['claim_soon'] === []) {
+                continue;
+            }
+            $sent += SheetNotices::send([(string) $u], 'ES_PENDING_WORK', fn () => [
+                'docs_overdue' => count($due['docs_overdue']), 'docs_soon' => count($due['docs_soon']), 'claim_soon' => count($due['claim_soon']),
+                'invoices' => SheetNotices::list(array_merge($due['docs_overdue'], $due['docs_soon'], $due['claim_soon'])),
+                '__rows' => $due['ids'],
+            ], self::LIST, $due['docs_overdue'] === [] ? 'WARNING' : 'CRITICAL');
         }
 
-        return SheetNotices::send(SheetNotices::holders('exportstatement.update'), 'ES_PENDING_WORK', fn () => [
-            'docs_overdue' => count($due['docs_overdue']), 'docs_soon' => count($due['docs_soon']), 'claim_soon' => count($due['claim_soon']),
-            'invoices' => SheetNotices::list(array_merge($due['docs_overdue'], $due['docs_soon'], $due['claim_soon'])),
-            '__rows' => $due['ids'],
-        ], self::LIST, $due['docs_overdue'] === [] ? 'WARNING' : 'CRITICAL');
+        return $sent;
     }
 
     private static function date(mixed $v): ?Carbon

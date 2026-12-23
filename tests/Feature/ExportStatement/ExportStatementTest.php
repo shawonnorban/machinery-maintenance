@@ -241,6 +241,8 @@ class ExportStatementTest extends TestCase
         $this->assertSame([1, 1, 1, 'DOCS-LATE, DOCS-SOON, CLAIM-SOON'], [$due[0]->data_json['docs_overdue'], $due[0]->data_json['docs_soon'], $due[0]->data_json['claim_soon'], $due[0]->data_json['invoices']]);
         $this->assertSame('CRITICAL', $due[0]->severity);
         $this->assertCount(1, $notes($this->owner, 'ES_PENDING_WORK'));
+        // Another commercial hand who entered none of these is not told of them (user, 2026-12-23: it went to everyone who may update).
+        $this->assertCount(0, $notes($this->other, 'ES_PENDING_WORK'));
     }
 
     /** @return array<string, mixed> Norban's entry 29 */

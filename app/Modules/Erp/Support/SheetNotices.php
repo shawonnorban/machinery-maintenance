@@ -8,6 +8,7 @@ use App\Modules\Api\Support\ApiCaller;
 use App\Modules\DevSample\Support\SampleNotices;
 use App\Modules\ExportStatement\Support\EsNotices;
 use App\Modules\Identity\Models\User;
+use App\Modules\Identity\Support\RoleBlueprint;
 use App\Modules\Notification\Services\NotificationDispatcher;
 use App\Modules\Notification\Support\NoticeRows;
 use App\Modules\OrderSummary\Support\OrderNotices;
@@ -119,12 +120,41 @@ final class SheetNotices
      */
     public static function holders(string $permission): Collection
     {
-        $company = app(TenantContext::class)->companyId();
+        return self::people(DB::table('role_has_permissions')->join('permissions', 'permissions.id', '=', 'role_has_permissions.permission_id')
+            ->where('permissions.name', $permission)->pluck('role_has_permissions.role_id')->all());
+    }
+
+    /**
+     * Who does the work `$permission` stands for — the people whose working
+     * role carries it. An admin role holds every permission, so counting it
+     * sent the owner and the admins every store, transport and commercial
+     * notice of the company (user, 2026-12-23: "যার যেই নোটিফিকেশন সে শুধু
+     * সেটাই পাবে"). Use this, not holders(), when a notice goes to everyone
+     * with a permission; holders() stays the check that a known person may
+     * see what they are told of. Nobody with such a role: the admins, so the
+     * notice is not lost.
+     *
+     * @return Collection<int, string> user ids
+     */
+    public static function workers(string $permission): Collection
+    {
         $roles = DB::table('role_has_permissions')->join('permissions', 'permissions.id', '=', 'role_has_permissions.permission_id')
-            ->where('permissions.name', $permission)->pluck('role_has_permissions.role_id')->all();
+            ->join('roles', 'roles.id', '=', 'role_has_permissions.role_id')
+            ->where('permissions.name', $permission)->whereNotIn('roles.name', RoleBlueprint::ADMIN_ROLES)
+            ->where(fn ($q) => $q->whereNull('roles.is_admin')->orWhere('roles.is_admin', false))
+            ->pluck('role_has_permissions.role_id')->all();
+        $people = self::people($roles);
+
+        return $people->isNotEmpty() ? $people : self::holders($permission);
+    }
+
+    /** @param  list<string>  $roles  @return Collection<int, string> the company's active people holding any of these roles */
+    private static function people(array $roles): Collection
+    {
         if ($roles === []) {
             return collect();
         }
+        $company = app(TenantContext::class)->companyId();
 
         return DB::table('user_roles')->join('company_users', fn ($j) => $j->on('company_users.user_id', '=', 'user_roles.user_id')->where('company_users.company_id', $company))
             ->where('user_roles.company_id', $company)->where('company_users.status', 'ACTIVE')->whereIn('user_roles.role_id', $roles)

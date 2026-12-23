@@ -47,7 +47,7 @@ final class MailBodies
             if ($account === null || $account->host === null) {
                 continue;
             }
-            $imap = new ImapConnection;
+            $imap = MailConnections::for($account);
             try {
                 $imap->open($account->host->incomingFor($account));
                 foreach ($mails->groupBy('mail_folder_id') as $folderId => $inFolder) {

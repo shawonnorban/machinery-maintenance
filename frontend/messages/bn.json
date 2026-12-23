@@ -28645,7 +28645,7 @@
             "sync-monitor": "Sync Monitor"
         },
         "descriptions": {
-            "servers": "কোম্পানির মেইল সার্ভার: মেইল কোথা দিয়ে আসে (IMAP) আর যায় (SMTP), সব অ্যাকাউন্ট খোলার master user, আর অনুমোদিত certificate।",
+            "servers": "কোম্পানির মেইল সার্ভার: মেইল কোথা দিয়ে আসে (POP3 বা IMAP, Outlook-এর Account Type-এর মতো) আর যায় (SMTP), সব অ্যাকাউন্ট খোলার master user, আর অনুমোদিত certificate।",
             "mailboxes": "প্রত্যেকের নিজের মেইল অ্যাকাউন্ট। কারো অ্যাকাউন্ট সেট করলে তিনি মেইল মডিউল দেখতে পান; সেট না থাকলে দেখেন না।",
             "sync-monitor": "প্রতিটা অ্যাকাউন্টের মেইল সার্ভার থেকে কেমন আসছে: শেষ আর পরের sync, পুরনো মেইল কতটা এসেছে, আর কী ভুল হয়েছে।"
         },
@@ -28663,7 +28663,10 @@
         "no": "না",
         "f": {
             "name": "নাম",
-            "imap": "আসা (IMAP)",
+            "imap": "আসা",
+            "incoming_protocol": "Account type",
+            "incoming_pop3": "আসা (POP3)",
+            "incoming_imap": "আসা (IMAP)",
             "smtp": "যাওয়া (SMTP)",
             "imap_host": "আসার সার্ভার",
             "imap_port": "আসার পোর্ট",
@@ -28683,7 +28686,7 @@
             "server": "মেইল সার্ভার",
             "email": "ইমেইল ঠিকানা",
             "display_name": "পাঠানো মেইলে নাম",
-            "login": "সার্ভার লগইন",
+            "login": "User name",
             "password": "মেইলের পাসওয়ার্ড",
             "history_months": "পুরনো মেইল (মাস)",
             "auto_download_mb": "Attachment নিজে থেকে নামবে (MB পর্যন্ত)",
@@ -28704,12 +28707,16 @@
             "display_name": "খালি রাখলে: মানুষটার নাম।",
             "active": "বন্ধ করলে তিনি আর মেইল মডিউল দেখবেন না, নতুন মেইলও আসবে না। কিছু মোছা হয় না।",
             "imap_host": "Norban: mail.norbangroup.com",
-            "imap_port": "SSL/TLS হলে 993, STARTTLS হলে 143।",
-            "smtp_port": "STARTTLS হলে 587 (Norban-এর 465-এও SSL ঠিক না হওয়া পর্যন্ত STARTTLS লাগবে)।",
+            "imap_port": "ধরন বা নিরাপত্তা বদলালে নিজে বসে, Outlook-এর \"Use Defaults\"-এর মতো: POP3 110 (SSL/TLS হলে 995), IMAP 143 (SSL/TLS হলে 993)।",
+            "smtp_port": "নিরাপত্তা বদলালে নিজে বসে: None হলে 25, STARTTLS হলে 587, SSL/TLS হলে 465।",
+            "proto_pop3": "Outlook-এর POP3-এর মতো: মেইল আসে সার্ভারের Inbox থেকে, আর সার্ভারে কপি থেকে যায় (\"Leave a copy on the server\")। Sent, Deleted Items, Junk আর Archive থাকে এখানে; এখানে পড়া বা মোছা Outlook-এ বদলায় না।",
+            "proto_imap": "IMAP: সব ফোল্ডার, পড়া আর মোছা এখানে আর Outlook-এ একই থাকে (Outlook-ও IMAP-এ থাকলে)।",
+            "enc_none": "None, Outlook-এর মতো: পাসওয়ার্ড আর মেইল encryption ছাড়া ইন্টারনেটে যায়। সার্ভারের certificate ঠিক হলে SSL/TLS দিন।",
+            "enc_none_smtp": "None, Outlook-এর মতো: মেইল encryption ছাড়া যায়। অফিসের বাইরে থেকে 25 পোর্ট প্রায়ই বন্ধ থাকে; পাঠানো না গেলে লগইনসহ 587 চালু করতে বলুন।",
             "master_user": "Dovecot-এর master user: একটা লগইন দিয়ে সব অ্যাকাউন্ট খোলে, তাই কর্মীদের পাসওয়ার্ড রাখতে হয় না।",
             "master_password": "এডিটের সময় খালি রাখলে আগের পাসওয়ার্ডই থাকবে।",
             "master_separator": "Dovecot-এর auth_master_user_separator — সাধারণত *।",
-            "login": "খালি রাখলে @-এর আগের অংশ (shawon.mis@norbangroup.com হলে shawon.mis)।",
+            "login": "Outlook-এর \"User Name\"-এর মতো: shawon.mis, পুরো ঠিকানা না। ইমেইল ঠিকানা লিখলে নিজে বসে যায়।",
             "password": "শুধু master user ছাড়া সার্ভারের জন্য। এডিটের সময় খালি রাখলে আগেরটাই থাকবে।",
             "footer_text": "খালি রাখলে কোম্পানির নাম।",
             "link_over_mb": "Norban-এর সার্ভার এক মেইলে ৩০ MB নেয়; ২০ দিলে লেখার জন্যও জায়গা থাকে।",
@@ -28722,8 +28729,18 @@
             "ALL": "সব (লেখা ১২ মাস, ছোট attachment ৯০ দিন)"
         },
         "enc": {
+            "none": "None",
             "ssl": "SSL/TLS (শুরু থেকেই)",
             "starttls": "STARTTLS"
+        },
+        "enc_short": {
+            "none": "None",
+            "ssl": "SSL/TLS",
+            "starttls": "STARTTLS"
+        },
+        "proto": {
+            "pop3": "POP3",
+            "imap": "IMAP"
         },
         "auth": {
             "MASTER": "Master user (একটা লগইন দিয়ে সব অ্যাকাউন্ট)",
@@ -28733,7 +28750,8 @@
             "APPROVED": "অনুমোদিত",
             "TRUSTED": "বিশ্বস্ত",
             "PENDING": "অনুমোদনের অপেক্ষায়",
-            "UNKNOWN": "পরীক্ষা হয়নি"
+            "UNKNOWN": "পরীক্ষা হয়নি",
+            "PLAIN": "নিরাপত্তা নেই (None)"
         },
         "status": {
             "NEW": "পরীক্ষা হয়নি",
@@ -28752,6 +28770,9 @@
             "test_title": "সংযোগ পরীক্ষা — :name",
             "test_hint": "এটা লগইন না করে সার্ভার দেখে: প্রতিটা দিক কোন certificate দেখায়, আর যাওয়ার সার্ভার কী কী দেয়।",
             "unreachable": "এই দিকে পৌঁছানো যায়নি: :error",
+            "plain_ok": "পৌঁছানো গেছে, নিরাপত্তা None: :greeting",
+            "plain_no_auth": "কিছু নেই (সার্ভার লগইন ছাড়া, ঠিকানা দেখে পাঠায়)",
+            "plain_warn": "অনুমোদনের মতো কোনো certificate নেই: None-এ পাসওয়ার্ড আর মেইল encryption ছাড়া যায়, এখনকার Outlook-এর মতোই।",
             "subject": "কার নামে",
             "issuer": "কে দিয়েছে",
             "valid_to": "মেয়াদ",

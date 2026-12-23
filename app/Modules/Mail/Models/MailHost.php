@@ -10,8 +10,8 @@ use App\Shared\Models\BaseModel;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * The company's mail server (Mail, AnnotechERP 40, step 1): its IMAP and SMTP
- * ends, the Dovecot master user that opens every mailbox, and the
+ * The company's mail server (Mail, AnnotechERP 40, step 1): its incoming
+ * (IMAP or POP3) and SMTP ends, the Dovecot master user that opens every mailbox, and the
  * certificates an admin approved. Shown on screen as "Mail Server".
  */
 class MailHost extends BaseModel
@@ -26,8 +26,17 @@ class MailHost extends BaseModel
         'company_id', 'name', 'imap_host', 'imap_port', 'imap_encryption', 'smtp_host', 'smtp_port', 'smtp_encryption',
         'auth_mode', 'master_user', 'master_password', 'master_separator', 'imap_fingerprint', 'smtp_fingerprint',
         'imap_certificate', 'smtp_certificate', 'imap_capabilities', 'smtp_capabilities', 'smtp_size_limit',
-        'probed_at', 'trusted_at', 'trusted_by', 'active', 'remarks', 'created_by', 'footer_enabled', 'footer_text', 'link_over_mb', 'keep_mode',
+        'probed_at', 'trusted_at', 'trusted_by', 'active', 'remarks', 'created_by', 'footer_enabled', 'footer_text', 'link_over_mb', 'keep_mode', 'incoming_protocol',
     ];
+
+    /** Outlook's "Account Type" (user, 2026-12-23): the imap_* columns hold the incoming end either way. */
+    public const PROTOCOLS = ['pop3', 'imap'];
+
+    /** POP3: only the Inbox is on the server; folders, read marks and deletes stay here. */
+    public function isPop3(): bool
+    {
+        return $this->incoming_protocol === 'pop3';
+    }
 
     /** LIST: the ERP server keeps only the mail list; text and files come from the mail server when opened and stay on the person's PC (user, 2026-12-21). ALL: kept here too. */
     public const KEEP_MODES = ['LIST', 'ALL'];
@@ -63,7 +72,7 @@ class MailHost extends BaseModel
         $master = $this->auth_mode === 'MASTER';
 
         return new MailServer(
-            'imap', $this->imap_host, $this->imap_port, $this->imap_encryption,
+            $this->isPop3() ? 'pop3' : 'imap', $this->imap_host, $this->imap_port, $this->imap_encryption,
             $master ? $account->login.$this->master_separator.$this->master_user : $account->login,
             (string) ($master ? $this->master_password : $account->password),
             $this->imap_fingerprint,

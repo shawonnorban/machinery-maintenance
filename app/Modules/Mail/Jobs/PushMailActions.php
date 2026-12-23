@@ -51,6 +51,20 @@ class PushMailActions implements ShouldQueue
         if (! $lock->block(20)) {
             return; // a long sync is on; it sends these first when it next runs
         }
+        if ($account->host?->isPop3()) {
+            // POP3: nothing goes to the server; the move or delete is made here at once.
+            try {
+                $done = $pusher->pushLocal($account);
+                FolderCounts::recount($done['folders']);
+            } finally {
+                $lock->release();
+            }
+            if ($done['done'] > 0) {
+                SyncMailbox::changed($account);
+            }
+
+            return;
+        }
         $imap = new ImapConnection;
         $moved = false;
         try {

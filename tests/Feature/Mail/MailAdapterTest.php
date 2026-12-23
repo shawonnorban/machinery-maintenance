@@ -30,15 +30,18 @@ class MailAdapterTest extends TestCase
 
     private const SMTP = 3025;
 
-    public function test_a_server_is_always_encrypted_and_a_pin_is_a_sha256_fingerprint(): void
+    public function test_a_server_setting_is_checked_and_a_pin_is_a_sha256_fingerprint(): void
     {
         $ok = new MailServer('imap', 'mail.norbangroup.com', 993, 'ssl', 'shawon.mis', 'secret', str_repeat('ab', 32));
         $this->assertSame('***', $ok->__debugInfo()['password']);
         $this->assertStringNotContainsString('secret', print_r($ok, true));
 
+        // As Norban's Outlook has it (user, 2026-12-23): POP3 on 110 with security None.
+        $this->assertSame(['pop3', 'none'], [($p = new MailServer('pop3', 'mail.norbangroup.com', 110, 'none', 'shawon.mis', 'p'))->protocol, $p->encryption]);
+
         foreach ([
-            fn () => new MailServer('imap', 'mail.norbangroup.com', 143, 'none', 'u', 'p'),
-            fn () => new MailServer('pop3', 'mail.norbangroup.com', 995, 'ssl', 'u', 'p'),
+            fn () => new MailServer('imap', 'mail.norbangroup.com', 143, 'tls13', 'u', 'p'),
+            fn () => new MailServer('nntp', 'mail.norbangroup.com', 119, 'ssl', 'u', 'p'),
             fn () => new MailServer('imap', '', 993, 'ssl', 'u', 'p'),
             fn () => new MailServer('imap', 'mail.norbangroup.com', 993, 'ssl', 'u', 'p', 'AB:CD'),
         ] as $make) {
